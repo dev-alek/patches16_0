@@ -1,0 +1,276 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  058da4b4e85bacf522450b790226c9e5067e91b3
+refs #DEVBO-817 ПРОЦЕДУРА ОПРЕДЕЛЕНИЯ НАЛИЧИЯ РАСХОЖДЕНИЙ #BTS-2835
+Замечания по процедуре поиска расхождений и сверки с ТРК
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-817
+https://msk-exp-jira.expertek.local/browse/BTS-2835
+
+diff --git a/bge/shift-diff.i b/bge/shift-diff.i
+--- a/bge/shift-diff.i
++++ b/bge/shift-diff.i
+@@ -12,6 +12,7 @@ procedure chkDiffByCheckAndTrk:
+     
+   define buffer buf_chk-doc        for ub.chk-doc.
+   define buffer buf_chk-gds        for ub.chk-gds.
++  define buffer buf_inkas          for ub.inkas.
+   
+   define variable vTrkValueBeg    as decimal   no-undo. 
+   define variable vTrkValueEnd    as decimal   no-undo. 
+@@ -57,12 +58,14 @@ procedure chkDiffByCheckAndTrk:
+     ,output vRvsCode
+   ).
+   
+-/*  run gbl/inidebug.p.            */
++/*run gbl/inidebug.p.*/
+   for each buf_chk-doc no-lock where
+            buf_chk-doc.obj-type   = iObjType
+        and buf_chk-doc.obj-code   = iObjCode
+        and buf_chk-doc.shift-date = iShiftDate
+        and buf_chk-doc.shift-num  = iShiftNum
++    ,first buf_inkas no-lock where
++           buf_inkas.inkas-code = buf_chk-doc.out-code
+      ,each buf_chk-gds no-lock where 
+            buf_chk-gds.doc-code    = buf_chk-doc.doc-code
+        and buf_chk-gds.pump        = iPumpCode 
+@@ -73,10 +76,24 @@ procedure chkDiffByCheckAndTrk:
+       when integer({&rcpt-tech-refuell}) then
+       do:
+         vWasSaled = vWasSaled + buf_chk-gds.doc-qnty.
++        put stream prt unformatted
++          buf_chk-gds.doc-code " " 
++          (if buf_chk-doc.chk-type = integer({&rcpt-sale}) then "Продажа"
++           else if buf_chk-doc.chk-type = integer({&rcpt-return}) then "Возврат"
++           else "Тех.пролив") format "X(10)" " "
++          buf_chk-gds.doc-qnty skip
++        .
+       end.
+       when integer({&rcpt-return}) then
+       do:
+-        vWasSaled = vWasSaled - buf_chk-gds.doc-qnty.
++        vWasSaled = vWasSaled + buf_chk-gds.doc-qnty.
++        put stream prt unformatted
++          buf_chk-gds.doc-code " " 
++          (if buf_chk-doc.chk-type = integer({&rcpt-sale}) then "Продажа"
++           else if buf_chk-doc.chk-type = integer({&rcpt-return}) then "Возврат"
++           else "Тех.пролив") format "X(10)" " "
++          buf_chk-gds.doc-qnty skip
++        .
+       end.
+     end case.
+   end.
+diff --git a/ibs/th/bge/execlimpexp.cls b/ibs/th/bge/execlimpexp.cls
+--- a/ibs/th/bge/execlimpexp.cls
++++ b/ibs/th/bge/execlimpexp.cls
+@@ -145,7 +145,11 @@ class ibs.th.bge.execlimpexp inherits ob
+             if vhField:name ne {&FieldCount} and vhField:SERIALIZE-HIDDEN = false
+             then
+                put stream OutStr-html unformatted
+-                  '<td text_wrap="true"  style="vertical-align: top;">' vhField:buffer-value '</td>' skip.
++                  '<td text_wrap="true"  style="vertical-align: top;">' 
++                    if vhField:data-type = "decimal" and absolute(dec(vhField:buffer-value)) < 1  
++                    then trim(string(vhField:buffer-value,vhField:format))
++                    else vhField:buffer-value 
++                  '</td>' skip.
+          end.
+          put stream OutStr-html unformatted
+             '</tr>' skip.
+diff --git a/str/shift-diff.w b/str/shift-diff.w
+--- a/str/shift-diff.w
++++ b/str/shift-diff.w
+@@ -528,11 +528,11 @@ PROCEDURE checkTrk :
+   define input parameter iTimeEnd        as integer   no-undo. 
+   
+   define variable vPrevItog as decimal   no-undo.
+-  define variable vPrevVal  as decimal   no-undo.
+   
+   define buffer pump-atd   for ub.pump-atd.
+   define buffer chk-doc    for ub.chk-doc.
+   define buffer chk-gds    for ub.chk-gds.
++  define buffer inkas      for ub.inkas.
+   define buffer buf_revise for tt-revise.
+ 
+   for each pump-atd no-lock where
+@@ -553,7 +553,7 @@ PROCEDURE checkTrk :
+     create tt-revise.
+     assign
+       tt-revise.check-date = date(pump-atd.ReferenceTime)
+-      tt-revise.check-time = truncate(mtime(pump-atd.ReferenceTime) / 1000,0)
++      tt-revise.check-time = mtime(pump-atd.ReferenceTime)
+       tt-revise.pump       = pump-atd.pump
+       tt-revise.nozzle     = pump-atd.nozzle
+       tt-revise.trk-val    = pump-atd.volume
+@@ -561,10 +561,14 @@ PROCEDURE checkTrk :
+   end.
+   
+   for each chk-doc no-lock where
+-           chk-doc.obj-type =  v-cntxt-obj-type
+-       and chk-doc.obj-code =  v-cntxt-obj-code
++           chk-doc.obj-type   = v-cntxt-obj-type
++       and chk-doc.obj-code   = v-cntxt-obj-code
++       and chk-doc.shift-date = tt-shift-diff.shift-date
++       and chk-doc.shift-num  = tt-shift-diff.shift-num
+        and chk-doc.chk-date >= iDateBeg
+          and chk-doc.chk-date <= iDateEnd
++    ,first inkas no-lock where
++           inkas.inkas-code = chk-doc.out-code
+        ,each chk-gds no-lock where 
+              chk-gds.doc-code    = chk-doc.doc-code
+          and chk-gds.pump        = tt-shift-diff.pump-code 
+@@ -586,20 +590,21 @@ PROCEDURE checkTrk :
+           string(chk-doc.chk-time,"HH:MM:SS") " "
+           chk-gds.pump        format ">9"
+           chk-gds.nozzle-code format ">9" " "
+-          "type=" string(chk-doc.chk-type) " "
++          (if chk-doc.chk-type = integer({&rcpt-sale}) then "Продажа"
++           else if chk-doc.chk-type = integer({&rcpt-return}) then "Возврат"
++           else "Тех.пролив") format "X(10)" " "
+           chk-doc.doc-code    format "X(20)"
+-          chk-gds.doc-qnty    format ">>>,>>9.99" skip
++          chk-gds.doc-qnty    format "->>>,>>9.99" skip
+           fill("-",25) skip
+         .
+         {&PRT_CLOSE}.
+         create tt-revise.
+         assign
+           tt-revise.check-date = chk-doc.chk-date
+-          tt-revise.check-time = chk-doc.chk-time
++          tt-revise.check-time = chk-doc.chk-time * 1000
+           tt-revise.pump       = chk-gds.pump
+           tt-revise.nozzle     = chk-gds.nozzle-code
+           tt-revise.check-val  = chk-gds.doc-qnty 
+-                               * (if chk-doc.chk-type = integer({&rcpt-return}) then -1 else 1)
+           tt-revise.check-num  = chk-doc.doc-code
+         .
+       end.
+@@ -610,21 +615,27 @@ PROCEDURE checkTrk :
+       by tt-revise.check-date by tt-revise.check-time
+   :
+     if tt-revise.trk-val = 0 then
+-    do: 
+-      for first buf_revise no-lock where
+-                (buf_revise.check-date = tt-revise.check-date
+-                 and buf_revise.check-time > tt-revise.check-time)
+-             or buf_revise.check-date > tt-revise.check-date
+-      :
+-        tt-revise.trk-val = buf_revise.trk-val.
++    do:
++      find first buf_revise no-lock where 
++        rowid(buf_revise) = rowid(tt-revise).
++      find prev buf_revise no-lock use-index check-dt no-error.
++      if avail buf_revise
++      then do:
++        tt-revise.trk-val = buf_revise.trk-val.  
++      end.
++      else do:
++        find first buf_revise no-lock where 
++          rowid(buf_revise) = rowid(tt-revise).
++        find next buf_revise no-lock use-index check-dt no-error.
++        if avail buf_revise then
++          tt-revise.trk-val = buf_revise.trk-val. 
+       end.
+     end.
+     assign
+       tt-revise.itog         = vPrevItog + tt-revise.check-val
+       tt-revise.diff         = tt-revise.trk-val - iTrkValueBeg - tt-revise.itog
+-      vPrevVal               = tt-revise.trk-val
+       vPrevItog              = tt-revise.itog
+-      tt-revise.check-time-s = string(tt-revise.check-time,"HH:MM:SS")
++      tt-revise.check-time-s = string(int(truncate(tt-revise.check-time / 1000,0)),"HH:MM:SS")
+     no-error.
+     if error-status:error then
+       return error error-status:get-message(1).
+@@ -894,16 +905,14 @@ PROCEDURE getTitle :
+ oTitle = substitute(
+ '<b>По фирме: &2</b>&1~
+ <span>Выбор объекта: &3</span>&1~
+-<span>C &4, смена №&5 по &6, смена №&7<span>&1~
+-<span>Выбор ТРК: &8</span>&1~
+-<span>Выбор пистолета: &9</span>'
++<span>Cмена № &4 от &5<span>&1~
++<span>Выбор ТРК: &6</span>&1~
++<span>Выбор пистолета: &7</span>'
+   ,"<br>"
+   ,v-host-name
+   ,v-obj-name
+-  ,string(vPrevShiftDate,"99.99.9999")
+-  ,vPrevShiftNum
++  ,tt-shift-diff.shift-num
+   ,string(tt-shift-diff.shift-date,"99.99.9999")
+-  ,tt-shift-diff.shift-num
+   ,tt-shift-diff.pump-code
+   ,tt-shift-diff.nozzle-code
+ ).
+@@ -1036,7 +1045,17 @@ for each tt-revise no-lock
+ :
+   create tt-for-excel.  
+   buffer-copy tt-revise to tt-for-excel.
+-  export stream prt tt-for-excel.
++  {&PRT_PUT}
++    tt-for-excel.check-date format "99/99/9999" " "
++    tt-for-excel.check-time-s format "X(8)" " "
++    tt-for-excel.pump format ">9" " "
++    tt-for-excel.nozzle format ">9" " "
++    tt-for-excel.trk-val format "->>>,>>>,>>9.99" " "
++    tt-for-excel.check-val format "->>>,>>>,>>9.99" " "
++    tt-for-excel.itog format "->>>,>>>,>>9.99" " "
++    tt-for-excel.diff format "->>>,>>>,>>9.99" " "
++    tt-for-excel.check-num format "X(12)" skip
++  .
+ end.
+ {&PRT_CLOSE}.
+ 
+@@ -1050,13 +1069,13 @@ if vFile <> "" and search(vFile) <> ? th
+   create "Excel.Application":U vExcelApp no-error.
+   if error-status :error then do:
+     message "Не удалось открыть выгруженный файл" vFile "." view-as alert-box.
+-  end.    
++  end.
+   else do:
+     vExcelApp:Workbooks:Open(vFile).
+     vExcelApp:Visible = TRUE.
+     release object vExcelApp.
+-  end.  
+-end.  
++  end.
++end.
+     
+ END PROCEDURE.
+ 
+diff --git a/str/sht-undo.p b/str/sht-undo.p
+--- a/str/sht-undo.p
++++ b/str/sht-undo.p
+@@ -56,6 +56,7 @@ define variable v-shift-manager     as c
+ 
+ define buffer buf_rvs-doc       for ub.rvs-doc.
+ define buffer buf_shift-period  for ub.shift-period .
++define buffer buf_shift-diff    for ub.shift-diff.
+ 
+ { gbl/getcntxt.i get }
+ /* проверяем, что на объекте включены смены */
+@@ -273,7 +274,7 @@ If not is-closed then do:
+         view-as alert-box error
+         title "Отмена текущей смены".
+         return.
+-end.
++   end.
+ end.
+ 
+ glog = no.
+@@ -340,6 +341,15 @@ if is-closed then do:
+           buf_reportShift.obj-type = buf_shift-obj.obj-type:
+           delete buf_reportShift .
+       end.    
++    /* Удаляем расхождения по смене */
++    for each buf_shift-diff exclusive-lock where
++             buf_shift-diff.obj-type = buf_shift-obj.obj-type
++         and buf_shift-diff.obj-code = buf_shift-obj.obj-code
++         and buf_shift-diff.shift-date = buf_shift-obj.shift-date
++         and buf_shift-diff.shift-num = buf_shift-obj.shift-num
++    :
++      delete buf_shift-diff.
++    end.
+     release buf_shift-obj no-error.
+     if error-status:error
+     then do :

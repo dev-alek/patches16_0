@@ -1,0 +1,163 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  465c7d1a8959952b5b2e8540fbba826772014b84
+refs #DEVBO-811 Доработка отчета ТУ и Суточного отчета #BTS-2826
+Отчет ТУ (RType=2/type2) теряется при сборке пакета ИС УРТ на стороне Trade House
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-811
+https://msk-exp-jira.expertek.local/browse/ZI-971
+https://msk-exp-jira.expertek.local/browse/BTS-2826
+
+diff --git a/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls b/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
+--- a/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
++++ b/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
+@@ -57,9 +57,10 @@ class ibs.th.bge.1crn.subjects.exp-chkSl
+ 
+         find first buf_chk-slip-head exclusive-lock where 
+             buf_chk-slip-head.obj-code  = int(oldbh:buffer-field( "obj-code":U  ):buffer-value )
++            and buf_chk-slip-head.cash-num = int(oldbh:buffer-field( "cash-num":U  ):buffer-value ) 
++            and buf_chk-slip-head.slip-dt  = datetime(oldbh:buffer-field( "slip-dt":U  ):buffer-value )
+             and buf_chk-slip-head.db-num = int(oldbh:buffer-field( "db-num":U  ):buffer-value )
+-            and buf_chk-slip-head.is-report = int(oldbh:buffer-field( "is-report":U  ):buffer-value )
+-            and buf_chk-slip-head.slip-dt  = datetime(oldbh:buffer-field( "slip-dt":U  ):buffer-value ) no-error .
++            and buf_chk-slip-head.is-report = int(oldbh:buffer-field( "is-report":U  ):buffer-value ) no-error .
+         if not avail buf_chk-slip-head then 
+         do:
+             Msg = substitute("Отчет &1 не найден.", oldbh:buffer-field( "id":U  ):buffer-value).
+@@ -88,13 +89,15 @@ class ibs.th.bge.1crn.subjects.exp-chkSl
+         
+         find first buf_chk-slip-head no-lock where 
+             buf_chk-slip-head.obj-code  = int(oldbh:buffer-field( "obj-code":U  ):buffer-value )
++            and buf_chk-slip-head.cash-num = int(oldbh:buffer-field( "cash-num":U  ):buffer-value ) 
++            and buf_chk-slip-head.slip-dt  = datetime(oldbh:buffer-field( "slip-dt":U  ):buffer-value )
+             and buf_chk-slip-head.db-num = int(oldbh:buffer-field( "db-num":U  ):buffer-value )
+-            and buf_chk-slip-head.is-report = int(oldbh:buffer-field( "is-report":U  ):buffer-value )
+-            and buf_chk-slip-head.slip-dt  = datetime(oldbh:buffer-field( "slip-dt":U  ):buffer-value ) no-error .
++            and buf_chk-slip-head.is-report = int(oldbh:buffer-field( "is-report":U  ):buffer-value ) no-error .
+         sendOldRowid = rowid(buf_chk-slip-head) .        
+     
+         SLIP:
+         for each bf_chk-slip-head no-lock where bf_chk-slip-head.obj-code = buf_chk-slip-head.obj-code and
++            bf_chk-slip-head.cash-num = buf_chk-slip-head.cash-num and 
+             bf_chk-slip-head.slip-dt >= buf_chk-slip-head.slip-dt and
+             bf_chk-slip-head.is-report = buf_chk-slip-head.is-report and
+             bf_chk-slip-head.db-num = buf_chk-slip-head.db-num 
+diff --git a/str/get-chk-Report.p b/str/get-chk-Report.p
+--- a/str/get-chk-Report.p
++++ b/str/get-chk-Report.p
+@@ -61,7 +61,7 @@ function fConvetDateTime returns datetim
+ 
+     vDays = truncate(int64(iTStamp) / 3600 / 24, 0).
+     vDate = date("01/01/1970") + vDays.
+-    vSec = (int64(iTStamp) - vDays * 3600 * 24 + timezone * 60).
++    vSec = (int64(iTStamp) - vDays * 3600 * 24).
+     vDateTime = datetime(string(vDate) + " " + string(vSec, "HH:MM:SS")).
+    
+     return vDateTime.
+@@ -186,10 +186,15 @@ do:
+ end.
+ 
+ procedure MainProc:
+-    define buffer cash-desk for cash-desk.
+-   
+-    define variable vMsg as character no-undo.
+-   
++  define buffer cash-desk for cash-desk.
++  define buffer buf_chk-slip-head for ub.chk-slip-head .
++
++  define variable vMsg as character no-undo.
++  define variable slip-dt as character no-undo .
++
++  _MAIN:
++  do transaction on error undo _MAIN, return error "Ошибка при загрузке и отправке в 1C отчетов с касс.":
++    
+     _cash-desk:
+     FOR EACH cash-desk WHERE
+         cash-desk.db-num   = g#db-num
+@@ -277,7 +282,7 @@ procedure MainProc:
+             return error ErrorMessage + " " + return-value.
+         end.
+ 
+-        do transaction:
++/*        do transaction:*/
+             for each tt-chk-report-head where
+                 tt-chk-report-head.cash-num = m-cash-num: 
+                 find first chk-slip-head where
+@@ -364,38 +369,37 @@ procedure MainProc:
+                                         ,input 0
+                                         ,input no
+                                         ) no-error.
+-            end.                            
+-end.
+-end.
+-  /*отправка отчетов в 1С*/
+-  define variable slip-dt as character no-undo .
+-  define buffer buf_chk-slip-head for ub.chk-slip-head .
+-
+-  if m-time = "0" then slip-dt = string(01/01/1900) . else slip-dt = string(fConvetDateTime(m-time)) .
+-
+-  find first buf_chk-slip-head no-lock where buf_chk-slip-head.db-num = g#db-num and
+-             buf_chk-slip-head.obj-code = p-obj-code and
+-             buf_chk-slip-head.is-report = 1 and
+-             buf_chk-slip-head.slip-dt > datetime(slip-dt) and
+-             buf_chk-slip-head.src_ <> 2 and 
+-             buf_chk-slip-head.kind <> 1002 no-error .
++            end.  
++/*        end.  /* do transaction */*/
++          /*отправка отчетов в 1С по этой кассе*/
++        if m-time = "0" then slip-dt = string(01/01/1900) . else slip-dt = string(fConvetDateTime(m-time)) .
+ 
+-  if available (buf_chk-slip-head) then do:
+-    run bge\send1cerp.p (parparentproc,
+-        this-procedure,
+-        this-procedure,
+-        "chkSlipHead",
+-        (buffer buf_chk-slip-head:handle),
+-        ?,                       
+-        ?) 
+-    no-error.
+-    if  error-status:error then 
+-    do: 
+-      message return-value
+-              view-as alert-box.  
+-      return .
+-    end.          
+-  end.  
++        for first buf_chk-slip-head no-lock where 
++                  buf_chk-slip-head.obj-code = p-obj-code
++              and buf_chk-slip-head.cash-num = cash-desk.cash-num 
++              and buf_chk-slip-head.slip-dt > datetime(slip-dt) 
++              and buf_chk-slip-head.is-report = 1 
++              and buf_chk-slip-head.kind <> 1002
++        : 
++          run bge\send1cerp.p (
++              parparentproc,
++              this-procedure,
++              this-procedure,
++              "chkSlipHead",
++              (buffer buf_chk-slip-head:handle),
++              ?,                       
++              ?
++          ) no-error.
++          if  error-status:error then 
++          do: 
++            message return-value
++                    view-as alert-box.  
++            return .
++          end.          
++        end.
++    end.   /* for each cash-desk */
++  end.  /* do transaction */
++    
+ end procedure.
+ 
+ procedure pGetLastTStamp:
+@@ -421,7 +425,7 @@ procedure pGetLastTStamp:
+         ,output v-last-shift-num
+         ) no-error.
+     if v-last-date <> ? then 
+-        oTStamp = string( ( v-last-date - date( "01/01/1970" ) ) * 24 * 3600 + v-last-time - (timezone * 60),  ">>>>>>>>>9" ). /* Дополнительно без сдвига на 1 час назад */
++        oTStamp = string( ( v-last-date - date( "01/01/1970" ) ) * 24 * 3600 + v-last-time,  ">>>>>>>>>9" ). /* Дополнительно без сдвига на 1 час назад */
+ 
+     else
+         oTStamp = "0".

@@ -1,0 +1,583 @@
+# HG changeset patch
+# User SSlivenko
+# Parent  49b56c198d7fd797eeb327ff5bbcec551beb07c0
+refs #DEVBO-742 Доработка УПД по возвратам
+Расчёт НДС
+https://msk-exp-jira.expertek.local/browse/DEVBO-742
+
+diff --git a/str/out-prt.w b/str/out-prt.w
+--- a/str/out-prt.w
++++ b/str/out-prt.w
+@@ -2390,8 +2390,8 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+   find first t-doc no-lock
+     where recid(t-doc) = doc-rec
+     .
+-  if v-is-return then
+-  do:
++  if v-is-return
++  then do:
+     for first buf_contract no-lock where
+               buf_contract.host-code     = t-doc.host-code
+           and buf_contract.contract-code = t-doc.contract-code
+@@ -2402,9 +2402,9 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+     
+   find first ub.gds-prt no-lock
+     where recid( ub.gds-prt ) = cur-rec
+-    .
++  .
+   if prt-mode = {&prt-def}
+-    and node-type <> {&g#term}
++  and node-type <> {&g#term}
+   then do:
+     message
+       "В режиме ШКАЛА можно указывать количества только по терминальным признакам."
+@@ -2425,41 +2425,43 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+   }
+   find first buf_currency no-lock
+     where buf_currency.curr-code = base-code
+-    no-error.
+-  if available buf_currency then do:
++  no-error.
++  if available buf_currency
++  then do:
+     assign
+       base-type = buf_currency.curr-abbr
+     .
+   end.
+ 
+-{ gbl/conf-rd.i "'ptoldfil'" t-doc.host-code t-doc.obj-type t-doc.obj-code "''" "''" "''" no ptoldfilvalue ptoldfiltype no-error }
++  { gbl/conf-rd.i "'ptoldfil'" t-doc.host-code t-doc.obj-type t-doc.obj-code "''" "''" "''" no ptoldfilvalue ptoldfiltype no-error }
+ 
+   pr-genmrg   =  "" .
+   pr-naklvalue = false  .
+ 
+-if t-doc.ext-doc-type = {&TDEDT_Pri_Perem} then do:
+-
+-/* Получим из секции переоценок нужные переменные */
+-
+-{ gbl/gtplmrgn.i
+-  parparentproc
+-  t-doc.obj-type
+-  t-doc.obj-code
+-  par-1
+-  pr-genmrg
+-  par-1
+-  no-error }
+-
+-{ gbl/gtplpnakl.i
+-  parparentproc
+-  t-doc.obj-type
+-  t-doc.obj-code
+-  par-0
+-  pr-naklvalue
+-  par-0
+-  no-error }
+-
+-end.
++  if t-doc.ext-doc-type = {&TDEDT_Pri_Perem}
++  then do:
++  
++  /* Получим из секции переоценок нужные переменные */
++  
++  { gbl/gtplmrgn.i
++    parparentproc
++    t-doc.obj-type
++    t-doc.obj-code
++    par-1
++    pr-genmrg
++    par-1
++    no-error }
++  
++  { gbl/gtplpnakl.i
++    parparentproc
++    t-doc.obj-type
++    t-doc.obj-code
++    par-0
++    pr-naklvalue
++    par-0
++    no-error }
++  
++  end.
+ 
+   assign
+     stfactplvalue    = "":U
+@@ -2467,23 +2469,22 @@ end.
+   .
+ 
+   if t-doc.ext-doc-type = {&TDEDT_Pri_Perem} then do:
+-
+-     varupd-fact-qnty = true .
+-     if t-doc.status_ =  {&inquiry} then do:
+-        assign
+-          v-work-with-qnty = "doc":U
+-         .
+-     end.
+-     else do:
+-        assign
+-          v-work-with-qnty = "fact-doc":U
+-        .
+-     end.
++    varupd-fact-qnty = true .
++    if t-doc.status_ =  {&inquiry} then do:
++      assign
++        v-work-with-qnty = "doc":U
++       .
++    end.
++    else do:
++      assign
++        v-work-with-qnty = "fact-doc":U
++      .
++    end.
+   end.
+   else do:
+     if t-doc.status_ <> {&fact}
+-      and t-doc.status_ <> {&permitted}
+-      and t-doc.flag_ = false
++    and t-doc.status_ <> {&permitted}
++    and t-doc.flag_ = false
+     then do:
+       assign
+         v-work-with-qnty = "doc":U
+@@ -2493,7 +2494,8 @@ end.
+       assign
+         v-work-with-qnty = "fact":U
+       .
+-      if t-doc.ext-doc-type <> {&TDEDT_Vozvrat_Perem} then do:
++      if t-doc.ext-doc-type <> {&TDEDT_Vozvrat_Perem}
++      then do:
+         assign
+           varupd-fact-qnty = true
+         .
+@@ -2503,11 +2505,11 @@ end.
+ 
+   find buf_goods   no-lock
+     where recid( buf_goods ) = gds-rec
+-    .
++  .
+   find ub.clients no-lock
+     where ub.clients.obj-code = buf_goods.prod-code
+       and ub.clients.obj-type = buf_goods.prod-type
+-    .
++  .
+   find ub.prt-obj no-lock
+     where ub.prt-obj.prt-code  = ub.gds-prt.node-code
+       and ub.prt-obj.prod-code = buf_goods.prod-code
+@@ -2515,46 +2517,46 @@ end.
+       and ub.prt-obj.artic     = buf_goods.artic
+       and ub.prt-obj.obj-code  = t-doc.obj-code
+       and ub.prt-obj.obj-type  = t-doc.obj-type
+-    no-error.
++  no-error.
+ 
+   if prt-mode = {&lookup} then do:
+     find ub.doc-line no-lock
+       where recid( ub.doc-line ) = line-rec
+-      .
++    .
+     find ub.gds-dtl  no-lock
+       where ub.gds-dtl.prt-code  = ub.gds-prt.node-code
+         and ub.gds-dtl.prod-code = ub.doc-line.prod-code
+         and ub.gds-dtl.prod-type = ub.doc-line.prod-type
+         and ub.gds-dtl.artic     = ub.doc-line.artic
+         and ub.gds-dtl.doc-code  = t-doc.doc-code
+-      no-error.
++    no-error.
+     find ub.inv-line no-lock
+       where ub.inv-line.doc-code  = t-doc.doc-code
+         and ub.inv-line.artic     = ub.doc-line.artic
+         and ub.inv-line.prod-code = ub.doc-line.prod-code
+         and ub.inv-line.prod-type = ub.doc-line.prod-type
+-      no-error.
++    no-error.
+   end. /* prt-mode = {&lookup} */
+   else do: /* prt-mode <> {&lookup} */
+     find first t-doc
+       where recid(t-doc) = doc-rec
+-      .
++    .
+     find ub.doc-line exclusive-lock
+       where recid( ub.doc-line ) = line-rec
+-      .
++    .
+     find ub.gds-dtl  exclusive-lock
+       where ub.gds-dtl.prt-code  = ub.gds-prt.node-code
+         and ub.gds-dtl.prod-code = ub.doc-line.prod-code
+         and ub.gds-dtl.prod-type = ub.doc-line.prod-type
+         and ub.gds-dtl.artic     = ub.doc-line.artic
+         and ub.gds-dtl.doc-code  = t-doc.doc-code
+-      no-error.
++    no-error.
+     find ub.inv-line exclusive-lock
+       where ub.inv-line.doc-code  = ub.doc-line.doc-code
+         and ub.inv-line.artic     = ub.doc-line.artic
+         and ub.inv-line.prod-code = ub.doc-line.prod-code
+         and ub.inv-line.prod-type = ub.doc-line.prod-type
+-      no-error.
++    no-error.
+   end. /* prt-mode <> {&lookup} */
+ 
+   assign
+@@ -2580,7 +2582,8 @@ end.
+     undo main-block, return error substitute("Ошибка при запросе атрибута place-rsrv товара на объекте  &1 &2 " , error-status :get-message(1) , return-value  )  .
+   end.
+ 
+-  if not available ub.gds-dtl then do:
++  if not available ub.gds-dtl
++  then do:
+     vExistGdsDtl = false.
+     if ( lookup( t-doc.doc-type, {&income_return} ) > 0
+       and t-doc.internal
+@@ -2639,7 +2642,8 @@ end.
+       ub.gds-dtl.discnt-rubl = 0
+       ub.gds-dtl.discnt-pc   = 0
+     .
+-    if t-doc.doc-type = {&income} and prt-mode = {&prt-def} and not t-doc.internal then do:
++    if t-doc.doc-type = {&income} and prt-mode = {&prt-def} and not t-doc.internal
++    then do:
+       /* внеш ПН - цена из ub.doc-line и остаток количества */
+       assign
+         ub.gds-dtl.price-base = ub.doc-line.price-base
+@@ -2677,7 +2681,8 @@ end.
+         end.
+       end.
+     end.
+-    if lookup( t-doc.doc-type, {&income_return} ) > 0 and prt-mode = {&prt-def} and t-doc.internal then do:
++    if lookup( t-doc.doc-type, {&income_return} ) > 0 and prt-mode = {&prt-def} and t-doc.internal
++    then do:
+       /* подставить цену из РН (в ПН) или ПН (в ВН) - она равна цене в первом признаке,
+         исходного док-та в этой БД может и не быть */
+ 
+@@ -2694,7 +2699,8 @@ end.
+       end.
+     end.
+   end.  /* not available ub.gds-dtl */
+-  if prt-mode <> {&lookup} then do:
++  if prt-mode <> {&lookup}
++  then do:
+     { str/set-pr.i recid(ub.gds-dtl) no ub.gds-dtl.doc-qnty no-error }
+     if error-status :error then do:
+       message
+@@ -2716,11 +2722,21 @@ end.
+     find first in_parts no-lock where recid(in_parts) = in-part-rec no-error .
+     if available in_parts
+     then do :
+-      assign
+-        ub.gds-dtl.price-base = in_parts.price-base
+-        ub.gds-dtl.price-rubl = in_parts.price-rubl
+-        ub.gds-dtl.ov         = yes
+-      . 
++      if vBackSale
++      then do :
++        assign
++          ub.gds-dtl.price-base = in_parts.price-base / (1 + in_parts.VAT-pc / 100) * (1 + ub.doc-line.VAT-pc / 100) 
++          ub.gds-dtl.price-rubl = in_parts.price-rubl / (1 + in_parts.VAT-pc / 100) * (1 + ub.doc-line.VAT-pc / 100) 
++          ub.gds-dtl.ov         = yes
++        .
++      end .
++      else do :
++        assign
++          ub.gds-dtl.price-base = in_parts.price-base
++          ub.gds-dtl.price-rubl = in_parts.price-rubl
++          ub.gds-dtl.ov         = yes
++        .
++      end .
+     end .                                
+   end.
+ 
+@@ -2731,7 +2747,8 @@ end.
+     base-curr = base-type
+   .
+ 
+-  if v-place-rsrv = yes then do:
++  if v-place-rsrv = yes
++  then do:
+     { str/is-petrl.i
+       buf_goods.artic
+       buf_goods.prod-type
+@@ -2740,7 +2757,8 @@ end.
+       is-pieces
+       no-error
+     }
+-    if error-status :error then do:
++    if error-status :error
++    then do:
+       assign
+         is-petrolium = no
+         is-pieces    = no
+@@ -2748,7 +2766,7 @@ end.
+     end.
+ 
+     if is-petrolium = true
+-      and is-pieces = false
++    and is-pieces = false
+     then do:
+       if /* t-doc.internal = true
+         or */ v-hold-doc = true
+@@ -2771,12 +2789,12 @@ end.
+           ,output v-gds-ptrl-densities
+           ,output v-attr-type
+         ) .
+-        if v-gds-ptrl-densities <> "" and v-gds-ptrl-densities <> ? then do:
+-            assign
+-              v-min-dens = decimal(replace(entry(1, v-gds-ptrl-densities, "-":U ), "кг\л", "":U))
+-              v-max-dens = decimal(replace(entry(2, v-gds-ptrl-densities, "-":U ), "кг\л":U, "":U))
+-            no-error .
+-        end.
++      if v-gds-ptrl-densities <> "" and v-gds-ptrl-densities <> ? then do:
++          assign
++            v-min-dens = decimal(replace(entry(1, v-gds-ptrl-densities, "-":U ), "кг\л", "":U))
++            v-max-dens = decimal(replace(entry(2, v-gds-ptrl-densities, "-":U ), "кг\л":U, "":U))
++          no-error .
++      end.
+       { gbl/ptrlprop.i run t-doc.obj-type t-doc.obj-code }
+ 
+       if t-doc.ext-doc-type = {&TDEDT_Pri_Perem} then do:
+@@ -2797,7 +2815,7 @@ end.
+         v-fact-qnty-kg        :label in frame {&frame-name} = substitute("Факт,&1", buf_goods.unit-cli )
+       .
+       if t-doc.status_ <> {&fact}
+-        and prt-mode <> {&lookup}
++      and prt-mode <> {&lookup}
+       then do:
+         assign
+           b-rvs-bf:popup-menu in frame {&frame-name} = menu m-rvs-bf:handle
+@@ -2845,9 +2863,10 @@ end.
+          ,input-output v-prt-num-plotn             
+          ,input-output v-prt-date-pov-plotn   
+          ,      output was_setting
+-        ) .
+-
+-      if stfactplvalue <> "":U then do:
++      ) .
++
++      if stfactplvalue <> "":U
++      then do:
+         { str/chkqtpl.i
+           stfactplvalue
+           varupd-fact-qnty
+@@ -2860,7 +2879,8 @@ end.
+           varinv-set
+           no-error
+         }
+-        if error-status :error then do:
++        if error-status :error
++        then do:
+           message
+             vss-workfile vss-revision vss-description skip
+             "Разборе строки параметра stfactpl" skip
+@@ -2900,8 +2920,9 @@ end.
+             and buf_doc-pl-attr.pl-code     = buf_doc-pl.pl-code
+             and buf_doc-pl-attr.out-code    = buf_doc-pl.out-code            
+             and buf_doc-pl-attr.gds-code    = buf_doc-pl.gds-code
+-            and buf_doc-pl-attr.attr-code   = 'place2' :
+-           assign tt-doc-pl.pl-code2 = integer(buf_doc-pl-attr.attr-value) .
++            and buf_doc-pl-attr.attr-code   = 'place2'
++      :
++        assign tt-doc-pl.pl-code2 = integer(buf_doc-pl-attr.attr-value) .
+       end.
+       if t-doc.ext-doc-type = {&TDEDT_Pri_Object}
+       then
+@@ -2911,20 +2932,21 @@ end.
+             and buf_doc-pl-attr.attr-value  = string(buf_doc-pl.pl-code)
+             and buf_doc-pl-attr.out-code    = (replace(buf_doc-pl.out-code, '=', '-'))            
+             and buf_doc-pl-attr.gds-code    = buf_doc-pl.gds-code
+-            and buf_doc-pl-attr.attr-code   = 'place2' :
+-          assign tt-doc-pl.pl-code2 = buf_doc-pl-attr.pl-code .
++            and buf_doc-pl-attr.attr-code   = 'place2'
++      :
++        assign tt-doc-pl.pl-code2 = buf_doc-pl-attr.pl-code .
+       end.
+     end.
+ 
+     find first tt-doc-pl no-lock
+       no-error.
+     if not available tt-doc-pl
+-      and add-def-mode <> true
++    and add-def-mode <> true
+     then do:
+       message
+         substitute( "Товар &1", buf_goods.gds-code ) skip
+         "не распределен по местам хранения."
+-        view-as alert-box.
++      view-as alert-box.
+     end.
+   end.
+ 
+@@ -2950,15 +2972,18 @@ end.
+         g-image:HIDDEN     = YES
+         g-image:VISIBLE    = NO
+         g-image:SENSITIVE  = NO
+-        .
++  .
++  
+   if t-doc.ext-doc-type = {&TDEDT_Spi_Vnesh} then run init-temp in this-procedure no-error .
+   run UI-on in this-procedure
+     no-error .
+-  if error-status :error then do:
++  if error-status :error
++  then do:
+     undo main-block, return error return-value.
+   end.
+ 
+-  if v-place-rsrv = yes then do:
++  if v-place-rsrv = yes
++  then do:
+     enable
+       b-place
+       with frame {&frame-name}
+@@ -2974,8 +2999,10 @@ end.
+   if node-type begins "scan-marks" then
+     vScanMark = entry(2,node-type,{&delim-key}).
+ 
+-  if prt-mode = {&lookup} then do:
+-    if not is-petrolium then do:
++  if prt-mode = {&lookup}
++  then do:
++    if not is-petrolium
++    then do:
+       if ub.gds-dtl.fact-qnty:hidden = false
+       then do:
+         display
+@@ -3038,9 +3065,10 @@ end.
+     end .
+   
+     if v-work-with-qnty = "doc":U then do:
+-      if t-doc.doc-type = {&expense} and input frame {&FRAME-NAME} ub.gds-dtl.doc-qnty = 0 then do:
++      if t-doc.doc-type = {&expense} and input frame {&FRAME-NAME} ub.gds-dtl.doc-qnty = 0
++      then do:
+         if ptrlprop-expptrl = {&calc-petrol-weight}
+-          and v-qnty-kg :sensitive in frame {&FRAME-NAME}
++        and v-qnty-kg :sensitive in frame {&FRAME-NAME}
+         then do:
+           display
+             1 @ v-qnty-kg
+@@ -3090,9 +3118,10 @@ end.
+             v-qnty-kg             :label in frame {&frame-name} = substitute("По док,&1", buf_goods.unit-cli )
+             v-fact-qnty-kg        :label in frame {&frame-name} = substitute("Факт,&1", buf_goods.unit-cli )
+           .
+-          if t-doc.doc-type = {&expense} and input frame {&FRAME-NAME} ub.gds-dtl.doc-qnty = 0 then do:
++          if t-doc.doc-type = {&expense} and input frame {&FRAME-NAME} ub.gds-dtl.doc-qnty = 0
++          then do:
+             if ptrlprop-expptrl = {&calc-petrol-weight}
+-              and v-qnty-kg :sensitive in frame {&FRAME-NAME}
++            and v-qnty-kg :sensitive in frame {&FRAME-NAME}
+             then do:
+               display
+                 1 @ v-qnty-kg
+@@ -3271,62 +3300,63 @@ end.
+       end. /* q-ty, l */
+     end. /* qnty */
+     else do: /* fact */
+-      if t-doc.ext-doc-type = {&TDEDT_Pri_Perem} then
+-      do:
++      if t-doc.ext-doc-type = {&TDEDT_Pri_Perem}
++      then do:
+         if can-find(first buf_marking-lines where 
+                           buf_marking-lines.out-code = ub.gds-dtl.doc-code
+-                      and buf_marking-lines.gds-code = buf_goods.gds-code) then 
++                      and buf_marking-lines.gds-code = buf_goods.gds-code)
++        then 
+           disable ub.gds-dtl.fact-qnty with frame {&frame-name}. 
+       end. 
+       
+-      if t-doc.ext-doc-type = {&TDEDT_Ras_Perem} or 
+-         t-doc.ext-doc-type = {&TDEDT_Spi_Vnesh} then
+-      do:
+-          run isExemplarGoods in this-procedure 
+-            (t-doc.obj-type, t-doc.obj-code, buf_goods.gds-code, output vIsExemplarGoods).
+-          if vIsExemplarGoods
+-          or v-isweighed 
+-          then do:
+-            if t-doc.ext-doc-type = {&TDEDT_Ras_Perem} and 
+-               can-find(first buf_marking-lines no-lock where 
+-                                buf_marking-lines.out-code = ub.gds-dtl.doc-code
+-                            and buf_marking-lines.gds-code = buf_goods.gds-code) then
+-            do:  /* для ПЕРЕМЕЩЕНИЯ РАСХОД проверим есть ли марки по товару, и если есть, то кол-во редактировать нельзя */
+-              vRightChngQnty = false.  
+-            end.
+-            else
+-            do:
+-                vRightChngQntyCode = if t-doc.ext-doc-type = {&TDEDT_Spi_Vnesh} 
+-                    then 'actn_write-off_add-no-mark':U
+-                    else 'actn_tdedt-ras-perem_add-no-mark':U.
+-                { gbl/chk-actg.i
+-                  v-cntxt-db-num
+-                  v-cntxt-userid
+-                  {&action-head-code-main}
+-                  vRightChngQntyCode
+-                  {&cntxt-object}
+-                  t-doc.host-code
+-                  t-doc.obj-type
+-                  t-doc.obj-code
+-                  0
+-                  0
+-                  0
+-                  false
+-                  vRightChngQnty
+-                }
+-            end.
+-            if not vRightChngQnty then
+-              disable ub.gds-dtl.fact-qnty with frame {&frame-name}.
++      if t-doc.ext-doc-type = {&TDEDT_Ras_Perem} 
++      or t-doc.ext-doc-type = {&TDEDT_Spi_Vnesh}
++      then do:
++        run isExemplarGoods in this-procedure 
++          (t-doc.obj-type, t-doc.obj-code, buf_goods.gds-code, output vIsExemplarGoods).
++        if vIsExemplarGoods
++        or v-isweighed 
++        then do:
++          if t-doc.ext-doc-type = {&TDEDT_Ras_Perem} and 
++             can-find(first buf_marking-lines no-lock where 
++                              buf_marking-lines.out-code = ub.gds-dtl.doc-code
++                          and buf_marking-lines.gds-code = buf_goods.gds-code)
++          then do:  /* для ПЕРЕМЕЩЕНИЯ РАСХОД проверим есть ли марки по товару, и если есть, то кол-во редактировать нельзя */
++            vRightChngQnty = false.  
+           end.
++          else do:
++            vRightChngQntyCode = if t-doc.ext-doc-type = {&TDEDT_Spi_Vnesh} 
++                then 'actn_write-off_add-no-mark':U
++                else 'actn_tdedt-ras-perem_add-no-mark':U.
++            { gbl/chk-actg.i
++              v-cntxt-db-num
++              v-cntxt-userid
++              {&action-head-code-main}
++              vRightChngQntyCode
++              {&cntxt-object}
++              t-doc.host-code
++              t-doc.obj-type
++              t-doc.obj-code
++              0
++              0
++              0
++              false
++              vRightChngQnty
++            }
++          end.
++          if not vRightChngQnty then
++            disable ub.gds-dtl.fact-qnty with frame {&frame-name}.
++        end.
+       end.
+       
+       if ptrlprop-expptrl = {&calc-petrol-weight}
+-        and v-fact-qnty-kg :sensitive in frame {&FRAME-NAME}
++      and v-fact-qnty-kg :sensitive in frame {&FRAME-NAME}
+       then do:
+         wait-for go of frame {&FRAME-NAME} focus v-fact-qnty-kg.
+       end. /* fact, kg */
+       else do:
+-        if ub.gds-dtl.fact-qnty :sensitive in frame {&FRAME-NAME} then do:
++        if ub.gds-dtl.fact-qnty :sensitive in frame {&FRAME-NAME}
++        then do:
+           wait-for go of frame {&FRAME-NAME} focus ub.gds-dtl.fact-qnty.
+         end.
+         else do:
+@@ -3336,8 +3366,8 @@ end.
+     end. /* fact */
+   end.
+ 
+-
+ END. /* MAIN-BLOCK */
++
+ RUN disable_UI IN THIS-PROCEDURE.
+ 
+ if v-no-add-marks

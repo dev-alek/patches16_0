@@ -1,0 +1,489 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  2df0dfdd5a4e143d3007b07191dbf80242f6931a
+refs #DEVBO-817 ПРОЦЕДУРА ОПРЕДЕЛЕНИЯ НАЛИЧИЯ РАСХОЖДЕНИЙ
+3.1.3.1	Процедура проверки и анализа расхождений
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-817
+
+diff --git a/bge/bge-shd.p b/bge/bge-shd.p
+--- a/bge/bge-shd.p
++++ b/bge/bge-shd.p
+@@ -836,6 +836,17 @@ on error undo, return error
+                          ) .
+         undo, return error .
+       end.
++      run write-to-log ( vss-workfile + {&space-char} + " Запуск процедуры удаления счетчиков ТРК раньше 62 дней. " ) .
++      run str/trkdel60.p no-error.
++      if error-status:error then
++      do:
++        run write-to-log ( vss-workfile + {&space-char}
++                         + substitute( " Ошибка при выполнении процедуры удаления счетчиков ТРК. &1 "
++                           , if return-value <> "" then return-value else error-status:get-message(1)
++                           )
++                         ) .
++        undo, return error .
++      end.
+     end.
+     
+     
+diff --git a/ibs/th/bge/execlimpexp.cls b/ibs/th/bge/execlimpexp.cls
+--- a/ibs/th/bge/execlimpexp.cls
++++ b/ibs/th/bge/execlimpexp.cls
+@@ -49,15 +49,20 @@ class ibs.th.bge.execlimpexp inherits ob
+    method public  char expToExcel(htt as  handle):
+       define variable vFile  as character no-undo.
+       vfile = htt:name + ".html".
+-      expToExcel(htt,vFile).
++      expToExcel(htt,vFile,"").
+       return vfile.
+    end.
+   
+-   method public  void expToExcel(ihandle as  handle, ifile as char): 
++   method public  void expToExcel(htt as  handle, ifile as char):
++      expToExcel(htt,ifile,"").
++   end.
++  
++   method public  void expToExcel(ihandle as  handle, ifile as char, iTitle as char): 
+       define variable vItm as integer  no-undo.
+       define variable vhBuffer as handle no-undo.
+       define variable vhQry as handle no-undo.
+       define variable vhField as handle no-undo.
++      define variable vColumns as integer no-undo.
+       
+       if ihandle:type eq "temp-table"
+       then
+@@ -87,21 +92,31 @@ class ibs.th.bge.execlimpexp inherits ob
+          '<body>' skip
+          '<TABLE name="1"  fit_to_page="true" orientation="landscape" CELLSPACING="0" BORDER="0">'skip
+          '<thead>' skip
+-         ' <tr class="set_columns">' skip.
++         ' <tr class="set_columns">' skip
++      .
+       do vItm = 1 to vhBuffer:num-fields:
+          vhField = vhBuffer:buffer-field(vItm).
+-         if vhField:name ne {&FieldCount} and vhField:help <> {&NotView}
+-         then /* width: ' + formatToPx(vhField:format) + 'px; */
++         if vhField:name ne {&FieldCount} and vhField:SERIALIZE-HIDDEN = false
++         then do: /* width: ' + formatToPx(vhField:format) + 'px; */
+             put stream OutStr-html unformatted
+             ' <td style="width:' + formatToPx(vhField:format, length (getFieldName(vhField))) + 'px"></td>' skip.
++            vColumns = vColumns + 1.
++         end.
+       end.
+       put stream OutStr-html unformatted
+          '</tr>' skip
+          '</thead>' skip
++      .
++      iTitle = replace(iTitle, "<br>", "~n").
++      do vItm = 1 to num-entries(iTitle,"~n"):
++         put stream OutStr-html unformatted
++         '<tr><td colspan=' + string(vColumns) + '>' + entry(vItm, iTitle, "~n") + '</td></tr>' skip.
++      end.
++      put stream OutStr-html unformatted
+          '<tr>' skip.
+       do vItm = 1 to vhBuffer:num-fields:
+          vhField = vhBuffer:buffer-field(vItm).
+-         if vhField:name ne {&FieldCount} and vhField:help <> {&NotView}
++         if vhField:name ne {&FieldCount} and vhField:SERIALIZE-HIDDEN = false
+          then /* width: ' + formatToPx(vhField:format) + 'px; */
+             put stream OutStr-html unformatted
+               '<td text_wrap="true" style=" text-align: center; border: 1px solid black;">' + getFieldName(vhField) + '</td>' skip.
+@@ -127,7 +142,7 @@ class ibs.th.bge.execlimpexp inherits ob
+             '<tr>' skip.
+          do vItm = 1 to vhBuffer:num-fields:
+             vhField = vhBuffer:buffer-field(vItm).
+-            if vhField:name ne {&FieldCount} and vhField:help <> {&NotView}
++            if vhField:name ne {&FieldCount} and vhField:SERIALIZE-HIDDEN = false
+             then
+                put stream OutStr-html unformatted
+                   '<td text_wrap="true"  style="vertical-align: top;">' vhField:buffer-value '</td>' skip.
+@@ -146,6 +161,7 @@ class ibs.th.bge.execlimpexp inherits ob
+       delete object vhQry.
+       ObjSrv:Lib:prnLib:prn-lib-reportviewer(ifile, "GUI:FALSE").
+    end.
++
+    method public handle impExcel(ifile   as character, 
+                                  iNumCol as integer  ):
+       define variable tth as handle no-undo.
+diff --git a/str/shift-diff.w b/str/shift-diff.w
+--- a/str/shift-diff.w
++++ b/str/shift-diff.w
+@@ -31,7 +31,7 @@ define temp-table tt-shift-diff
+   field nozzle-code as integer   format ">9"              label "№ пистолета"
+   field gds-name    as character format "X(22)"           label "Вид топлива"
+   field diff        as decimal   format "->>>,>>>,>>9.99" label "Расхождение"
+-  field description as character format "X(80)"          label "Зключение"
++  field description as character format "X(80)"           label "Заключение"
+   field obj-type    as character help "not_view"
+   field obj-code    as integer   help "not_view"
+   field gds-code    as integer   help "not_view"
+@@ -48,7 +48,7 @@ define temp-table tt-revise
+   field itog         as decimal   format "->>>,>>>,>>9.99" label "Всего по чекам"
+   field diff         as decimal   format "->>>,>>>,>>9.99" label "Разница"
+   field check-num    as character format "X(12)"           label "Номер чека"
+-  field check-time   as integer   help "not_view"
++  field check-time   as integer   SERIALIZE-HIDDEN
+   index check-dt check-date check-time
+   index pump pump nozzle
+ .
+@@ -95,8 +95,8 @@ define stream prt.
+ 
+ /* Standard List Definitions                                            */
+ &Scoped-Define ENABLED-OBJECTS b-exit b-excel b-trk f-date b-date f-shop ~
+-br-shift-diff 
+-&Scoped-Define DISPLAYED-OBJECTS f-date f-shop 
++f-notdesc br-shift-diff 
++&Scoped-Define DISPLAYED-OBJECTS f-date f-shop f-notdesc 
+ 
+ /* Custom List Definitions                                              */
+ /* List-1,List-2,List-3,List-4,List-5,List-6                            */
+@@ -142,6 +142,11 @@ DEFINE VARIABLE f-date AS DATE FORMAT "9
+      VIEW-AS FILL-IN 
+      SIZE 14 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE f-notdesc AS LOGICAL INITIAL no 
++     LABEL "только без заключения" 
++     VIEW-AS TOGGLE-BOX
++     SIZE 30 BY .81 NO-UNDO.
++
+ /* Query definitions                                                    */
+ &ANALYZE-SUSPEND
+ DEFINE QUERY br-shift-diff FOR 
+@@ -173,6 +178,7 @@ DEFINE FRAME Dialog-Frame
+      f-date AT ROW 3.14 COL 10 COLON-ALIGNED WIDGET-ID 6
+      b-date AT ROW 3.14 COL 26.2 WIDGET-ID 252
+      f-shop AT ROW 3.14 COL 37 COLON-ALIGNED WIDGET-ID 8
++     f-notdesc AT ROW 3.24 COL 58.6 WIDGET-ID 254
+      br-shift-diff AT ROW 4.57 COL 3.8 WIDGET-ID 200
+      SPACE(2.19) SKIP(1.13)
+     WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
+@@ -197,7 +203,7 @@ DEFINE FRAME Dialog-Frame
+ &ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
+ /* SETTINGS FOR DIALOG-BOX Dialog-Frame
+    FRAME-NAME                                                           */
+-/* BROWSE-TAB br-shift-diff f-shop Dialog-Frame */
++/* BROWSE-TAB br-shift-diff f-notdesc Dialog-Frame */
+ ASSIGN 
+        FRAME Dialog-Frame:SCROLLABLE       = FALSE.
+ 
+@@ -263,7 +269,7 @@ DO:
+   define variable vFile as character no-undo.
+   
+   run outToExcel in this-procedure 
+-    (input temp-table tt-shift-diff:handle, output vFile).
++    (input temp-table tt-shift-diff:handle, "", output vFile).
+ END.
+ 
+ /* _UIB-CODE-BLOCK-END */
+@@ -281,21 +287,18 @@ DO:
+   define variable vTrkTimeBeg  as integer  no-undo.
+   define variable vTrkDateEnd  as date     no-undo.
+   define variable vTrkTimeEnd  as integer  no-undo.
++  define variable vPumpFind    as logical  no-undo init no.
+   
+   define buffer pump-atd for ub.pump-atd.
++  define buffer buf_tt-shift-diff for tt-shift-diff.
+ 
+ {&PRT_OPEN}.
+ {&PRT_CLOSE}.
+   
+   empty temp-table tt-revise.
+   empty temp-table tt-for-excel.
++  empty temp-table tt-TrkPump.
+   
+-  create tt-TrkPump.
+-  assign
+-    tt-TrkPump.trk  = tt-shift-diff.pump-code
+-    tt-TrkPump.pump = tt-shift-diff.nozzle-code
+-  .
+-
+   run getParams in this-procedure (
+      output vTrkValueBeg
+     ,output vTrkDateBeg
+@@ -308,33 +311,79 @@ DO:
+     return no-apply.
+   end.
+ 
+-  run str/send-pump.p(
+-     parparentproc 
+-    ,datetime(vTrkDateBeg, vTrkTimeBeg * 1000)
+-    ,datetime(vTrkDateEnd, vTrkTimeEnd * 1000)
+-    ,table tt-TrkPump
+-    ,false
+-  ) no-error.
+-  if error-status:error then
+-    do:
+-    message 
+-      "Не удалось загрузить счетчики ТРК" skip
+-      return-value skip
+-      error-status:get-message(1)
+-    view-as alert-box.
+-    return no-apply.
+-  end.
+-  if not can-find (
++  if can-find (
+          first pump-atd no-lock where
+                pump-atd.ReferenceTime >= datetime(vTrkDateBeg, vTrkTimeBeg * 1000)
+            and pump-atd.ReferenceTime <= datetime(vTrkDateEnd, vTrkTimeEnd * 1000)
++           and pump-atd.pump          =  tt-shift-diff.pump-code
++           and pump-atd.nozzle        =  tt-shift-diff.nozzle-code
+          ) then
+   do:
+     message 
+-      "Не удалось загрузить счетчики ТРК" skip
+-    view-as alert-box.
+-    return no-apply.
++      "Данные по ТРК уже есть в БД." skip
++      "Запросить данные повторно?"
++      view-as alert-box question buttons yes-no
++      update vOK as logical
++    .
++    vPumpFind = true.
+   end.
++    
++  if vOK or vPumpFind = false then
++  do:
++    create tt-TrkPump.
++    assign
++      tt-TrkPump.trk  = tt-shift-diff.pump-code
++      tt-TrkPump.pump = tt-shift-diff.nozzle-code
++    .
++    /* Если заключение не известно, то запрашиваем показания счетчиков */
++    /* и по остальным пистолета без заключения за эту смену            */
++    if tt-shift-diff.description = "" then
++    do:
++      for each buf_tt-shift-diff no-lock where
++               buf_tt-shift-diff.shift-date  =  tt-shift-diff.shift-date
++           and buf_tt-shift-diff.shift-num   =  tt-shift-diff.shift-num
++           and buf_tt-shift-diff.pump-code   <> tt-shift-diff.pump-code
++           and buf_tt-shift-diff.nozzle-code <> tt-shift-diff.nozzle-code
++           and buf_tt-shift-diff.description =  ""
++      :
++        create tt-TrkPump.
++        assign
++          tt-TrkPump.trk  = buf_tt-shift-diff.pump-code
++          tt-TrkPump.pump = buf_tt-shift-diff.nozzle-code
++        .
++      end.
++    end.
++
++    run str/send-pump.p(
++       parparentproc 
++      ,datetime(vTrkDateBeg, vTrkTimeBeg * 1000)
++      ,datetime(vTrkDateEnd, vTrkTimeEnd * 1000)
++      ,table tt-TrkPump
++      ,false
++    ) no-error.
++    if error-status:error then
++    do:
++      message 
++        "Не удалось загрузить счетчики ТРК" skip
++        return-value skip
++        error-status:get-message(1)
++        view-as alert-box.
++      return no-apply.
++    end.
++    if not can-find (
++          first pump-atd no-lock where
++                pump-atd.ReferenceTime >= datetime(vTrkDateBeg, vTrkTimeBeg * 1000)
++            and pump-atd.ReferenceTime <= datetime(vTrkDateEnd, vTrkTimeEnd * 1000)
++             and pump-atd.pump          =  tt-shift-diff.pump-code
++             and pump-atd.nozzle        =  tt-shift-diff.nozzle-code
++           ) then
++    do:
++      message 
++        "Не удалось загрузить счетчики ТРК" skip
++      view-as alert-box.
++      return no-apply.
++    end.
++  end.  
+ 
+   run checkTrk in this-procedure (
+      input vTrkValueBeg
+@@ -406,6 +455,18 @@ END.
+ &ANALYZE-RESUME
+ 
+ 
++&Scoped-define SELF-NAME f-notdesc
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL f-notdesc Dialog-Frame
++ON VALUE-CHANGED OF f-notdesc IN FRAME Dialog-Frame /* только без заключения */
++DO:
++  assign {&self-name}.
++  run Reopen in this-procedure.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
+ &Scoped-define SELF-NAME f-shop
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL f-shop Dialog-Frame
+ ON VALUE-CHANGED OF f-shop IN FRAME Dialog-Frame /* АЗК */
+@@ -601,9 +662,9 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  DISPLAY f-date f-shop 
++  DISPLAY f-date f-shop f-notdesc 
+       WITH FRAME Dialog-Frame.
+-  ENABLE b-exit b-excel b-trk f-date b-date f-shop br-shift-diff 
++  ENABLE b-exit b-excel b-trk f-date b-date f-shop f-notdesc br-shift-diff 
+       WITH FRAME Dialog-Frame.
+   {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
+ END PROCEDURE.
+@@ -743,6 +804,9 @@ PROCEDURE getParams :
+ 
+   {&PRT_OPEN} append.
+   {&PRT_PUT}
++    tt-shift-diff.shift-date format "99/99/9999" "/" 
++    string(tt-shift-diff.shift-num) skip
++    string(tt-shift-diff.pump-code) " " string(tt-shift-diff.nozzle-code) skip
+     oTrkValueBeg skip
+     datetime(oDateBeg, oTimeBeg * 1000) skip
+     datetime(oDateEnd, oTimeEnd * 1000) skip
+@@ -776,6 +840,79 @@ END PROCEDURE.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE getTitle Dialog-Frame 
++PROCEDURE getTitle :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++  define output parameter oTitle as character no-undo.
++
++  define variable v-host-code    as integer no-undo.
++  define variable v-host-name    as character no-undo.
++  define variable v-obj-name     as character no-undo.
++  define variable vPrevShiftDate as date      no-undo. 
++  define variable vPrevShiftNum  as integer   no-undo. 
++
++  define buffer rbs-doc       for ub.rvs-doc.
++  define buffer rbs-line-pump for ub.rvs-line-pump.
++  define buffer pump-atd for ub.pump-atd.
++  
++
++  define buffer buf_clients for ub.clients.
++
++  find first buf_clients no-lock where 
++             buf_clients.obj-type = v-cntxt-obj-type
++         and buf_clients.obj-code = v-cntxt-obj-code
++  .
++  v-obj-name = buf_clients.obj-name.
++
++  { gbl/hostcode.i
++    v-cntxt-obj-type
++    v-cntxt-obj-code
++    v-host-code
++  }
++
++  /*Своя фирма*/
++  find first buf_clients no-lock where 
++             buf_clients.obj-type = {&cmp}
++         and buf_clients.obj-code = v-host-code
++  .
++  v-host-name = buf_clients.obj-name.
++
++  /* ищем предыдущую смену */
++  run getPrevShift in this-procedure (
++     input v-cntxt-obj-type
++    ,input v-cntxt-obj-code
++    ,input tt-shift-diff.shift-date
++    ,input tt-shift-diff.shift-num 
++    ,output vPrevShiftDate
++    ,output vPrevShiftNum
++  ).
++
++oTitle = substitute(
++'<b>По фирме: &2</b>&1~
++<span>Выбор объекта: &3</span>&1~
++<span>C &4, смена №&5 по &6, смена №&7<span>&1~
++<span>Выбор ТРК: &8</span>&1~
++<span>Выбор пистолета: &9</span>'
++  ,"<br>"
++  ,v-host-name
++  ,v-obj-name
++  ,string(vPrevShiftDate,"99.99.9999")
++  ,vPrevShiftNum
++  ,string(tt-shift-diff.shift-date,"99.99.9999")
++  ,tt-shift-diff.shift-num
++  ,tt-shift-diff.pump-code
++  ,tt-shift-diff.nozzle-code
++).
++
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE getTT Dialog-Frame 
+ PROCEDURE getTT :
+ /*------------------------------------------------------------------------------
+@@ -792,6 +929,7 @@ for each shift-diff no-lock where
+      and shift-diff.obj-code = v-cntxt-obj-code 
+      and (if f-date = ? then true else shift-diff.shift-date = f-date)
+      and (if f-shop = "Все" then true else shift-diff.obj-code = integer(f-shop))
++     and (if f-notdesc = false then true else shift-diff.description = "")
+     by shift-diff.shift-date desc by shift-diff.shift-num desc
+ :
+   create tt-shift-diff.
+@@ -811,8 +949,9 @@ PROCEDURE outToExcel :
+   Parameters:  <none>
+   Notes:       
+ ------------------------------------------------------------------------------*/
+-  define input  parameter iTT   as handle    no-undo.
+-  define output parameter oFile as character no-undo.    
++  define input  parameter iTT    as handle    no-undo.
++  define input  parameter iTitle as character no-undo.
++  define output parameter oFile  as character no-undo.    
+   
+   define variable vOK       as logical   no-undo.
+   define variable vFileName as character no-undo.
+@@ -839,7 +978,7 @@ PROCEDURE outToExcel :
+   define variable exlim as class ibs.th.bge.execlimpexp no-undo.
+   exlim = new ibs.th.bge.execlimpexp ().
+   entry(2,vFileName,".")  = "".
+-  exlim:expToExcel(iTT, vFileName + "html" ).
++  exlim:expToExcel(iTT, vFileName + "html", iTitle ).
+   delete object exlim.           
+   
+   oFile = vFileName + "xlsx".
+@@ -858,8 +997,9 @@ PROCEDURE outTrk2Excel :
+   Parameters:  <none>
+   Notes:       
+ ------------------------------------------------------------------------------*/
+-define variable vFile as character no-undo.
+-define variable vExcelApp  as component-handle no-undo.
++define variable vFile     as character no-undo.
++define variable vTitle    as character no-undo.
++define variable vExcelApp as component-handle no-undo.
+ 
+ {&PRT_OPEN} append.
+ /* пересортируем данные для вывода */
+@@ -873,8 +1013,10 @@ for each tt-revise no-lock
+ end.
+ {&PRT_CLOSE}.
+ 
++run getTitle in this-procedure (output vTitle).
++
+ run outToExcel in this-procedure 
+-  (input temp-table tt-for-excel:handle, output vFile).
++  (input temp-table tt-for-excel:handle, input vTitle, output vFile).
+ 
+   
+ if vFile <> "" and search(vFile) <> ? then do:
+diff --git a/str/trkdel60.p b/str/trkdel60.p
+--- a/str/trkdel60.p
++++ b/str/trkdel60.p
+@@ -1,1 +1,5 @@
+-run str/trkdel.p (?, ?, ?, add-interval (now, -60,"days")).
+\ No newline at end of file
++run str/trkdel.p (?, ?, ?, add-interval (now, -62,"days")) no-error.
++if error-status:error then
++do:
++  return error error-status:get-message(1).  
++end.
+\ No newline at end of file

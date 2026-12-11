@@ -1,0 +1,22 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  dd5bd1db9735cfa9140e9f21e820335f0dc6e77d
+refs #DEVBO-788 Заявки по ЗИ "Контрольные процедуры СО" #BTS-2749 #ZI-475
+Дефект реализации ЗИ 7700278398: Некорректный порядок отображения складских мест (резервуаров) в форме указания причин
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-788
+https://msk-exp-jira.expertek.local/browse/BTS-2749
+https://msk-exp-jira.expertek.local/browse/ZI-475
+
+diff --git a/str/diffShiftClose.w b/str/diffShiftClose.w
+--- a/str/diffShiftClose.w
++++ b/str/diffShiftClose.w
+@@ -80,7 +80,7 @@ X_shift-param.diff-stock-end X_shift-par
+ X_shift-param.diff-cash-trk X_shift-param.disc-diff
+ &Scoped-define ENABLED-FIELDS-IN-QUERY-BROWSE-2 
+ &Scoped-define QUERY-STRING-BROWSE-2 FOR EACH X_shift-param NO-LOCK INDEXED-REPOSITION
+-&Scoped-define OPEN-QUERY-BROWSE-2 open query BROWSE-2 for each X_shift-param no-lock by X_shift-param.gds-code descending indexed-reposition.
++&Scoped-define OPEN-QUERY-BROWSE-2 open query BROWSE-2 for each X_shift-param no-lock by X_shift-param.gds-code indexed-reposition.
+ &Scoped-define TABLES-IN-QUERY-BROWSE-2 X_shift-param
+ &Scoped-define FIRST-TABLE-IN-QUERY-BROWSE-2 shift-param
+ 

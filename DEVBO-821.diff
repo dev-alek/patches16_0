@@ -1,0 +1,260 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  9707d7d082e70e222d1321fceaf32aaae1fea5ba
+refs #DEVBO-821 В ТН задублировались чеки с касс. ТН 16.0 РостовНП #BTS-2734
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-821
+https://msk-exp-jira.expertek.local/browse/BTS-2734
+
+diff --git a/str/get-xibm.p b/str/get-xibm.p
+--- a/str/get-xibm.p
++++ b/str/get-xibm.p
+@@ -636,12 +636,14 @@ procedure proc-00 :
+     define buffer buf_chk-doc for tt-chk-doc.
+     define buffer buf_chk-doc-attr for tt-chk-doc-attr.
+     define buffer buf_tt-chk-pay for tt-chk-pay.
++    define buffer buf_ub_chk-doc for ub.chk-doc.
+     define variable vCHFlag1           as character no-undo.
+     define variable vCHNumberKKT       as character no-undo.
+     define variable vCHMgrKey          as character no-undo.
+     define variable vCHNumberFN        as character no-undo.
+     define variable vCHFiscalDocSign   as character no-undo . /* Фискальный признак документа. Тег 1077. Строка из 6 символов. */
+     define variable vCHFiscalDocNumber as integer no-undo .   /* Номер фискального документа. Тег 1040. Целое число, порядковый номер ФД с момента регистрации (перерегистрации) ККТ. */
++    define variable vAvailChk          as logical no-undo.
+     
+     do
+         on error undo, return error substitute( "&1. &2&3&4", vss-workfile, return-value, {&new-line}, error-status :get-message (1))
+@@ -1053,18 +1055,34 @@ procedure proc-00 :
+                 buf_chk-doc.chk-num  = chk-num_ and
+                 buf_chk-doc.sales-man = sales-man_
+                 NO-ERROR NO-WAIT.   */
+-
+-            FIND  ub.chk-doc where
+-                ub.chk-doc.obj-type = shop-type and
+-                ub.chk-doc.obj-code = shop-code and
+-                ub.chk-doc.chk-date = chk-date_ and
+-                ub.chk-doc.pay-desk = pay-desk_ and
+-                ub.chk-doc.chk-time = chk-time_ and
+-                ub.chk-doc.chk-num  = chk-num_ and
+-                ub.chk-doc.sales-man = sales-man_
+-                NO-LOCK NO-ERROR.   
+-
+-            IF NOT AVAIL ub.chk-doc AND NOT LOCKED ub.chk-doc  AND NOT AMBIGUOUS ub.chk-doc then do:    
++            /* проверяем, нет ли уже такого чека, 
++            ** на случай ошибок в индексе ищем по двум разным индексам */    
++            vAvailChk = no.
++            FIND  buf_ub_chk-doc where
++                buf_ub_chk-doc.obj-type = shop-type and
++                buf_ub_chk-doc.obj-code = shop-code and
++                buf_ub_chk-doc.chk-date = chk-date_ and
++                buf_ub_chk-doc.pay-desk = pay-desk_ and
++                buf_ub_chk-doc.chk-time = chk-time_ and
++                buf_ub_chk-doc.chk-num  = chk-num_ and
++                buf_ub_chk-doc.sales-man = sales-man_
++                NO-LOCK NO-ERROR.     
++            IF NOT AVAIL buf_ub_chk-doc then do:                
++                for each buf_ub_chk-doc no-lock where
++                    buf_ub_chk-doc.obj-type = shop-type and
++                    buf_ub_chk-doc.obj-code = shop-code and
++                    buf_ub_chk-doc.chk-id = v-id :
++                    if  buf_ub_chk-doc.chk-date = chk-date_ and
++                        buf_ub_chk-doc.pay-desk = pay-desk_ and
++                        buf_ub_chk-doc.chk-time = chk-time_ and
++                        buf_ub_chk-doc.chk-num  = chk-num_ and
++                        buf_ub_chk-doc.sales-man = sales-man_  
++                    then vAvailChk = yes.    
++                end.          
++            END.    
++            ELSE vAvailChk = yes.              
++            
++            IF NOT vAvailChk then do:    
+                 /*установить смены на кассе*/
+                 
+                 assign
+@@ -1215,25 +1233,35 @@ procedure proc-00 :
+                 v-to-delete[1] = no
+                 v-to-delete[2] = no
+                 .
+-            FIND  buf_chk-doc where
+-                buf_chk-doc.obj-type = shop-type and
+-                buf_chk-doc.obj-code = shop-code and
+-                buf_chk-doc.chk-date = chk-date_ and
+-                buf_chk-doc.pay-desk = pay-desk_ and
+-                buf_chk-doc.chk-time = chk-time_ and
+-                buf_chk-doc.chk-num = chk-num_ and
+-                (p-pos-type = {&cd-type-magia-xml}
+-                or buf_chk-doc.cashier = cashier_
+-                ) NO-ERROR NO-WAIT.
+-            IF NOT AVAILABLE buf_chk-doc
+-            AND NOT LOCKED buf_chk-doc
+-            AND NOT AMBIGUOUS buf_chk-doc
+-            or (p-pos-type = {&cd-type-magia-xml}
+-            AND
+-            (AVAILABLE buf_chk-doc
+-            and
+-            NOT AMBIGUOUS buf_chk-doc)
+-            )  then do:
++            /* проверяем, нет ли уже такого чека, 
++            ** на случай ошибок в индексе ищем по двум разным индексам */    
++            vAvailChk = no.    
++            FIND FIRST buf_ub_chk-doc no-lock where
++                buf_ub_chk-doc.obj-type = shop-type and
++                buf_ub_chk-doc.obj-code = shop-code and
++                buf_ub_chk-doc.chk-date = chk-date_ and
++                buf_ub_chk-doc.pay-desk = pay-desk_ and
++                buf_ub_chk-doc.chk-time = chk-time_ and
++                buf_ub_chk-doc.chk-num = chk-num_ and
++                buf_ub_chk-doc.cashier = cashier_
++                 NO-ERROR.
++            IF NOT AVAIL buf_ub_chk-doc then do:                
++                for each buf_ub_chk-doc no-lock where
++                    buf_ub_chk-doc.obj-type = shop-type and
++                    buf_ub_chk-doc.obj-code = shop-code and
++                    buf_ub_chk-doc.chk-id = v-id :
++                    if  buf_ub_chk-doc.chk-date = chk-date_ and
++                        buf_ub_chk-doc.pay-desk = pay-desk_ and
++                        buf_ub_chk-doc.chk-time = chk-time_ and
++                        buf_ub_chk-doc.chk-num  = chk-num_ and
++                        buf_ub_chk-doc.sales-man = sales-man_  
++                    then vAvailChk = yes.    
++                end.          
++            END.    
++            ELSE vAvailChk = yes.
++            
++            IF NOT vAvailChk
++            then do:
+                 
+                 v-chk-type[1] = integer(gbl-type).
+                 if p-pos-type = {&cd-type-magia-xml} then do:
+@@ -2794,14 +2822,44 @@ end procedure. /* proc-end */
+ 
+ 
+ procedure proc-end-chk :
+-
++   define buffer buf_ub_chk-doc for ub.chk-doc.
++   define variable vAvailChk as logical no-undo.
++   
++ tr-proc-end:  
+  DO on error undo, return error :
+     
+        /*  MESSAGE 'если мы здесь то кончился чек' VIEW-AS ALERT-BOX.  */
+        
+     FIND FIRST tt-chk-doc NO-ERROR. 
+     IF AVAILABLE tt-chk-doc THEN DO:
+-
++        /* проверяем, нет ли уже такого чека, 
++        ** на случай ошибок в индексе ищем по двум разным индексам */    
++       vAvailChk = no.    
++       FIND FIRST buf_ub_chk-doc no-lock where
++            buf_ub_chk-doc.obj-type = tt-chk-doc.obj-type and
++            buf_ub_chk-doc.obj-code = tt-chk-doc.obj-code and
++            buf_ub_chk-doc.chk-date = tt-chk-doc.chk-date and
++            buf_ub_chk-doc.pay-desk = tt-chk-doc.pay-desk and
++            buf_ub_chk-doc.chk-time = tt-chk-doc.chk-time and
++            buf_ub_chk-doc.chk-num = tt-chk-doc.chk-num and
++            buf_ub_chk-doc.cashier = tt-chk-doc.cashier
++             NO-ERROR.
++       IF NOT AVAIL buf_ub_chk-doc then do:                
++            for each buf_ub_chk-doc no-lock where
++                buf_ub_chk-doc.obj-type = tt-chk-doc.obj-type and
++                buf_ub_chk-doc.obj-code = tt-chk-doc.obj-code and
++                buf_ub_chk-doc.chk-id = tt-chk-doc.chk-id :
++                if  buf_ub_chk-doc.chk-date = tt-chk-doc.chk-date and
++                    buf_ub_chk-doc.pay-desk = tt-chk-doc.pay-desk and
++                    buf_ub_chk-doc.chk-time = tt-chk-doc.chk-time and
++                    buf_ub_chk-doc.chk-num  = tt-chk-doc.chk-num and
++                    buf_ub_chk-doc.cashier  = tt-chk-doc.cashier
++                then vAvailChk = yes.    
++            end.          
++       END.    
++       ELSE vAvailChk = yes.
++                   
++            /*
+        FIND FIRST ub.chk-doc WHERE 
+                   ub.chk-doc.chk-id    = tt-chk-doc.chk-id
+               AND ub.chk-doc.obj-code  = tt-chk-doc.obj-code
+@@ -2813,7 +2871,8 @@ procedure proc-end-chk :
+               AND ub.chk-doc.sales-man = tt-chk-doc.sales-man
+               NO-LOCK  NO-ERROR. 
+        
+-       IF NOT AVAILABLE ub.chk-doc THEN DO:
++       IF NOT AVAILABLE ub.chk-doc THEN DO:*/
++       IF NOT vAvailChk THEN DO: 
+           lll = lll + 1 .
+           CREATE ub.chk-doc.   
+           buffer-copy tt-chk-doc to ub.chk-doc.           
+@@ -2904,28 +2963,56 @@ procedure proc-end-chk :
+              then             
+              CREATE ub.marking-chk.             
+              buffer-copy tt-marking-chk to ub.marking-chk.              
+-          END.       
+-
+-       END.
+-
+-
++          END. 
++          
++          /* еще раз поищем */
++          vAvailChk = no.    
++          FIND FIRST buf_ub_chk-doc no-lock where
++                    buf_ub_chk-doc.obj-type = tt-chk-doc.obj-type and
++                    buf_ub_chk-doc.obj-code = tt-chk-doc.obj-code and
++                    buf_ub_chk-doc.chk-date = tt-chk-doc.chk-date and
++                    buf_ub_chk-doc.pay-desk = tt-chk-doc.pay-desk and
++                    buf_ub_chk-doc.chk-time = tt-chk-doc.chk-time and
++                    buf_ub_chk-doc.chk-num = tt-chk-doc.chk-num and
++                    buf_ub_chk-doc.cashier = tt-chk-doc.cashier and
++                    recid(buf_ub_chk-doc) <> recid(ub.chk-doc)
++                 NO-ERROR.
++          IF NOT AVAIL buf_ub_chk-doc then do:                
++            for each buf_ub_chk-doc no-lock where
++                buf_ub_chk-doc.obj-type = tt-chk-doc.obj-type and
++                buf_ub_chk-doc.obj-code = tt-chk-doc.obj-code and
++                buf_ub_chk-doc.chk-id = tt-chk-doc.chk-id :
++                if  buf_ub_chk-doc.chk-date = tt-chk-doc.chk-date and
++                    buf_ub_chk-doc.pay-desk = tt-chk-doc.pay-desk and
++                    buf_ub_chk-doc.chk-time = tt-chk-doc.chk-time and
++                    buf_ub_chk-doc.chk-num  = tt-chk-doc.chk-num and
++                    buf_ub_chk-doc.cashier  = tt-chk-doc.cashier and 
++                    recid(buf_ub_chk-doc) <> recid(ub.chk-doc)
++                then vAvailChk = yes.    
++            end.          
++          END.    
++          ELSE vAvailChk = yes.      
++          if vAvailChk then do:
++             lll = lll - 1 .
++             undo tr-proc-end, leave tr-proc-end. 
++          end.    
+ 
+-       EMPTY TEMP-TABLE     tt-chk-doc.
+-       EMPTY TEMP-TABLE     tt-chk-doc-attr.
+-       EMPTY TEMP-TABLE     tt-chk-gds.
+-       EMPTY TEMP-TABLE     tt-chk-gds-attr.
+-       EMPTY TEMP-TABLE     tt-chk-gds-pay.
+-       EMPTY TEMP-TABLE     tt-chk-pay.
+-       EMPTY TEMP-TABLE     tt-chk-pay-attr.
+-       EMPTY TEMP-TABLE     tt-chk-discnt.
+-       EMPTY TEMP-TABLE     tt-chk-discnt-attr.
+-       EMPTY TEMP-TABLE     tt-bar-code.
+-       EMPTY TEMP-TABLE     tt-marking-chk.
+-       EMPTY TEMP-TABLE     tt-cd-trans.         
++       END.                
+     END.
+  END.
+ 
+-
++   EMPTY TEMP-TABLE     tt-chk-doc.
++   EMPTY TEMP-TABLE     tt-chk-doc-attr.
++   EMPTY TEMP-TABLE     tt-chk-gds.
++   EMPTY TEMP-TABLE     tt-chk-gds-attr.
++   EMPTY TEMP-TABLE     tt-chk-gds-pay.
++   EMPTY TEMP-TABLE     tt-chk-pay.
++   EMPTY TEMP-TABLE     tt-chk-pay-attr.
++   EMPTY TEMP-TABLE     tt-chk-discnt.
++   EMPTY TEMP-TABLE     tt-chk-discnt-attr.
++   EMPTY TEMP-TABLE     tt-bar-code.
++   EMPTY TEMP-TABLE     tt-marking-chk.
++   EMPTY TEMP-TABLE     tt-cd-trans.
+ 
+ end procedure. /* proc-end-chk */
+ 

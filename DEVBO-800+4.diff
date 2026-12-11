@@ -1,0 +1,2191 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  9a7025a1d2c1d18770d9930b09cfa05c8f9ea717
+refs #DEVBO-800+4 !!! Разработка !!! ЭФ роли пользователей
+
+diff --git a/str/actnroles.w b/str/actnroles.w
+--- a/str/actnroles.w
++++ b/str/actnroles.w
+@@ -42,27 +42,15 @@ define variable v-can-edit-action-role  
+ define variable v-on-gbl                      as logical   no-undo.
+ 
+ define variable v-ok                          as logical   no-undo .
+-define variable v-yes                         as logical   no-undo .
+ 
+ define temp-table temp_filter-fields no-undo
+-    field action-post-role-code as integer
+-    field record-on             as logical
++    field action-post-code as integer
++    field record-on        as logical
+ 
+     index pi is primary unique
+-    action-post-role-code
++    action-post-code
+     .
+ 
+-/*  таблица пользователей для onewin.w */
+-define temp-table temp_actnrole-user no-undo
+-    field user-id    as character
+-    field nik        as character
+-    field lastName   as character
+-    field firstName  as character
+-    field secondName as character
+-
+-    index pi is primary unique
+-    user-id
+-    .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -75,29 +63,24 @@ define temp-table temp_actnrole-user no-
+ &Scoped-define DB-AWARE no
+ &Scoped-define FRAME-NAME Dialog-Frame
+ &Scoped-define BROWSE-NAME browse-action-role
+-&Scoped-define INTERNAL-TABLES action-post-role temp_filter-fields
+-&Scoped-define FIELDS-IN-QUERY-browse-action-role action-post-role.action-post-role-code action-post-role.action-role-code action-post-role.action-role-context
++&Scoped-define INTERNAL-TABLES action-post temp_filter-fields
++&Scoped-define FIELDS-IN-QUERY-browse-action-role action-post.action-post-code action-post.action-post-name
+ &Scoped-define ENABLED-FIELDS-IN-QUERY-browse-action-role   
+ &Scoped-define SELF-NAME browse-action-role
+ &Scoped-define OPEN-QUERY-browse-action-role RUN refresh-query-action-role IN THIS-PROCEDURE .
+-&Scoped-define TABLES-IN-QUERY-browse-action-role action-post-role ~
++&Scoped-define TABLES-IN-QUERY-browse-action-role action-post ~
+ temp_filter-fields
+-&Scoped-define FIRST-TABLE-IN-QUERY-browse-action-role action-post-role
++&Scoped-define FIRST-TABLE-IN-QUERY-browse-action-role action-post
+ &Scoped-define SECOND-TABLE-IN-QUERY-browse-action-role temp_filter-fields
+ &Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame {&OPEN-QUERY-browse-action-role}
+ 
+ /* Standard List Definitions                                            */
+-&Scoped-Define ENABLED-OBJECTS b-quit b-help b-rights b-menu b-users browse-action-role
++&Scoped-Define ENABLED-OBJECTS b-quit b-rights b-menu  browse-action-role
+ &Scoped-Define DISPLAYED-OBJECTS
+ 
+ /* _UIB-PREPROCESSOR-BLOCK-END */
+ &ANALYZE-RESUME/* ***********************  Control Definitions  ********************** */
+ 
+-DEFINE BUTTON b-help 
+-    LABEL "&Помощь" 
+-    SIZE 10 BY 1
+-    BGCOLOR 8 .
+-
+ DEFINE BUTTON b-rights 
+     LABEL "&Права" 
+     SIZE 9 BY 1 TOOLTIP "Права".
+@@ -106,28 +89,23 @@ DEFINE BUTTON b-menu
+     LABEL "&Меню" 
+     SIZE 9 BY 1 TOOLTIP "Меню".
+ 
+-DEFINE BUTTON b-users 
+-    LABEL "&Польз" 
+-    SIZE 9 BY 1 TOOLTIP "Список пользователей с выбранной ролью".
+-
+ DEFINE BUTTON b-quit AUTO-END-KEY 
+     LABEL "&Выход" 
+     SIZE 10 BY 1.
+ 
+ &ANALYZE-SUSPEND
+ DEFINE QUERY browse-action-role FOR 
+-    action-post-role, 
++    action-post, 
+     temp_filter-fields SCROLLING.
+ &ANALYZE-RESUME
+ 
+ DEFINE BROWSE browse-action-role
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS browse-action-role Dialog-Frame _FREEFORM
+     QUERY browse-action-role DISPLAY
+-    action-post-role.action-post-role-code COLUMN-LABEL "Код"   format ">9"
+-    action-post-role.action-role-code      COLUMN-LABEL "Роль"  format ">9"
+-    action-post-role.action-role-context   COLUMN-LABEL "Контекст"  format "x(30)"
++    action-post.action-post-code COLUMN-LABEL "Код"       format ">9"
++    action-post.action-post-name COLUMN-LABEL "Роль" format "x(35)"
+     &ANALYZE-RESUME
+-    WITH NO-ROW-MARKERS SEPARATORS SIZE 40 BY 10.75 ROW-HEIGHT-CHARS .62.
++    WITH NO-ROW-MARKERS SEPARATORS SIZE 50 BY 10.75 ROW-HEIGHT-CHARS .62.
+ 
+ /* ************************  Frame Definitions  *********************** */
+ 
+@@ -135,16 +113,13 @@ DEFINE FRAME Dialog-Frame
+     b-quit AT ROW 1.1 COL 1
+     b-rights AT ROW 1.1 COL 11.1
+     b-menu AT ROW 1.1 COL 20.3
+-    b-users AT ROW 1.1 COL 29.5
+     browse-action-role AT ROW 2.1 COL 1
+-    b-help AT ROW 1.1 COL 25
+     WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
+     SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
+     TITLE "Роли"
++    SIZE 43 BY 14
+     CANCEL-BUTTON b-quit. 
+ 
+-
+-
+ /* *********************** Procedure Settings ************************ */
+ 
+ &ANALYZE-SUSPEND _PROCEDURE-SETTINGS
+@@ -179,14 +154,16 @@ ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Роли */
+ &Scoped-define SELF-NAME b-rights
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-rights Dialog-Frame
+ ON CHOOSE OF b-rights IN FRAME Dialog-Frame /* Права */
+-    DO:
+-      run str/arole-right.w ( input parparentproc
+-                                , input action-post-role.db-num
+-                                , input action-post-role.action-head-code
+-                                , input action-post-role.action-role-code
+-                                , input "":U
+-                                ) no-error.
+-    END.
++   DO:
++        if available action-post then
++            run str/arole-right.w ( input parparentproc
++                                  , input action-post.db-num
++                                  , input action-post.action-head-code
++                                  , input action-post.action-post-code
++                                  , input action-post.action-post-name
++                                  ) no-error.
++
++   END.
+ 
+ &ANALYZE-RESUME
+ 
+@@ -195,44 +172,17 @@ ON CHOOSE OF b-rights IN FRAME Dialog-Frame /* Права */
+ &Scoped-define SELF-NAME b-menu
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-menu Dialog-Frame
+ ON CHOOSE OF b-menu IN FRAME Dialog-Frame /* Меню */
+-    DO:
+- /*        message "меню" view-as alert-box.  */
+-run str/arole-menu.w ( input parparentproc
+-                                 , input action-post-role.db-num
+-                                 , input action-post-role.action-head-code
+-                                 , input action-post-role.action-post-role-code 
+-                                 , input ""
++ DO:
++        if available action-post then
++            run str/arole-menu.w ( input parparentproc
++                                 , input action-post.db-num
++                                 , input action-post.action-head-code
++                                 , input action-post.action-post-code
++                                 , input action-post.action-post-name
+                                  ) no-error.
+     END.
+ &ANALYZE-RESUME
+ 
+-
+-/* b-users — пользователи с ролью     */
+-&Scoped-define SELF-NAME b-users
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-users Dialog-Frame
+-ON CHOOSE OF b-users IN FRAME Dialog-Frame /* Польз */
+-    DO:
+-        if available action-post-role
+-            then 
+-        do:
+-            find first action-role no-lock
+-                where action-role.db-num           = action-post-role.db-num
+-                and   action-role.action-head-code = action-post-role.action-head-code
+-                and   action-role.action-role-code = action-post-role.action-role-code
+-                no-error.
+-            if available action-role then
+-                run show-users-for-role in this-procedure (
+-                    input action-post-role.db-num
+-                    , input action-post-role.action-head-code
+-                    , input action-post-role.action-role-code
+-                    , input action-role.action-role-name
+-                    ).
+-        end.
+-    END.
+-&ANALYZE-RESUME
+-
+-
+-
+ &Scoped-define SELF-NAME b-quit
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-quit Dialog-Frame
+ ON CHOOSE OF b-quit IN FRAME Dialog-Frame /* Выход */
+@@ -284,7 +234,6 @@ do:
+     return.
+ end.
+ 
+-{ gbl/app_help.i }
+ &scop b-quit ~{&b-exit~}
+ { gbl/hot-key.i b-quit }
+ { gbl/brwrefre.i
+@@ -329,32 +278,32 @@ RUN disable_UI.
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE assign-filter-mark-role Dialog-Frame 
+ PROCEDURE assign-filter-mark-role :
+     define input parameter p-name-filter         as character        no-undo.
+-    define buffer buf_action-post-role           for action-post-role .
++    define buffer buf_action-post                for action-post .
+     define buffer buf_temp_filter-fields         for temp_filter-fields .
+ 
+     do
+         on error undo, return error
+         :
+-        for each buf_action-post-role no-lock
+-            where buf_action-post-role.db-num           = v-current-db-num
+-            and   buf_action-post-role.action-head-code = {&action-head-code-main}
++        for each buf_action-post no-lock
++            where buf_action-post.db-num           = v-current-db-num
++            and   buf_action-post.action-head-code = {&action-head-code-main}
+             :
+             find first buf_temp_filter-fields
+-                where buf_temp_filter-fields.action-post-role-code = buf_action-post-role.action-post-role-code
++                where buf_temp_filter-fields.action-post-code = buf_action-post.action-post-code
+                 no-error.
+             if not available buf_temp_filter-fields
+                 then 
+             do:
+                 create buf_temp_filter-fields.
+                 assign
+-                    buf_temp_filter-fields.action-post-role-code = buf_action-post-role.action-post-role-code
+-                    buf_temp_filter-fields.record-on             = no
++                    buf_temp_filter-fields.action-post-code = buf_action-post.action-post-code
++                    buf_temp_filter-fields.record-on        = no
+                     .
+             end.
+ 
+             if ( p-name-filter = "":U )
+-                OR index( string(buf_action-post-role.action-post-code), p-name-filter ) <> 0
+-                or index( string(buf_action-post-role.action-role-code), p-name-filter ) <> 0
++                OR index( string(buf_action-post.action-post-code), p-name-filter ) <> 0
++                or index( buf_action-post.action-post-name, p-name-filter ) <> 0
+                 then 
+             do:
+                 assign
+@@ -370,207 +319,49 @@ PROCEDURE assign-filter-mark-role :
+         end.
+     end.
+ END PROCEDURE. /* assign-filter-mark-role */
+-
+ &ANALYZE-RESUME
+ 
+-
+-
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE show-users-for-role Dialog-Frame 
+-PROCEDURE show-users-for-role :
+-    define input parameter p-db-num             as integer          no-undo.
+-    define input parameter p-action-head-code   as integer          no-undo.
+-    define input parameter p-action-role-code   as integer          no-undo.
+-    define input parameter p-action-role-name   as character        no-undo.
+-
+-    define variable v-accepted    as logical   no-undo.
+-    define variable v-selected    as logical   no-undo.
+-    define variable v-cur-ext-key as character no-undo.
+-
+-    define buffer buf_user-login-action-role for user-login-action-role.
+-    define buffer buf_temp_actnrole-user     for temp_actnrole-user.
+-    define buffer buf_user-account           for user-account.
+-    define buffer buf_user-login             for user-login.
+-    do
+-        for buf_user-login-action-role
+-        , buf_temp_actnrole-user
+-        , buf_user-account
+-        , buf_user-login
+-        on error undo, return error
+-        :
+-
+-        run onewin_clear in this-procedure.
+-/* 
+-        empty temp-table buf_temp_actnrole-user.
+-
+-        for each buf_user-login-action-role no-lock
+-            where buf_user-login-action-role.db-num              = p-db-num
+-            and buf_user-login-action-role.action-head-code    = p-action-head-code
+-            and buf_user-login-action-role.action-role-code    = p-action-role-code
+-            use-index ie03
+-            on error undo, return error
+-            :
+-            find first buf_temp_actnrole-user
+-                where buf_temp_actnrole-user.user-id = buf_user-login-action-role.user-id
+-                no-error.
+-            if not available buf_temp_actnrole-user
+-                then 
+-            do:
+-                create buf_temp_actnrole-user.
+-                assign
+-                    buf_temp_actnrole-user.user-id = buf_user-login-action-role.user-id
+-                    .
+-                find first buf_user-account no-lock
+-                    where buf_user-account.user-id = buf_user-login-action-role.user-id
+-                    .
+-                assign
+-                    buf_temp_actnrole-user.nik        = buf_user-account.nik
+-                    buf_temp_actnrole-user.lastName   = buf_user-account.last-name
+-                    buf_temp_actnrole-user.firstName  = buf_user-account.first-name
+-                    buf_temp_actnrole-user.secondName = buf_user-account.second-name
+-                    .
+-            end.
+-        end.
+-*/
+-
+-        /* все пользователи */
+-        empty temp-table buf_temp_actnrole-user.
+-        for each buf_user-account no-lock
+-            by buf_user-account.last-name
+-            by buf_user-account.first-name
+-            on error undo, return error
+-            :
+-            create buf_temp_actnrole-user.
+-            assign
+-                buf_temp_actnrole-user.user-id    = buf_user-account.user-id
+-                buf_temp_actnrole-user.nik        = buf_user-account.nik
+-                buf_temp_actnrole-user.lastName   = buf_user-account.last-name
+-                buf_temp_actnrole-user.firstName  = buf_user-account.first-name
+-                buf_temp_actnrole-user.secondName = buf_user-account.second-name
+-                .
+-        end.
+-
+-        for each buf_temp_actnrole-user
+-            on error undo, return error
+-            :
+-            find first buf_user-login-action-role no-lock
+-                where buf_user-login-action-role.db-num           = p-db-num
+-                and   buf_user-login-action-role.action-head-code = p-action-head-code
+-                and   buf_user-login-action-role.action-role-code = p-action-role-code
+-                and   buf_user-login-action-role.user-id          = buf_temp_actnrole-user.user-id
+-                no-error.
+-            if available buf_user-login-action-role then
+-                v-selected = yes.
+-            else
+-                v-selected = no.
+-            run onewin_add-item in this-procedure (
+-                input buf_temp_actnrole-user.user-id
+-                , input ( if buf_temp_actnrole-user.nik = "":U then buf_temp_actnrole-user.lastName else buf_temp_actnrole-user.nik )
+-                , input substitute( "&1 &2 &3", buf_temp_actnrole-user.lastName, buf_temp_actnrole-user.firstName, buf_temp_actnrole-user.secondName )
+-                , input v-selected
+-                ).
+-        end.
+-
+-        run gbl/onewin.w (
+-            input parparentproc
+-            , input 1
+-            , input substitute( "Список пользователей ", p-action-role-name )
+-            , input "":U
+-            , input "&Тест"
+-            , input table temp_onewin_items
+-            , output table temp_onewin_itemsSelected
+-            , output v-cur-ext-key
+-            , output v-accepted
+-            ).
+-        if v-accepted = yes then
+-        do transaction on error undo, return error:
+-            define buffer buf_sel for temp_onewin_itemsSelected.
+-
+-            for each buf_user-login-action-role exclusive-lock
+-                where buf_user-login-action-role.db-num           = p-db-num
+-                and   buf_user-login-action-role.action-head-code = p-action-head-code
+-                and   buf_user-login-action-role.action-role-code = p-action-role-code
+-                use-index ie03:
+-                find first buf_sel no-lock
+-                    where buf_sel.itmExtKey = buf_user-login-action-role.user-id
+-                    no-error.
+-                if not available buf_sel then
+-                    delete buf_user-login-action-role.
+-            end.
+-
+-            for each buf_sel no-lock:
+-                find first buf_user-login-action-role exclusive-lock
+-                    where buf_user-login-action-role.db-num           = p-db-num
+-                    and   buf_user-login-action-role.action-head-code = p-action-head-code
+-                    and   buf_user-login-action-role.action-role-code = p-action-role-code
+-                    and   buf_user-login-action-role.user-id          = buf_sel.itmExtKey
+-                    no-error.
+-                if not available buf_user-login-action-role then
+-                do:
+-                    create buf_user-login-action-role.
+-                    assign
+-                        buf_user-login-action-role.db-num                = p-db-num
+-                        buf_user-login-action-role.action-head-code      = p-action-head-code
+-                        buf_user-login-action-role.action-role-code      = p-action-role-code
+-                        buf_user-login-action-role.user-login-role-code  = next-value(s-user-login-action-role)
+-                        buf_user-login-action-role.user-id               = buf_sel.itmExtKey
+-                        buf_user-login-action-role.action-role-context   = "":U
+-                        .
+-                end.
+-            end.
+-        end.
+-    end.
+-END PROCEDURE. /* show-users-for-role */
+-&ANALYZE-RESUME
+-
+-
+-
+-
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE init-action-post-role Dialog-Frame 
+ PROCEDURE init-action-post-role :
+-    define variable v-role-code    as integer   no-undo.
+-    define variable v-role-context as character no-undo.
++    define variable v-role-code as integer   no-undo.
++    define variable v-role-name as character no-undo.
+ 
+-    define buffer buf_action-post-role for action-post-role.
+-
+-    if v-current-db-num <> 0 then  return.
++    define buffer buf_action-post for action-post.
+ 
+     do on error undo, return error return-value:
+         do v-role-code = 1 to 9:
+             case v-role-code:
+-                when 1 then v-role-context = "Технический администратор":U.
+-                when 2 then v-role-context = "Администратор ИБ":U.
+-                when 3 then v-role-context = "Технический аудитор":U.
+-                when 4 then v-role-context = "Территориальный менеджер":U.
+-                when 5 then v-role-context = "Управляющий АЗК":U.
+-                when 6 then v-role-context = "Старший смены":U.
+-                when 7 then v-role-context = "Кассир":U.
+-                when 8 then v-role-context = "Ассистент по приходованию товаров":U.
+-                when 9 then v-role-context = "Инвентаризационная комиссия":U.
++                when 1 then v-role-name = "Технический администратор":U.
++                when 2 then v-role-name = "Администратор ИБ":U.
++                when 3 then v-role-name = "Технический аудитор":U.
++                when 4 then v-role-name = "Территориальный менеджер":U.
++                when 5 then v-role-name = "Управляющий АЗК":U.
++                when 6 then v-role-name = "Старший смены":U.
++                when 7 then v-role-name = "Кассир":U.
++                when 8 then v-role-name = "Ассистент по приходованию товаров":U.
++                when 9 then v-role-name = "Инвентаризационная комиссия":U.
+             end case.
+ 
+-	find first buf_action-post-role exclusive-lock
+-	    where buf_action-post-role.db-num                = v-current-db-num
+-	    and   buf_action-post-role.action-head-code      = {&action-head-code-main}
+-	    and   buf_action-post-role.action-post-role-code = v-role-code
+-	    no-error.
+-	if not available buf_action-post-role then
+-	do:
+-	    create buf_action-post-role.
+-	    assign
+-	        buf_action-post-role.db-num                = v-current-db-num
+-	        buf_action-post-role.action-head-code      = {&action-head-code-main}
+-	        buf_action-post-role.action-post-role-code = v-role-code
+-	        buf_action-post-role.action-role-code      = v-role-code
+-	        buf_action-post-role.action-role-context   = v-role-context
+-	        .
+-	end.
++            find first buf_action-post exclusive-lock
++                where buf_action-post.db-num           = v-current-db-num
++                and   buf_action-post.action-head-code = {&action-head-code-main}
++                and   buf_action-post.action-post-code = v-role-code
++                no-error.
++            if not available buf_action-post then
++            do:
++                create buf_action-post.
++                assign
++                    buf_action-post.db-num           = v-current-db-num
++                    buf_action-post.action-head-code = {&action-head-code-main}
++                    buf_action-post.action-post-code = v-role-code
++                    buf_action-post.action-post-name = v-role-name
++                    .
++            end.
+         end.
+     end.
+ END PROCEDURE.
+ &ANALYZE-RESUME
+ 
+-
+-
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE can-edit-action-role Dialog-Frame 
+ PROCEDURE can-edit-action-role :
+     /* -----------------------------------------------------------
+@@ -630,7 +421,7 @@ PROCEDURE enable_UI :
+       Notes:
+     ------------------------------------------------------------------------------*/
+     ENABLE b-quit 
+-        b-rights b-menu  b-users
++        b-rights b-menu  
+         browse-action-role 
+         WITH FRAME Dialog-Frame.
+     VIEW FRAME Dialog-Frame.
+@@ -652,19 +443,13 @@ PROCEDURE local-open-query-action-role :
+         .
+         if query browse-action-role:is-open then close query browse-action-role.
+         open query browse-action-role
+-        for each action-post-role no-lock
+-                where action-post-role.db-num           = v-num-db
+-                and   action-post-role.action-head-code = {&action-head-code-main}
+-                and ( p-context = "":U
+-                   or p-context = "All":U
+-                   or action-post-role.action-role-context = p-context
+-                    ),
++        for each action-post no-lock
++                where action-post.db-num           = v-num-db
++                and   action-post.action-head-code = {&action-head-code-main},
+             first temp_filter-fields
+-                where temp_filter-fields.action-post-role-code = action-post-role.action-post-role-code
+-                and (     temp_filter-fields.record-on           = yes
+-               
+-                )
+-            by action-post-role.action-post-role-code
++                where temp_filter-fields.action-post-code = action-post.action-post-code
++                and   temp_filter-fields.record-on        = yes
++            by action-post.action-post-code
+             indexed-reposition .
+          end.
+ END PROCEDURE.
+@@ -682,7 +467,7 @@ PROCEDURE post_enable_UI :
+         b-quit
+         b-rights
+         b-menu
+-        b-users
++        
+         browse-action-role
+         WITH FRAME Dialog-Frame.
+     ENABLE
+@@ -691,8 +476,6 @@ PROCEDURE post_enable_UI :
+         WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
+         b-menu   
+         WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
+-        b-users
+-        WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
+         browse-action-role
+         WITH FRAME Dialog-Frame.
+     { gbl/chk-actg.i
+@@ -717,7 +500,7 @@ PROCEDURE post_enable_UI :
+         disable
+             b-rights
+             b-menu
+-            b-users
++            
+             WITH FRAME Dialog-Frame.
+     end.
+ 
+@@ -741,7 +524,6 @@ END PROCEDURE.
+ PROCEDURE onewin_get-bttns :
+     define output parameter p-bttns as character no-undo.
+     assign
+-/*        p-bttns = "b-exit,b-close,b-add,b-del". */
+         p-bttns = "b-exit,b-close,bt-not-sel-sel,bt-not-sel-all,bt-not-sel-desel-all,bt-not-sel-reverse" .
+ END PROCEDURE.
+ &ANALYZE-RESUME
+diff --git a/str/arole-menu.w b/str/arole-menu.w
+--- a/str/arole-menu.w
++++ b/str/arole-menu.w
+@@ -1,104 +1,74 @@
+ &ANALYZE-SUSPEND _VERSION-NUMBER AB_v10r12 GUI
+ &ANALYZE-RESUME
+-/* Connected Databases
+-*/
+ &Scoped-define WINDOW-NAME CURRENT-WINDOW
+ &Scoped-define FRAME-NAME Dialog-Frame
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame
+-/*
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
+ 
+-$Workfile: arole-menu.w $
+-$Archive: str/arole-menu.w $
+-
+-Группы меню для роли
+-
++/*
++Меню роли
+ */
+ 
+ /* ***************************  Definitions  ************************** */
+ 
+ /* Parameters Definitions ---                                           */
+-define input  parameter parparentproc           as widget-handle no-undo .
+-define input  parameter p-db-num                as integer       no-undo .
+-define input  parameter p-action-head-code      as integer       no-undo .
+-define input  parameter p-action-post-role-code as integer       no-undo .
+-define input  parameter p-action-role-name      as character     no-undo .
+ 
+-DEFINE STREAM s-out.
++DEFINE INPUT PARAMETER parparentproc       AS WIDGET-HANDLE NO-UNDO.
++DEFINE INPUT PARAMETER p-db-num            AS INTEGER       NO-UNDO.
++DEFINE INPUT PARAMETER p-action-head-code  AS INTEGER       NO-UNDO.
++DEFINE INPUT PARAMETER p-action-post-code  AS INTEGER       NO-UNDO.
++DEFINE INPUT PARAMETER p-action-post-name  AS CHARACTER     NO-UNDO.
+ 
+-define variable vss-revision    as character no-undo init "$Revision: $":U .
+-define variable vss-author      as character no-undo init "$Author: $":U .
+-define variable vss-date        as character no-undo init "$Date: $":U .
++define variable vss-revision    as character no-undo init "":U .
++define variable vss-author      as character no-undo init "":U .
++define variable vss-date        as character no-undo init "":U .
+ define variable vss-workfile    as character no-undo init "$Workfile: arole-menu.w $":U .
+ define variable vss-archive     as character no-undo init "$Archive: str/arole-menu.w $":U .
+-define variable vss-description as character no-undo init "Группы меню для роли".
+-
+-{ cmp/vssrevis.i     }
+-{ cmp/str-glbl.i     }
+-{ cmp/library.i      }
+-{ gbl/getcntxt.i def }
+-{ cmp/showinf.i      }
+-{ gbl/color.i        }
+-{ gbl/onewin.i       }
+-{ gbl/twowin.i       }
++define variable vss-description as character no-undo init "Меню роли".
+ 
+-DEFINE TEMP-TABLE tt-menu-group NO-UNDO
+-    FIELD menu-group-code        AS INTEGER   column-label "№"             FORMAT ">>>>9"
+-    FIELD menu-group-id          AS character column-label "ID"
+-    FIELD menu-group-name        as character column-label "Меню"   FORMAT "x(20)"
+-    FIELD menu-group-description as character column-label "Описание"   FORMAT "x(20)"
+-    FIELD sel-color              as integer
+-    field permit                 as logical
+-    FIELD selected               AS logical column-label "*" FORMAT "*/ "
++{ cmp/vssrevis.i }
++{ cmp/str-glbl.i }
++{ cmp/library.i  }
++{ gbl/getcntxt.i def }
++{ cmp/showinf.i  }
++{ gbl/color.i    }
++{ gbl/onewin.i   }
++{ gbl/twowin.i   }
+ 
+-INDEX i-code-type IS PRIMARY UNIQUE
+-      menu-group-code
+-.
+-
+-/* Local Variable Definitions ---                                       */
+-
+-define variable v-menu-group-name as character no-undo format "x(30)" column-label "Группа меню" .
+-define variable v-context-name    as character no-undo format "x(40)" column-label "Контекст"    .
+-define variable v-ok              as logical   no-undo.
+-define variable v-accepted        as logical   no-undo.
+-define variable v-cur-ext-key     as character no-undo.
+-define variable v-next-code       as integer   no-undo.
+-
+-DEFINE buffer br_menu-group    FOR menu-group .
+-DEFINE buffer br_tt-menu-group FOR tt-menu-group .
++define variable v-ok                 as logical   no-undo.
++define variable v-on-gbl             as logical   no-undo.
++define variable v-yes                as logical   no-undo.
++define variable v-accepted           as logical   no-undo.
++define variable v-cur-ext-key        as character no-undo.
++define variable v-next-code          as integer   no-undo.
++define variable v-current-post-code  as integer   no-undo.
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+-
+ &ANALYZE-SUSPEND _UIB-PREPROCESSOR-BLOCK
+ 
+ /* ********************  Preprocessor Definitions  ******************** */
+ 
+ &Scoped-define PROCEDURE-TYPE Dialog-Box
+ &Scoped-define DB-AWARE no
++&Scoped-define FRAME-NAME Dialog-Frame
++&Scoped-define BROWSE-NAME browse-menu
+ 
+-/* Name of designated FRAME-NAME and/or first browse and/or first query */
+-&Scoped-define FRAME-NAME Dialog-Frame
+-&Scoped-define BROWSE-NAME BROWSE-menu
+-
+-/* Internal Tables (found by Frame, Query & Browse Queries)             */
+-&Scoped-define INTERNAL-TABLES br_tt-menu-group
++&Scoped-define INTERNAL-TABLES action-post-menu-group menu-group
+ 
+-/* Definitions for BROWSE BROWSE-menu                                   */
+-&Scoped-define FIELDS-IN-QUERY-BROWSE-menu br_tt-menu-group.menu-group-name
+-&Scoped-define ENABLED-FIELDS-IN-QUERY-BROWSE-menu
+-&Scoped-define SELF-NAME BROWSE-menu
+-&Scoped-define OPEN-QUERY-BROWSE-menu RUN refresh-query-menu.
+-&Scoped-define TABLES-IN-QUERY-BROWSE-menu br_tt-menu-group
+-&Scoped-define FIRST-TABLE-IN-QUERY-BROWSE-menu br_tt-menu-group
+-
+-
+-/* Definitions for DIALOG-BOX Dialog-Frame                              */
+-&Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame ~
+-    ~{&OPEN-QUERY-BROWSE-menu}
++&Scoped-define FIELDS-IN-QUERY-browse-menu menu-group.menu-group-code menu-group.menu-group-id menu-group.menu-group-name
++&Scoped-define ENABLED-FIELDS-IN-QUERY-browse-menu
++&Scoped-define SELF-NAME browse-menu
++&Scoped-define OPEN-QUERY-browse-menu RUN refresh-browse-menu IN THIS-PROCEDURE .
++&Scoped-define TABLES-IN-QUERY-browse-menu action-post-menu-group ~
++menu-group
++&Scoped-define FIRST-TABLE-IN-QUERY-browse-menu action-post-menu-group
++&Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame {&OPEN-QUERY-browse-menu}
+ 
+ /* Standard List Definitions                                            */
+-&Scoped-Define ENABLED-OBJECTS b-exit b-add-menu b-del-menu b-help BROWSE-menu
++&Scoped-Define ENABLED-OBJECTS b-ok b-cancel b-help browse-menu ~
++menu-editor b-add-menu b-del-menu
++&Scoped-Define DISPLAYED-OBJECTS menu-editor
+ 
+ /* _UIB-PREPROCESSOR-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -106,341 +76,373 @@ DEFINE buffer br_tt-menu-group FOR tt-me
+ 
+ /* ***********************  Control Definitions  ********************** */
+ 
+-DEFINE BUTTON b-add-menu
+-     LABEL "&Добавить"
+-     SIZE 10 BY 1 TOOLTIP "Добавить меню".
++DEFINE BUTTON b-ok 
++    LABEL "&ОК" 
++    SIZE 10 BY 1.
+ 
+-DEFINE BUTTON b-del-menu
+-     LABEL "&Удалить"
+-     SIZE 10 BY 1 TOOLTIP "Удалить меню".
++DEFINE BUTTON b-cancel AUTO-END-KEY 
++    LABEL "&Отмена" 
++    SIZE 10 BY 1
++    BGCOLOR 8 .
++
++DEFINE BUTTON b-help 
++    LABEL "&Помощь" 
++    SIZE 10 BY 1
++    BGCOLOR 8 .
+ 
+-DEFINE BUTTON b-exit AUTO-GO
+-     LABEL "&Выход"
+-     SIZE 10 BY 1
+-     BGCOLOR 8 .
++DEFINE BUTTON b-add-menu 
++    LABEL "&Добавить" 
++    SIZE 10 BY 1 TOOLTIP "Добавить группу меню".
++
++DEFINE BUTTON b-del-menu 
++    LABEL "&Удалить" 
++    SIZE 10 BY 1 TOOLTIP "Удалить группу меню".
+ 
+-DEFINE BUTTON b-help
+-     LABEL "Помо&щь"
+-     SIZE 10 BY 1
+-     BGCOLOR 8 .
++DEFINE VARIABLE menu-editor AS CHARACTER 
++    VIEW-AS EDITOR SCROLLBAR-VERTICAL
++    SIZE 60 BY 1.58 TOOLTIP "Описание"
++    FGCOLOR 4 NO-UNDO.
+ 
+-/* Query definitions                                                    */
+ &ANALYZE-SUSPEND
+-DEFINE QUERY BROWSE-menu FOR
+-      br_tt-menu-group SCROLLING.
++DEFINE QUERY browse-menu FOR
++    action-post-menu-group,
++    menu-group SCROLLING.
+ &ANALYZE-RESUME
+ 
+-/* Browse definitions                                                   */
+-DEFINE BROWSE BROWSE-menu
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS BROWSE-menu Dialog-Frame _FREEFORM
+-  QUERY BROWSE-menu NO-LOCK DISPLAY
+-      br_tt-menu-group.menu-group-name FORMAT "X(32)":U
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
+-    WITH NO-ROW-MARKERS SEPARATORS SIZE 35.5 BY 16.25 FIT-LAST-COLUMN.
+ 
++DEFINE BROWSE browse-menu
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS browse-menu Dialog-Frame _FREEFORM
++    QUERY browse-menu DISPLAY
++    menu-group.menu-group-code            COLUMN-LABEL "Код"   format ">9"
++    menu-group.menu-group-id              COLUMN-LABEL "ID"    format "x(4)"
++    menu-group.menu-group-name            COLUMN-LABEL "Меню"  format "x(50)"
++    &ANALYZE-RESUME
++    WITH NO-ROW-MARKERS SEPARATORS SIZE 60 BY 8 ROW-HEIGHT-CHARS .53.
+ 
+ /* ************************  Frame Definitions  *********************** */
+ 
+ DEFINE FRAME Dialog-Frame
+-     b-exit AT ROW 1 COL 2
+-     b-add-menu AT ROW 1 COL 12 WIDGET-ID 28
+-     b-del-menu AT ROW 1 COL 23
+-     b-help AT ROW 1 COL 40
+-     BROWSE-menu AT ROW 2.25 COL 2 WIDGET-ID 400
+-     SPACE(0.37) SKIP(0.36)
+-    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER
+-         SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE
+-         TITLE "Группы меню для роли"
+-         DEFAULT-BUTTON b-exit WIDGET-ID 100.
+-
++    b-ok AT ROW 1 COL 1
++    b-cancel AT ROW 1 COL 11
++    b-help AT ROW 1 COL 62
++    b-add-menu AT ROW 2 COL 1
++    b-del-menu AT ROW 2 COL 11
++    browse-menu AT ROW 3.25 COL 1
++    menu-editor AT ROW 12.25 COL 1 NO-LABEL
++    SPACE(0.00) SKIP(0.28)
++    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
++    SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
++    TITLE "Меню роли"
++    DEFAULT-BUTTON b-ok CANCEL-BUTTON b-cancel.
+ 
+ /* *********************** Procedure Settings ************************ */
+ 
+ &ANALYZE-SUSPEND _PROCEDURE-SETTINGS
+ &ANALYZE-RESUME _END-PROCEDURE-SETTINGS
+ 
+-
+ /* ***********  Runtime Attributes and AppBuilder Settings  *********** */
+ 
+ &ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
+-ASSIGN
+-       FRAME Dialog-Frame:SCROLLABLE       = FALSE
+-       FRAME Dialog-Frame:HIDDEN           = TRUE.
++ASSIGN 
++    FRAME Dialog-Frame:SCROLLABLE = FALSE
++    FRAME Dialog-Frame:HIDDEN     = TRUE.
+ 
++ASSIGN 
++    menu-editor:READ-ONLY IN FRAME Dialog-Frame = TRUE.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+ 
+-/* Setting information for Queries and Browse Widgets fields            */
+-
+-&ANALYZE-SUSPEND _QUERY-BLOCK BROWSE BROWSE-menu
+-RUN refresh-query-menu.
++&ANALYZE-SUSPEND _QUERY-BLOCK BROWSE browse-menu
++RUN refresh-browse-menu IN THIS-PROCEDURE .
+ &ANALYZE-RESUME
+ 
+ /* ************************  Control Triggers  ************************ */
+ 
+ &Scoped-define SELF-NAME Dialog-Frame
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL Dialog-Frame Dialog-Frame
+-ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Группы меню для роли */
+-DO:
+-  APPLY "END-ERROR":U TO SELF.
+-END.
++ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Меню роли */
++    DO:
++        APPLY "END-ERROR":U TO SELF.
++    END.
+ &ANALYZE-RESUME
+ 
+ 
+-&Scoped-define SELF-NAME b-add-menu
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-add-menu Dialog-Frame
+-ON CHOOSE OF b-add-menu IN FRAME Dialog-Frame /* Добавить */
+-DO:
+-   run change-menu in this-procedure no-error .
+-   if error-status:error then
+-   do:
+-      message error-status:get-message(1) view-as alert-box error .
+-      return no-apply .
+-   end.
+-   run fill-menu in this-procedure .
+-   run refresh-query-menu in this-procedure .
+-END.
++&Scoped-define SELF-NAME b-ok
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-ok Dialog-Frame
++ON CHOOSE OF b-ok IN FRAME Dialog-Frame /* ОК */
++    DO:
++        APPLY "GO":U TO FRAME Dialog-Frame.
++    END.
+ &ANALYZE-RESUME
+ 
+ 
+-&Scoped-define SELF-NAME b-del-menu
++&Scoped-define SELF-NAME b-cancel
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-cancel Dialog-Frame
++ON CHOOSE OF b-cancel IN FRAME Dialog-Frame /* Отмена */
++    DO:
++    END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-add-menu Dialog-Frame
++ON CHOOSE OF b-add-menu IN FRAME Dialog-Frame /* Добавить */
++DO:
++        RUN add-menu-to-post IN THIS-PROCEDURE NO-ERROR.
++        IF ERROR-STATUS:ERROR THEN
++        DO:
++            MESSAGE
++                ERROR-STATUS:GET-MESSAGE(1)
++                VIEW-AS ALERT-BOX ERROR.
++            RETURN NO-APPLY.
++        END.
++        RUN refresh-browse-menu IN THIS-PROCEDURE.
++    END.
++&ANALYZE-RESUME
++
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-del-menu Dialog-Frame
+ ON CHOOSE OF b-del-menu IN FRAME Dialog-Frame /* Удалить */
+ DO:
+-   if not available br_tt-menu-group then
+-      return no-apply .
+-   find first action-post-menu-group exclusive-lock
+-       where action-post-menu-group.db-num           = p-db-num
+-         and action-post-menu-group.action-head-code = p-action-head-code
+-         and action-post-menu-group.action-post-code = p-action-post-role-code
+-         and action-post-menu-group.menu-code        = {&menu-code-main}
+-         and action-post-menu-group.menu-group-code  = br_tt-menu-group.menu-group-code
+-       no-error .
+-   if available action-post-menu-group then
+-      delete action-post-menu-group .
+-   run fill-menu in this-procedure .
+-   run refresh-query-menu in this-procedure .
+-END.
++        if available menu-group then
++        do:
++            find first action-post-menu-group exclusive-lock
++                where action-post-menu-group.db-num           = p-db-num
++                  and action-post-menu-group.action-head-code = p-action-head-code
++                  and action-post-menu-group.action-post-code = v-current-post-code
++                  and action-post-menu-group.menu-code        = {&menu-code-main}
++                  and action-post-menu-group.menu-group-code  = menu-group.menu-group-code
++                no-error.
++            if available action-post-menu-group then
++                delete action-post-menu-group.
++        end.
++        RUN refresh-browse-menu IN THIS-PROCEDURE.
++    END.
+ &ANALYZE-RESUME
+ 
+-
+-&UNDEFINE SELF-NAME
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL browse-menu Dialog-Frame
++ON VALUE-CHANGED OF browse-menu IN FRAME Dialog-Frame
++    DO:
++        if available menu-group then 
++        do:
++            assign
++                menu-editor = menu-group.menu-group-description
++                .
++        end.
++        else 
++        do:
++            assign
++                menu-editor = "":U
++                .
++        end.
++        display
++            menu-editor
++            with frame {&frame-name}.
++    END.
++&ANALYZE-RESUME
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame
+-
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame 
+ 
+ /* ***************************  Main Block  *************************** */
+ 
+ IF VALID-HANDLE(ACTIVE-WINDOW) AND FRAME {&FRAME-NAME}:PARENT eq ?
+-THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
++    THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
+ 
++{ gbl/getcntxt.i get }
+ { gbl/app_help.i }
+-{ gbl/getcntxt.i get }
+ 
++{ adm/actn-gbl.i
++  v-on-gbl
++  no-error
++}
+ 
+ MAIN-BLOCK:
+ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
+-   ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
+-
+-   ASSIGN
+-        FRAME Dialog-Frame:TITLE = SUBSTITUTE ( "Меню роли &1", p-action-role-name )
+-   .
++    ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
+ 
+-   run fill-menu in this-procedure .
++    ASSIGN
++        FRAME Dialog-Frame:TITLE = SUBSTITUTE( "Меню роли &1", p-action-post-name )
++        v-current-post-code      = p-action-post-code
++        .
+ 
+-   RUN enable_UI.
+-   run post_enable_UI in this-procedure .
+-
+-   WAIT-FOR GO OF FRAME {&FRAME-NAME}.
++    RUN enable_UI.
++    RUN post_enable_UI.
++    WAIT-FOR GO OF FRAME {&FRAME-NAME}.
+ END.
+ RUN disable_UI.
++
+ &ANALYZE-RESUME
+ 
+ 
+ /* **********************  Internal Procedures  *********************** */
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE change-menu Dialog-Frame
+-PROCEDURE change-menu :
+-define buffer buf_menu-group           for menu-group .
+-define buffer buf_action-post-menu-group for action-post-menu-group .
+-define buffer buf_tt-selected          for temp_onewin_itemsSelected .
+-
+-do
+-   for buf_menu-group
+-     , buf_action-post-menu-group
+-   on error undo, return error
+-:
+-   run onewin_clear in this-procedure .
+-
+-   for each buf_menu-group no-lock
+-       where buf_menu-group.menu-code      = {&menu-code-main}
+-         and buf_menu-group.menu-group-id <> "all"
+-       by buf_menu-group.menu-group-name
+-       on error undo, return error
+-       :
+-       find first buf_action-post-menu-group no-lock
+-            where buf_action-post-menu-group.db-num           = p-db-num
+-              and buf_action-post-menu-group.action-head-code = p-action-head-code
+-              and buf_action-post-menu-group.action-post-code = p-action-post-role-code
+-              and buf_action-post-menu-group.menu-code        = buf_menu-group.menu-code
+-              and buf_action-post-menu-group.menu-group-code  = buf_menu-group.menu-group-code
+-            no-error .
+-       run onewin_add-item in this-procedure (
+-           input string(buf_menu-group.menu-group-code)
+-           , input buf_menu-group.menu-group-name
+-           , input buf_menu-group.menu-group-description
+-           , input available buf_action-post-menu-group
+-           ).
+-   end.
+-
+-   run gbl/onewin.w (
+-       input parparentproc
+-       , input 1
+-       , input substitute( "Меню роли < &1 >", p-action-role-name )
+-       , input "":U
+-       , input "":U
+-       , input table temp_onewin_items
+-       , output table temp_onewin_itemsSelected
+-       , output v-cur-ext-key
+-       , output v-accepted
+-       ).
+-
+-   if v-accepted = yes then
+-   do transaction on error undo, return error:
+-      assign v-next-code = 0 .
+-      for each buf_action-post-menu-group no-lock
+-          where buf_action-post-menu-group.db-num           = p-db-num
+-            and buf_action-post-menu-group.action-head-code = p-action-head-code
+-            and buf_action-post-menu-group.action-post-code = p-action-post-role-code
+-          :
+-          if buf_action-post-menu-group.action-post-menu-group-code > v-next-code then
+-             assign v-next-code = buf_action-post-menu-group.action-post-menu-group-code .
+-      end.
+-
+-      for each buf_action-post-menu-group exclusive-lock
+-          where buf_action-post-menu-group.db-num           = p-db-num
+-            and buf_action-post-menu-group.action-head-code = p-action-head-code
+-            and buf_action-post-menu-group.action-post-code = p-action-post-role-code
+-          on error undo, return error
+-          :
+-          find first buf_tt-selected no-lock
+-               where buf_tt-selected.itmExtKey = string(buf_action-post-menu-group.menu-group-code)
+-               no-error .
+-          if not available buf_tt-selected then
+-             delete buf_action-post-menu-group .
+-      end.
+-
+-      for each buf_tt-selected no-lock:
+-          find first buf_action-post-menu-group exclusive-lock
+-               where buf_action-post-menu-group.db-num           = p-db-num
+-                 and buf_action-post-menu-group.action-head-code = p-action-head-code
+-                 and buf_action-post-menu-group.action-post-code = p-action-post-role-code
+-                 and buf_action-post-menu-group.menu-code        = {&menu-code-main}
+-                 and buf_action-post-menu-group.menu-group-code  = integer(buf_tt-selected.itmExtKey)
+-               no-error .
+-          if not available buf_action-post-menu-group then
+-          do:
+-             assign v-next-code = v-next-code + 1 .
+-             create buf_action-post-menu-group .
+-             assign
+-                 buf_action-post-menu-group.db-num                     = p-db-num
+-                 buf_action-post-menu-group.action-head-code           = p-action-head-code
+-                 buf_action-post-menu-group.action-post-code           = p-action-post-role-code
+-                 buf_action-post-menu-group.action-post-menu-group-code = v-next-code
+-                 buf_action-post-menu-group.menu-code                  = {&menu-code-main}
+-                 buf_action-post-menu-group.menu-group-code            = integer(buf_tt-selected.itmExtKey)
+-                 .
+-             find first buf_menu-group no-lock
+-                  where buf_menu-group.menu-code       = {&menu-code-main}
+-                    and buf_menu-group.menu-group-code = integer(buf_tt-selected.itmExtKey)
+-                  no-error .
+-             if available buf_menu-group then
+-                assign
+-                    buf_action-post-menu-group.menu-group-id = buf_menu-group.menu-group-id
+-                    .
+-          end.
+-      end.
+-   end.
+-
+-end.
+-END PROCEDURE.
+-&ANALYZE-RESUME
+-
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
+ PROCEDURE disable_UI :
+-  HIDE FRAME Dialog-Frame.
++    HIDE FRAME Dialog-Frame.
+ END PROCEDURE.
+ &ANALYZE-RESUME
+ 
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE enable_UI Dialog-Frame  _DEFAULT-ENABLE
+ PROCEDURE enable_UI :
+-  ENABLE b-exit b-add-menu b-del-menu b-help BROWSE-menu
+-      WITH FRAME Dialog-Frame.
+-  VIEW FRAME Dialog-Frame.
+-  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++    DISPLAY menu-editor
++        WITH FRAME Dialog-Frame.
++    ENABLE b-ok b-cancel b-help b-add-menu b-del-menu 
++           browse-menu menu-editor
++        WITH FRAME Dialog-Frame.
++    VIEW FRAME Dialog-Frame.
++    {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
+ END PROCEDURE.
+ &ANALYZE-RESUME
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE post_enable_UI {&FRAME-NAME}
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE post_enable_UI Dialog-Frame 
+ PROCEDURE post_enable_UI :
++    DISABLE
++        b-ok
++        b-cancel
++        b-add-menu
++        b-del-menu
++        browse-menu
++        WITH FRAME Dialog-Frame.
++    ENABLE
++        b-ok
++        b-cancel
++        b-add-menu
++        b-del-menu
++        browse-menu
++        WITH FRAME Dialog-Frame.
++    VIEW FRAME Dialog-Frame.
++    {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE refresh-browse-menu Dialog-Frame 
++PROCEDURE refresh-browse-menu :
++DO
++        ON ERROR UNDO, RETURN ERROR RETURN-VALUE
++        :
++        IF QUERY browse-menu:IS-OPEN THEN
++            CLOSE QUERY browse-menu.
++        OPEN QUERY browse-menu
++            FOR EACH action-post-menu-group NO-LOCK
++                WHERE action-post-menu-group.db-num           = p-db-num
++                  AND action-post-menu-group.action-head-code = p-action-head-code
++                  AND action-post-menu-group.action-post-code = v-current-post-code,
++                FIRST menu-group NO-LOCK
++                    WHERE menu-group.menu-code       = action-post-menu-group.menu-code
++                      AND menu-group.menu-group-code = action-post-menu-group.menu-group-code
++            BY menu-group.menu-group-code
++            INDEXED-REPOSITION .
++    END.
+ END PROCEDURE.
+ &ANALYZE-RESUME
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE fill-menu Dialog-Frame
+-PROCEDURE fill-menu :
+-define buffer buf_menu-group            for menu-group .
+-define buffer buf_action-post-menu-group for action-post-menu-group .
+-do
+-on error undo, return error
+-:
+-   empty temp-table tt-menu-group .
+-   for each buf_action-post-menu-group no-lock
+-       where buf_action-post-menu-group.db-num           = p-db-num
+-         and buf_action-post-menu-group.action-head-code = p-action-head-code
+-         and buf_action-post-menu-group.action-post-code = p-action-post-role-code
+-       by buf_action-post-menu-group.menu-group-code
+-       :
+-       find first buf_menu-group no-lock
+-            where buf_menu-group.menu-code       = buf_action-post-menu-group.menu-code
+-              and buf_menu-group.menu-group-code = buf_action-post-menu-group.menu-group-code
+-            no-error .
+-       if available buf_menu-group then
+-       do:
+-          create tt-menu-group.
+-          assign
+-             tt-menu-group.menu-group-code        = buf_menu-group.menu-group-code
+-             tt-menu-group.menu-group-id          = buf_menu-group.menu-group-id
+-             tt-menu-group.menu-group-name        = buf_menu-group.menu-group-name
+-             tt-menu-group.menu-group-description = buf_menu-group.menu-group-description
+-             .
+-       end.
+-   end.
+-end.
+-END PROCEDURE.
+-&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE add-menu-to-post Dialog-Frame 
++PROCEDURE add-menu-to-post :
++    define buffer buf_menu-group            for menu-group.
++    define buffer buf_action-post-menu-group for action-post-menu-group.
++    define buffer buf_sel                   for temp_onewin_itemsSelected.
++
++    do
++        for buf_menu-group
++          , buf_action-post-menu-group
++        on error undo, return error
++        :
++
++        run onewin_clear in this-procedure.
++
++        for each buf_menu-group no-lock
++            where buf_menu-group.menu-code      = {&menu-code-main}
++              and buf_menu-group.menu-group-id <> "all"
++            by buf_menu-group.menu-group-name
++            on error undo, return error
++            :
++            find first buf_action-post-menu-group no-lock
++                where buf_action-post-menu-group.db-num           = p-db-num
++                  and buf_action-post-menu-group.action-head-code = p-action-head-code
++                  and buf_action-post-menu-group.action-post-code = v-current-post-code
++                  and buf_action-post-menu-group.menu-code        = {&menu-code-main}
++                  and buf_action-post-menu-group.menu-group-code  = buf_menu-group.menu-group-code
++                no-error.
++            run onewin_add-item in this-procedure (
++                input string(buf_menu-group.menu-group-code)
++                , input buf_menu-group.menu-group-name
++                , input buf_menu-group.menu-group-description
++                , input available buf_action-post-menu-group
++                ).
++        end.
++
++        run gbl/onewin.w (
++            input parparentproc
++            , input 1
++            , input "Выбор групп меню"
++            , input "":U
++            , input "":U
++            , input table temp_onewin_items
++            , output table temp_onewin_itemsSelected
++            , output v-cur-ext-key
++            , output v-accepted
++            ).
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE local-open-query-menu Dialog-Frame
+-PROCEDURE local-open-query-menu :
+-do
+-on error undo, return error return-value
+-:
+-   open query BROWSE-menu
+-        for each  br_tt-menu-group
+-        no-lock
+-        indexed-reposition
+-        .
+-end.
+-END PROCEDURE.
+-&ANALYZE-RESUME
++        if v-accepted = yes then
++        do transaction on error undo, return error:
++            for each buf_action-post-menu-group exclusive-lock
++                where buf_action-post-menu-group.db-num           = p-db-num
++                  and buf_action-post-menu-group.action-head-code = p-action-head-code
++                  and buf_action-post-menu-group.action-post-code = v-current-post-code
++                on error undo, return error
++                :
++                find first buf_sel no-lock
++                    where buf_sel.itmExtKey = string(buf_action-post-menu-group.menu-group-code)
++                    no-error.
++                if not available buf_sel then
++                    delete buf_action-post-menu-group.
++            end.
++
++            assign
++                v-next-code = 0
++                .
++            for each buf_action-post-menu-group no-lock
++                where buf_action-post-menu-group.db-num           = p-db-num
++                  and buf_action-post-menu-group.action-head-code = p-action-head-code
++                :
++                if buf_action-post-menu-group.action-post-menu-group-code > v-next-code then
++                    assign
++                        v-next-code = buf_action-post-menu-group.action-post-menu-group-code
++                        .
++            end.
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE refresh-query-menu Dialog-Frame
+-PROCEDURE refresh-query-menu :
+-  do
+-  on error undo, return error return-value
+-  :
+-    run local-open-query-menu in this-procedure .
+-  end.
++            for each buf_sel no-lock:
++                find first buf_action-post-menu-group exclusive-lock
++                    where buf_action-post-menu-group.db-num           = p-db-num
++                      and buf_action-post-menu-group.action-head-code = p-action-head-code
++                      and buf_action-post-menu-group.action-post-code = v-current-post-code
++                      and buf_action-post-menu-group.menu-code        = {&menu-code-main}
++                      and buf_action-post-menu-group.menu-group-code  = integer(buf_sel.itmExtKey)
++                    no-error.
++                if not available buf_action-post-menu-group then
++                do:
++                    assign
++                        v-next-code = v-next-code + 1
++                        .
++                    create buf_action-post-menu-group.
++                    assign
++                        buf_action-post-menu-group.db-num                      = p-db-num
++                        buf_action-post-menu-group.action-head-code            = p-action-head-code
++                        buf_action-post-menu-group.action-post-menu-group-code = v-next-code
++                        buf_action-post-menu-group.action-post-code            = v-current-post-code
++                        buf_action-post-menu-group.menu-code                   = {&menu-code-main}
++                        buf_action-post-menu-group.menu-group-code             = integer(buf_sel.itmExtKey)
++                        .
++                    find first buf_menu-group no-lock
++                        where buf_menu-group.menu-code       = {&menu-code-main}
++                          and buf_menu-group.menu-group-code = integer(buf_sel.itmExtKey)
++                        no-error.
++                    if available buf_menu-group then
++                        assign
++                            buf_action-post-menu-group.menu-group-id = buf_menu-group.menu-group-id
++                            .
++                end.
++            end.
++        end.
++    end.
+ END PROCEDURE.
+ &ANALYZE-RESUME
+\ No newline at end of file
+diff --git a/str/arole-right.w b/str/arole-right.w
+--- a/str/arole-right.w
++++ b/str/arole-right.w
+@@ -12,18 +12,18 @@
+ 
+ /* Parameters Definitions ---                                           */
+ 
+-DEFINE INPUT PARAMETER parparentproc      AS WIDGET-HANDLE NO-UNDO.
+-DEFINE INPUT PARAMETER p-db-num           AS INTEGER       NO-UNDO.
+-DEFINE INPUT PARAMETER p-action-head-code AS INTEGER       NO-UNDO.
+-DEFINE INPUT PARAMETER p-action-role-code AS INTEGER       NO-UNDO.
+-DEFINE INPUT PARAMETER p-action-role-name AS CHARACTER     NO-UNDO.
++DEFINE INPUT PARAMETER parparentproc       AS WIDGET-HANDLE NO-UNDO.
++DEFINE INPUT PARAMETER p-db-num            AS INTEGER       NO-UNDO.
++DEFINE INPUT PARAMETER p-action-head-code  AS INTEGER       NO-UNDO.
++DEFINE INPUT PARAMETER p-action-post-code  AS INTEGER       NO-UNDO.
++DEFINE INPUT PARAMETER p-action-post-name  AS CHARACTER     NO-UNDO.
+ 
+ define variable vss-revision    as character no-undo init "$Revision: e0fc85c3ab59, 1564, rls $":U .
+ define variable vss-author      as character no-undo init "$Author: PGridchina $":U .
+ define variable vss-date        as character no-undo init "$Date: 2018/11/06 01:41:34 $":U .
+-define variable vss-workfile    as character no-undo init "$Workfile: useractn.w $":U .
+-define variable vss-archive     as character no-undo init "$Archive: str/useractn.w $":U .
+-define variable vss-description as character no-undo init "Редактирование привязки группы прав к пользователю".
++define variable vss-workfile    as character no-undo init "$Workfile: arole-right.w $":U .
++define variable vss-archive     as character no-undo init "$Archive: str/arole-right.w $":U .
++define variable vss-description as character no-undo init "Редактирование привязки группы прав к роли".
+ 
+ { cmp/vssrevis.i }
+ { cmp/str-glbl.i }
+@@ -34,13 +34,14 @@ define variable vss-description as character no-undo init "Редактирование привязки группы прав к пользователю".
+ { gbl/onewin.i   }
+ { gbl/twowin.i   }
+ 
+-define variable v-ok        as logical no-undo.
+-define variable v-on-gbl    as logical no-undo.
+-define variable v-yes       as logical no-undo.
+-define variable v-accepted    as logical   no-undo.
+-define variable v-cur-ext-key as character no-undo.
+-define variable v-next-code   as integer   no-undo.
+-define variable v-current-role-code as integer no-undo.
++define variable v-ok                 as logical no-undo.
++define variable v-on-gbl             as logical no-undo.
++define variable v-yes                as logical no-undo.
++define variable v-accepted           as logical no-undo.
++define variable v-cur-ext-key        as character no-undo.
++define variable v-next-code          as integer   no-undo.
++define variable v-current-post-code  as integer   no-undo.
++define variable v-action-role-context as character no-undo.
+ 
+ define temp-table tt-rights-select no-undo
+     field action-item-code as integer
+@@ -66,12 +67,13 @@ define temp-table tt-rights-select no-un
+ 
+ &Scoped-define INTERNAL-TABLES action-role-item action-item action-group
+ 
+-&Scoped-define FIELDS-IN-QUERY-browse-rights action-role.action-role-code action-role.action-role-name
++&Scoped-define FIELDS-IN-QUERY-browse-rights action-role.action-role-code action-role.action-role-name action-role.action-role-context
+ &Scoped-define ENABLED-FIELDS-IN-QUERY-browse-rights
+ &Scoped-define SELF-NAME browse-rights
+ &Scoped-define OPEN-QUERY-browse-rights RUN refresh-browse-rights IN THIS-PROCEDURE .
+-&Scoped-define TABLES-IN-QUERY-browse-rights action-role
+-&Scoped-define FIRST-TABLE-IN-QUERY-browse-rights action-role
++&Scoped-define TABLES-IN-QUERY-browse-rights action-post-role ~
++action-role
++&Scoped-define FIRST-TABLE-IN-QUERY-browse-rights action-post-role
+ &Scoped-define FIELDS-IN-QUERY-browse-menu action-group.action-group-name action-item.action-item-name action-item.action-item-id
+ &Scoped-define ENABLED-FIELDS-IN-QUERY-browse-menu
+ &Scoped-define SELF-NAME browse-menu
+@@ -87,13 +89,23 @@ action-group
+ 
+ /* Standard List Definitions                                            */
+ &Scoped-Define ENABLED-OBJECTS b-ok b-cancel b-help browse-rights ~
+-browse-menu rights-editor menu-editor b-add-rights b-del-rights b-add-menu
++browse-menu rights-editor menu-editor b-add-rights b-del-rights 
+ &Scoped-Define DISPLAYED-OBJECTS rights-editor menu-editor
+ 
+ /* _UIB-PREPROCESSOR-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+ 
++/* ************************  Function Prototypes ********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD get-action-role-context Dialog-Frame 
++FUNCTION get-action-role-context RETURNS CHARACTER
++    ( BUFFER buf_action-role FOR action-role )  FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
+ /* ***********************  Control Definitions  ********************** */
+ 
+ DEFINE BUTTON b-ok 
+@@ -112,15 +124,11 @@ DEFINE BUTTON b-help
+ 
+ DEFINE BUTTON b-add-rights 
+     LABEL "&Добавить" 
+-    SIZE 10 BY 1 TOOLTIP "Добавить право".
++    SIZE 10 BY 1 TOOLTIP "Добавить группу прав".
+ 
+ DEFINE BUTTON b-del-rights 
+     LABEL "&Удалить" 
+-    SIZE 10 BY 1 TOOLTIP "Удалить право".
+-
+-DEFINE BUTTON b-add-menu 
+-    LABEL "&Добавить" 
+-    SIZE 10 BY 1 TOOLTIP "Добавить меню".
++    SIZE 10 BY 1 TOOLTIP "Удалить группу прав".
+ 
+ DEFINE VARIABLE rights-editor AS CHARACTER 
+     VIEW-AS EDITOR SCROLLBAR-VERTICAL
+@@ -134,6 +142,7 @@ DEFINE VARIABLE menu-editor AS CHARACTER
+ 
+ &ANALYZE-SUSPEND
+ DEFINE QUERY browse-rights FOR
++    action-post-role,
+     action-role SCROLLING.
+ 
+ DEFINE QUERY browse-menu FOR
+@@ -146,8 +155,10 @@ DEFINE QUERY browse-menu FOR
+ DEFINE BROWSE browse-rights
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS browse-rights Dialog-Frame _FREEFORM
+     QUERY browse-rights DISPLAY
+-    action-role.action-role-code          COLUMN-LABEL "Код"      format ">9"
+-    action-role.action-role-name          COLUMN-LABEL "Группа прав" format "x(50)"
++    action-role.action-role-code          COLUMN-LABEL "Код"      format ">>9"
++    action-role.action-role-name          COLUMN-LABEL "Группа прав" format "x(38)"
++/*    action-role.action-role-context       COLUMN-LABEL "Привязка" format "x(15)"*/
++    get-action-role-context(BUFFER action-role) @ v-action-role-context COLUMN-LABEL "Привязка" format "x(15)"
+     &ANALYZE-RESUME
+     WITH NO-ROW-MARKERS SEPARATORS SIZE 60 BY 8 ROW-HEIGHT-CHARS .53.
+ 
+@@ -170,7 +181,6 @@ DEFINE FRAME Dialog-Frame
+     b-help AT ROW 1 COL 89.5
+     b-add-rights AT ROW 2 COL 1
+     b-del-rights AT ROW 2 COL 11
+-    b-add-menu AT ROW 2 COL 62
+     browse-rights AT ROW 3.25 COL 1
+     rights-editor AT ROW 12.25 COL 1 NO-LABEL
+     browse-menu AT ROW 3.25 COL 62
+@@ -238,7 +248,7 @@ ON CHOOSE OF b-cancel IN FRAME Dialog-Frame /* Отмена */
+ &ANALYZE-RESUME
+ 
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-add-rights Dialog-Frame
+-ON CHOOSE OF b-add-rights IN FRAME Dialog-Frame /* Добавить право */
++ON CHOOSE OF b-add-rights IN FRAME Dialog-Frame /* Добавить */
+ DO:
+         RUN add-role-to-post-role IN THIS-PROCEDURE NO-ERROR.
+         IF ERROR-STATUS:ERROR THEN
+@@ -254,32 +264,24 @@ DO:
+ &ANALYZE-RESUME
+ 
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-del-rights Dialog-Frame
+-ON CHOOSE OF b-del-rights IN FRAME Dialog-Frame /* Удалить право */
++ON CHOOSE OF b-del-rights IN FRAME Dialog-Frame /* Удалить */
+ DO:
+-        find first action-post-role exclusive-lock
+-            where action-post-role.db-num           = p-db-num
+-              and action-post-role.action-head-code = p-action-head-code
+-              and action-post-role.action-role-code = v-current-role-code
+-            no-error.
+-        if available action-post-role then
++        if available action-role then
+         do:
+-            assign
+-                action-post-role.action-role-code = 0
+-                v-current-role-code               = 0
+-                .
++            find first action-post-role exclusive-lock
++                where action-post-role.db-num           = p-db-num
++                  and action-post-role.action-head-code = p-action-head-code
++                  and action-post-role.action-post-code = v-current-post-code
++                  and action-post-role.action-role-code = action-role.action-role-code
++                no-error.
++            if available action-post-role then
++                delete action-post-role.
+         end.
+         RUN refresh-browse-rights IN THIS-PROCEDURE.
+         RUN refresh-browse-menu IN THIS-PROCEDURE.
+     END.
+ &ANALYZE-RESUME
+ 
+-
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-add-menu Dialog-Frame
+-ON CHOOSE OF b-add-menu IN FRAME Dialog-Frame /* Добавить меню */
+-    DO:
+-    END.
+-&ANALYZE-RESUME
+-
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL browse-rights Dialog-Frame
+ ON VALUE-CHANGED OF browse-rights IN FRAME Dialog-Frame
+     DO:
+@@ -298,6 +300,7 @@ ON VALUE-CHANGED OF browse-rights IN FRA
+         display
+             rights-editor
+             with frame {&frame-name}.
++        RUN refresh-browse-menu IN THIS-PROCEDURE.
+     END.
+ &ANALYZE-RESUME
+ 
+@@ -342,8 +345,8 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+     ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
+ 
+     ASSIGN
+-        FRAME Dialog-Frame:TITLE = SUBSTITUTE( "Права роли &1", p-action-role-name )
+-        v-current-role-code      = p-action-role-code
++        FRAME Dialog-Frame:TITLE = SUBSTITUTE( "Права роли &1", p-action-post-name )
++        v-current-post-code      = p-action-post-code
+         .
+ 
+     RUN enable_UI.
+@@ -367,7 +370,7 @@ END PROCEDURE.
+ PROCEDURE enable_UI :
+     DISPLAY rights-editor menu-editor
+         WITH FRAME Dialog-Frame.
+-    ENABLE b-ok b-cancel b-help b-add-rights b-del-rights b-add-menu 
++    ENABLE b-ok b-cancel b-help b-add-rights b-del-rights 
+            browse-rights browse-menu rights-editor menu-editor
+         WITH FRAME Dialog-Frame.
+     VIEW FRAME Dialog-Frame.
+@@ -382,7 +385,6 @@ PROCEDURE post_enable_UI :
+         b-cancel
+         b-add-rights
+         b-del-rights
+-        b-add-menu
+         browse-rights
+         browse-menu
+         WITH FRAME Dialog-Frame.
+@@ -391,7 +393,6 @@ PROCEDURE post_enable_UI :
+         b-cancel
+         b-add-rights
+         b-del-rights
+-        b-add-menu
+         browse-rights
+         browse-menu
+         WITH FRAME Dialog-Frame.
+@@ -408,10 +409,14 @@ DO
+         IF QUERY browse-rights:IS-OPEN THEN
+             CLOSE QUERY browse-rights.
+         OPEN QUERY browse-rights
+-            FOR EACH action-role NO-LOCK
+-                WHERE action-role.db-num           = p-db-num
+-                  AND action-role.action-head-code = p-action-head-code
+-                  AND action-role.action-role-code = v-current-role-code
++            FOR EACH action-post-role NO-LOCK
++                WHERE action-post-role.db-num           = p-db-num
++                  AND action-post-role.action-head-code = p-action-head-code
++                  AND action-post-role.action-post-code = v-current-post-code,
++                FIRST action-role NO-LOCK
++                    WHERE action-role.db-num           = action-post-role.db-num
++                      AND action-role.action-head-code = action-post-role.action-head-code
++                      AND action-role.action-role-code = action-post-role.action-role-code
+             BY action-role.action-role-code
+             INDEXED-REPOSITION .
+     END.
+@@ -419,178 +424,6 @@ END PROCEDURE.
+ &ANALYZE-RESUME
+ 
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE add-rights-to-role Dialog-Frame 
+-PROCEDURE add-rights-to-role :
+-    define buffer buf_action-item      for action-item.
+-    define buffer buf_action-role-item for action-role-item.
+-    define buffer buf_tt-selected      for temp_onewin_itemsSelected.
+-
+-    do
+-        for buf_action-item
+-          , buf_action-role-item
+-        on error undo, return error
+-        :
+-
+-        empty temp-table tt-rights-select.
+-        run onewin_clear in this-procedure.
+-
+-        for each buf_action-item no-lock
+-            where buf_action-item.action-head-code = p-action-head-code
+-            by buf_action-item.action-group-code
+-            by buf_action-item.action-item-name
+-            on error undo, return error
+-            :
+-            create tt-rights-select.
+-            assign
+-                tt-rights-select.action-item-code = buf_action-item.action-item-code
+-                tt-rights-select.action-item-id   = buf_action-item.action-item-id
+-                tt-rights-select.action-item-name = buf_action-item.action-item-name
+-                .
+-            find first buf_action-role-item no-lock
+-                where buf_action-role-item.db-num           = p-db-num
+-                  and buf_action-role-item.action-head-code = p-action-head-code
+-                  and buf_action-role-item.action-role-code = p-action-role-code
+-                  and buf_action-role-item.action-item-code = buf_action-item.action-item-code
+-                no-error.
+-            run onewin_add-item in this-procedure (
+-                input string(buf_action-item.action-item-code)
+-                , input buf_action-item.action-item-name
+-                , input ""
+-                , input available buf_action-role-item
+-                ).
+-        end.
+-
+-        run gbl/onewin.w (
+-            input parparentproc
+-            , input 1
+-            , input "Выбор прав для роли"
+-            , input "":U
+-            , input "":U
+-            , input table temp_onewin_items
+-            , output table temp_onewin_itemsSelected
+-            , output v-cur-ext-key
+-            , output v-accepted
+-            ).
+-
+-        if v-accepted = yes then
+-        do transaction on error undo, return error:
+-            assign
+-                v-next-code = 0
+-                .
+-            for each buf_action-role-item no-lock
+-                where buf_action-role-item.db-num           = p-db-num
+-                  and buf_action-role-item.action-head-code = p-action-head-code
+-                  and buf_action-role-item.action-role-code = p-action-role-code
+-                :
+-                if buf_action-role-item.action-role-item-code > v-next-code then
+-                    assign
+-                        v-next-code = buf_action-role-item.action-role-item-code
+-                        .
+-            end.
+-
+-            for each buf_tt-selected no-lock:
+-                find first buf_action-role-item exclusive-lock
+-                    where buf_action-role-item.db-num           = p-db-num
+-                      and buf_action-role-item.action-head-code = p-action-head-code
+-                      and buf_action-role-item.action-role-code = p-action-role-code
+-                      and buf_action-role-item.action-item-code = integer(buf_tt-selected.itmExtKey)
+-                    no-error.
+-                if not available buf_action-role-item then
+-                do:
+-                    assign
+-                        v-next-code = v-next-code + 1
+-                        .
+-                    create buf_action-role-item.
+-                    assign
+-                        buf_action-role-item.db-num                = p-db-num
+-                        buf_action-role-item.action-head-code      = p-action-head-code
+-                        buf_action-role-item.action-role-code      = p-action-role-code
+-                        buf_action-role-item.action-role-item-code = v-next-code
+-                        buf_action-role-item.action-item-code      = integer(buf_tt-selected.itmExtKey)
+-                        .
+-                    find first buf_action-item no-lock
+-                        where buf_action-item.action-head-code = p-action-head-code
+-                          and buf_action-item.action-item-code = integer(buf_tt-selected.itmExtKey)
+-                        no-error.
+-                    if available buf_action-item then
+-                        assign
+-                            buf_action-role-item.action-item-id = buf_action-item.action-item-id
+-                            .
+-                end.
+-            end.
+-        end.
+-    end.
+-END PROCEDURE.
+-&ANALYZE-RESUME
+-
+-
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE delete-rights-from-role Dialog-Frame 
+-PROCEDURE delete-rights-from-role :
+-    define buffer buf_action-item      for action-item.
+-    define buffer buf_action-role-item for action-role-item.
+-    define buffer buf_tt-selected      for temp_onewin_itemsSelected.
+-
+-    do
+-        for buf_action-item
+-          , buf_action-role-item
+-        on error undo, return error
+-        :
+-
+-        run onewin_clear in this-procedure.
+-
+-        for each buf_action-role-item no-lock
+-            where buf_action-role-item.db-num           = p-db-num
+-              and buf_action-role-item.action-head-code = p-action-head-code
+-              and buf_action-role-item.action-role-code = p-action-role-code
+-            on error undo, return error
+-            :
+-            find first buf_action-item no-lock
+-                where buf_action-item.action-head-code = buf_action-role-item.action-head-code
+-                  and buf_action-item.action-item-code = buf_action-role-item.action-item-code
+-                no-error.
+-            if available buf_action-item then
+-            do:
+-                run onewin_add-item in this-procedure (
+-                    input string(buf_action-item.action-item-code)
+-                    , input buf_action-item.action-item-name
+-                    , input ""
+-                    , input yes
+-                    ).
+-            end.
+-        end.
+-
+-        run gbl/onewin.w (
+-            input parparentproc
+-            , input 1
+-            , input "Удаление прав из роли"
+-            , input "":U
+-            , input "":U
+-            , input table temp_onewin_items
+-            , output table temp_onewin_itemsSelected
+-            , output v-cur-ext-key
+-            , output v-accepted
+-            ).
+-
+-        if v-accepted = yes then
+-        do transaction on error undo, return error:
+-            for each buf_action-role-item exclusive-lock
+-                where buf_action-role-item.db-num           = p-db-num
+-                  and buf_action-role-item.action-head-code = p-action-head-code
+-                  and buf_action-role-item.action-role-code = p-action-role-code
+-                on error undo, return error
+-                :
+-                find first buf_tt-selected no-lock
+-                    where buf_tt-selected.itmExtKey = string(buf_action-role-item.action-item-code)
+-                    no-error.
+-                if not available buf_tt-selected then
+-                    delete buf_action-role-item.
+-            end.
+-        end.
+-    end.
+-END PROCEDURE.
+-&ANALYZE-RESUME
+-
+-
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE refresh-browse-menu Dialog-Frame 
+ PROCEDURE refresh-browse-menu :
+     DO
+@@ -598,11 +431,12 @@ PROCEDURE refresh-browse-menu :
+         :
+         IF QUERY browse-menu:IS-OPEN THEN
+             CLOSE QUERY browse-menu.
++        IF NOT AVAILABLE action-role THEN RETURN.
+         OPEN QUERY browse-menu
+             FOR EACH action-role-item NO-LOCK
+                 WHERE action-role-item.db-num           = p-db-num
+                   AND action-role-item.action-head-code = p-action-head-code
+-                  AND action-role-item.action-role-code = v-current-role-code,
++                  AND action-role-item.action-role-code = action-role.action-role-code,
+                 FIRST action-item NO-LOCK
+                     WHERE action-item.action-head-code = action-role-item.action-head-code
+                       AND action-item.action-item-code = action-role-item.action-item-code,
+@@ -615,12 +449,16 @@ PROCEDURE refresh-browse-menu :
+ END PROCEDURE.
+ &ANALYZE-RESUME
+ 
++
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE add-role-to-post-role Dialog-Frame 
+ PROCEDURE add-role-to-post-role :
+-    define buffer buf_action-role for action-role.
++    define buffer buf_action-role      for action-role.
++    define buffer buf_action-post-role for action-post-role.
++    define buffer buf_sel              for temp_onewin_itemsSelected.
+ 
+     do
+         for buf_action-role
++          , buf_action-post-role
+         on error undo, return error
+         :
+ 
+@@ -632,18 +470,24 @@ PROCEDURE add-role-to-post-role :
+             by buf_action-role.action-role-name
+             on error undo, return error
+             :
++            find first buf_action-post-role no-lock
++                where buf_action-post-role.db-num           = p-db-num
++                  and buf_action-post-role.action-head-code = p-action-head-code
++                  and buf_action-post-role.action-post-code = v-current-post-code
++                  and buf_action-post-role.action-role-code = buf_action-role.action-role-code
++                no-error.
+             run onewin_add-item in this-procedure (
+                 input string(buf_action-role.action-role-code)
+                 , input buf_action-role.action-role-name
+-                , input ""
+-                , input ( buf_action-role.action-role-code = v-current-role-code )
++                , input buf_action-role.action-role-context
++                , input available buf_action-post-role
+                 ).
+         end.
+ 
+         run gbl/onewin.w (
+             input parparentproc
+-            , input 2
+-            , input "Выбор роли"
++            , input 1
++            , input "Выбор групп прав"
+             , input "":U
+             , input "":U
+             , input table temp_onewin_items
+@@ -654,22 +498,131 @@ PROCEDURE add-role-to-post-role :
+ 
+         if v-accepted = yes then
+         do transaction on error undo, return error:
+-            if v-cur-ext-key <> "":U then
+-            do:
+-                find first action-post-role exclusive-lock
+-                    where action-post-role.db-num           = p-db-num
+-                      and action-post-role.action-head-code = p-action-head-code
+-                      and action-post-role.action-role-code = v-current-role-code
++            for each buf_action-post-role exclusive-lock
++                where buf_action-post-role.db-num           = p-db-num
++                  and buf_action-post-role.action-head-code = p-action-head-code
++                  and buf_action-post-role.action-post-code = v-current-post-code
++                on error undo, return error
++                :
++                find first buf_sel no-lock
++                    where buf_sel.itmExtKey = string(buf_action-post-role.action-role-code)
+                     no-error.
+-                if available action-post-role then
++                if not available buf_sel then
++                    delete buf_action-post-role.
++            end.
++
++            assign
++                v-next-code = 0
++                .
++            for each buf_action-post-role no-lock
++                where buf_action-post-role.db-num           = p-db-num
++                  and buf_action-post-role.action-head-code = p-action-head-code
++                :
++                if buf_action-post-role.action-post-role-code > v-next-code then
++                    assign
++                        v-next-code = buf_action-post-role.action-post-role-code
++                        .
++            end.
++
++            for each buf_sel no-lock:
++                find first buf_action-post-role exclusive-lock
++                    where buf_action-post-role.db-num           = p-db-num
++                      and buf_action-post-role.action-head-code = p-action-head-code
++                      and buf_action-post-role.action-post-code = v-current-post-code
++                      and buf_action-post-role.action-role-code = integer(buf_sel.itmExtKey)
++                    no-error.
++                if not available buf_action-post-role then
+                 do:
+                     assign
+-                        action-post-role.action-role-code = integer(v-cur-ext-key)
+-                        v-current-role-code               = integer(v-cur-ext-key)
++                        v-next-code = v-next-code + 1
++                        .
++                    create buf_action-post-role.
++                    assign
++                        buf_action-post-role.db-num                = p-db-num
++                        buf_action-post-role.action-head-code      = p-action-head-code
++                        buf_action-post-role.action-post-role-code = v-next-code
++                        buf_action-post-role.action-post-code      = v-current-post-code
++                        buf_action-post-role.action-role-code      = integer(buf_sel.itmExtKey)
++                        buf_action-post-role.action-role-context   = "":U
+                         .
+                 end.
+             end.
+         end.
+     end.
+ END PROCEDURE.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE procedure-get-action-role-context Dialog-Frame 
++PROCEDURE procedure-get-action-role-context :
++    /* -----------------------------------------------------------
++      Purpose:
++      Parameters:  <none>
++      Notes:
++    -------------------------------------------------------------*/
++    define input  parameter p-action-context as character no-undo .
++    define output parameter p-action-name    as character no-undo .
++
++    do
++        on error undo, return error return-value
++        :
++        case p-action-context
++            :
++            when {&cntxt-global}
++            then 
++                do:
++                    assign
++                        p-action-name = "Без привязки"
++                        .
++                end.
++            when {&cntxt-firm}
++            then 
++                do:
++                    assign
++                        p-action-name = "фирма"
++                        .
++                end.
++            when {&cntxt-object}
++            then 
++                do:
++                    assign
++                        p-action-name = "объект"
++                        .
++                end.
++            otherwise 
++            do:
++                message
++                    vss-workfile vss-revision vss-description skip
++                    "Незвестное значение контекста" skip
++                    "p-action-context" p-action-context skip
++                    view-as alert-box error .
++            end.
++
++        end case .
++    end.
++END PROCEDURE.
++&ANALYZE-RESUME
++
++
++/* ************************  Function Implementations ***************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION get-action-role-context Dialog-Frame 
++FUNCTION get-action-role-context RETURNS CHARACTER
++    ( BUFFER buf_action-role FOR action-role ) :
++    /*------------------------------------------------------------------------------
++       Purpose:
++        Notes:
++    ------------------------------------------------------------------------------*/
++
++    define variable v-return-value as character no-undo .
++
++    run procedure-get-action-role-context in this-procedure
++        (input  buf_action-role.action-role-context
++        ,output v-return-value
++        ) .
++
++    return v-return-value .
++
++END FUNCTION.
++
++/* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+\ No newline at end of file
+diff --git a/str/arole-user.w b/str/arole-user.w
+--- a/str/arole-user.w
++++ b/str/arole-user.w
+@@ -47,14 +47,14 @@ define variable v-cur-ext-key as charact
+ &Scoped-define DB-AWARE no
+ &Scoped-define FRAME-NAME Dialog-Frame
+ &Scoped-define BROWSE-NAME browse-user-roles
+-&Scoped-define INTERNAL-TABLES user-login-action-role action-role
+-&Scoped-define FIELDS-IN-QUERY-browse-user-roles action-role.action-role-code action-role.action-role-name
++&Scoped-define INTERNAL-TABLES action-post-user-login action-post
++&Scoped-define FIELDS-IN-QUERY-browse-user-roles action-post.action-post-code action-post.action-post-name
+ &Scoped-define ENABLED-FIELDS-IN-QUERY-browse-user-roles   
+ &Scoped-define SELF-NAME browse-user-roles
+ &Scoped-define OPEN-QUERY-browse-user-roles RUN refresh-browse-user-roles IN THIS-PROCEDURE .
+-&Scoped-define TABLES-IN-QUERY-browse-user-roles user-login-action-role ~
+-action-role
+-&Scoped-define FIRST-TABLE-IN-QUERY-browse-user-roles user-login-action-role
++&Scoped-define TABLES-IN-QUERY-browse-user-roles action-post-user-login ~
++action-post
++&Scoped-define FIRST-TABLE-IN-QUERY-browse-user-roles action-post-user-login
+ &Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame {&OPEN-QUERY-browse-user-roles}
+ 
+ /* Standard List Definitions                                            */
+@@ -91,15 +91,15 @@ DEFINE BUTTON b-del-role
+ 
+ &ANALYZE-SUSPEND
+ DEFINE QUERY browse-user-roles FOR
+-    user-login-action-role,
+-    action-role SCROLLING.
++    action-post-user-login,
++    action-post SCROLLING.
+ &ANALYZE-RESUME
+ 
+ DEFINE BROWSE browse-user-roles
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS browse-user-roles Dialog-Frame _FREEFORM
+     QUERY browse-user-roles DISPLAY
+-    action-role.action-role-code          COLUMN-LABEL "Код"  format ">9"
+-    action-role.action-role-name          COLUMN-LABEL "Роль" format "x(40)"
++    action-post.action-post-code          COLUMN-LABEL "Код"  format ">9"
++    action-post.action-post-name          COLUMN-LABEL "Роль" format "x(40)"
+     &ANALYZE-RESUME
+     WITH NO-ROW-MARKERS SEPARATORS SIZE 45 BY 8 ROW-HEIGHT-CHARS .53.
+ 
+@@ -182,15 +182,15 @@ DO:
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-del-role Dialog-Frame
+ ON CHOOSE OF b-del-role IN FRAME Dialog-Frame /* Удалить роль */
+ DO:
+-        find first user-login-action-role exclusive-lock
+-            where user-login-action-role.db-num           = p-db-num
+-              and user-login-action-role.action-head-code = p-action-head-code
+-              and user-login-action-role.action-role-code = action-role.action-role-code
+-              and user-login-action-role.user-id          = p-user-id
++        find first action-post-user-login exclusive-lock
++            where action-post-user-login.db-num           = p-db-num
++              and action-post-user-login.action-head-code = p-action-head-code
++              and action-post-user-login.action-post-code = action-post.action-post-code
++              and action-post-user-login.user-id          = p-user-id
+             no-error.
+-        if available user-login-action-role then
++        if available action-post-user-login then
+         do:
+-            delete user-login-action-role.
++            delete action-post-user-login.
+             assign
+                 p-changed = yes
+                 .
+@@ -253,15 +253,15 @@ PROCEDURE refresh-browse-user-roles :
+         IF QUERY browse-user-roles:IS-OPEN THEN
+             CLOSE QUERY browse-user-roles.
+         OPEN QUERY browse-user-roles
+-            FOR EACH user-login-action-role NO-LOCK
+-                WHERE user-login-action-role.db-num           = p-db-num
+-                  AND user-login-action-role.action-head-code = p-action-head-code
+-                  AND user-login-action-role.user-id          = p-user-id,
+-                FIRST action-role NO-LOCK
+-                    WHERE action-role.db-num           = user-login-action-role.db-num
+-                      AND action-role.action-head-code = user-login-action-role.action-head-code
+-                      AND action-role.action-role-code = user-login-action-role.action-role-code
+-            BY action-role.action-role-code
++            FOR EACH action-post-user-login NO-LOCK
++                WHERE action-post-user-login.db-num           = p-db-num
++                  AND action-post-user-login.action-head-code = p-action-head-code
++                  AND action-post-user-login.user-id          = p-user-id,
++                FIRST action-post NO-LOCK
++                    WHERE action-post.db-num           = 0
++                      AND action-post.action-head-code = action-post-user-login.action-head-code
++                      AND action-post.action-post-code = action-post-user-login.action-post-code
++            BY action-post.action-post-code
+             INDEXED-REPOSITION .
+     END.
+ END PROCEDURE.
+@@ -269,37 +269,40 @@ END PROCEDURE.
+ 
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE add-role-to-user Dialog-Frame 
+ PROCEDURE add-role-to-user :
+-    define buffer buf_action-post-role for action-post-role.
++    define buffer buf_action-post            for action-post.
++    define buffer buf_action-post-user-login for action-post-user-login.
++    define buffer buf_sel                    for temp_onewin_itemsSelected.
+ 
+     do
+-        for buf_action-post-role
++        for buf_action-post
++          , buf_action-post-user-login
+         on error undo, return error
+         :
+         run onewin_clear in this-procedure.
+ 
+-        for each buf_action-post-role no-lock
+-            where buf_action-post-role.db-num           = p-db-num
+-              and buf_action-post-role.action-head-code = p-action-head-code
+-            by buf_action-post-role.action-post-role-code
++        for each buf_action-post no-lock
++            where buf_action-post.db-num           = 0
++              and buf_action-post.action-head-code = p-action-head-code
++            by buf_action-post.action-post-code
+             on error undo, return error
+             :
+-            find first user-login-action-role no-lock
+-                where user-login-action-role.db-num           = p-db-num
+-                  and user-login-action-role.action-head-code = p-action-head-code
+-                  and user-login-action-role.action-role-code = buf_action-post-role.action-role-code
+-                  and user-login-action-role.user-id          = p-user-id
++            find first buf_action-post-user-login no-lock
++                where buf_action-post-user-login.db-num           = p-db-num
++                  and buf_action-post-user-login.action-head-code = p-action-head-code
++                  and buf_action-post-user-login.action-post-code = buf_action-post.action-post-code
++                  and buf_action-post-user-login.user-id          = p-user-id
+                 no-error.
+             run onewin_add-item in this-procedure (
+-                input string(buf_action-post-role.action-role-code)
+-                , input buf_action-post-role.action-role-context
++                input string(buf_action-post.action-post-code)
++                , input buf_action-post.action-post-name
+                 , input ""
+-                , input available user-login-action-role
++                , input available buf_action-post-user-login
+                 ).
+         end.
+ 
+         run gbl/onewin.w (
+             input parparentproc
+-            , input 2
++            , input 1
+             , input "Выбор роли"
+             , input "":U
+             , input "":U
+@@ -309,28 +312,46 @@ PROCEDURE add-role-to-user :
+             , output v-accepted
+             ).
+ 
+-        if v-accepted = yes and v-cur-ext-key <> "":U then
++        if v-accepted = yes then
+         do transaction on error undo, return error:
+-            find first user-login-action-role exclusive-lock
+-                where user-login-action-role.db-num           = p-db-num
+-                  and user-login-action-role.action-head-code = p-action-head-code
+-                  and user-login-action-role.action-role-code = integer(v-cur-ext-key)
+-                  and user-login-action-role.user-id          = p-user-id
+-                no-error.
+-            if not available user-login-action-role then
+-            do:
+-                create user-login-action-role.
+-                assign
+-                    user-login-action-role.db-num               = p-db-num
+-                    user-login-action-role.action-head-code     = p-action-head-code
+-                    user-login-action-role.action-role-code     = integer(v-cur-ext-key)
+-                    user-login-action-role.user-login-role-code = next-value(s-user-login-action-role)
+-                    user-login-action-role.user-id              = p-user-id
+-                    user-login-action-role.action-role-context  = "":U
+-                    .
+-                assign
+-                    p-changed = yes
+-                    .
++            for each buf_action-post-user-login exclusive-lock
++                where buf_action-post-user-login.db-num           = p-db-num
++                  and buf_action-post-user-login.action-head-code = p-action-head-code
++                  and buf_action-post-user-login.user-id          = p-user-id
++                on error undo, return error
++                :
++                find first buf_sel no-lock
++                    where buf_sel.itmExtKey = string(buf_action-post-user-login.action-post-code)
++                    no-error.
++                if not available buf_sel then
++                do:
++                    delete buf_action-post-user-login.
++                    assign
++                        p-changed = yes
++                        .
++                end.
++            end.
++
++            for each buf_sel no-lock:
++                find first buf_action-post-user-login exclusive-lock
++                    where buf_action-post-user-login.db-num           = p-db-num
++                      and buf_action-post-user-login.action-head-code = p-action-head-code
++                      and buf_action-post-user-login.action-post-code = integer(buf_sel.itmExtKey)
++                      and buf_action-post-user-login.user-id          = p-user-id
++                    no-error.
++                if not available buf_action-post-user-login then
++                do:
++                    create buf_action-post-user-login.
++                    assign
++                        buf_action-post-user-login.db-num           = p-db-num
++                        buf_action-post-user-login.action-head-code = p-action-head-code
++                        buf_action-post-user-login.action-post-code = integer(buf_sel.itmExtKey)
++                        buf_action-post-user-login.user-id          = p-user-id
++                        .
++                    assign
++                        p-changed = yes
++                        .
++                end.
+             end.
+         end.
+     end.

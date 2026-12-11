@@ -1,0 +1,935 @@
+# HG changeset patch
+# User DARuban
+# Parent  2191fb13da8fa6a19c7fb5b4ccf51153c6ea9281
+refs #DEVBO-822 Загрузка данных счетчиков ТРК
+1) в send-all:
+      - добавлена возможность отправлять любой тип данных на кассы
+      - добавлена возможность подменять порты при отправке данных на кассу
+      - Довалена возможность отправлять запросы на кассу в цикле
+      - Все параметры у какторых было изменено значение по умолчанию выводятся в лог
+2) сделана send-pump процедура запроса данных по счетчикам ткр
+      процедура отправляет запросы цикличноо на одну кассы пока не наступит одно
+      из событий:
+      - получит ошибку при обращение кассе
+      - получит не json
+      - не получит записи со временем в ReferenceTime ранее чем 5 минут назад
+    отправляет записи от последней полученой записи - 20 минут или отчекущего
+    момента -20 минут
+3)В сокет сервере
+    - изменен поиск файлов config.xml slips.xml spool.xml fuels.xml reports.xml
+      будут искаться в папке cmp/upload
+    - если порт на котором запущен сокет 8008 и запрос в Content-Type содержит
+      сочетание json то будет возращен файл cash2atd.json из папки cmp/upload
+    - если порт на котором запущен сокет не 8008 и запрос в Content-Type
+      содержит сочетание json то будет возращен файл content.json из папки
+      cmp/upload
+    - для фалов config.xml slips.xml spool.xml fuels.xml reports.xml
+      cash2atd.json content.json реализована последовательная отправка разных
+      версий фалов <имя файла><порядковый номер отправки>.<расширение>
+      <порядковый номер отправки> при запуске сокет сервера равен 1 при отправе
+      следующего файла он меня на +1 и так до того момента пока не будет
+      запрошен файл с отсутствущем номером тогда счечик сбрасывается и
+      отправляется файл <имя файла>.<расширение>. Если файл
+      <имя файла>.<расширение> отсутствует то сокет вернет ошибку 404
+      Пример если в папке лежат файлы cash2atd1.json cash2atd2.json
+      cash2atd3.json cash2atd7.json cash2atd.json то порядок отправки фалов на
+      запрос будет такой:
+         -cash2atd1.json
+         -cash2atd2.json
+         -cash2atd3.json
+         -cash2atd.json
+         -cash2atd1.json
+         -cash2atd2.json
+         ....
+       если cash2atd.json не будет лежать в папке то порядок ответов бубет
+       таким же, но вместо cash2atd.json вернется ошибка 404.
+       !!! порядковый номер единый для всех фалов если запрашивали spool
+       !!! и был возращен файл spool1.xml и почле этого пришел запрос slips
+       !!! то на него будет пытаться отправиться slips2.xml
+https://msk-exp-jira.expertek.local/browse/DEVBO-822
+
+diff --git a/adm/restseq.p b/adm/restseq.p
+--- a/adm/restseq.p
++++ b/adm/restseq.p
+@@ -5583,3 +5583,22 @@ procedure restore-{&sequence-name} :
+     {&update-sequence}
+   end.
+ end procedure. /* restore-s-c-order-chip-num */
++
++&scoped-define sequence-name s-pump-atd-id
++procedure restore-{&sequence-name} :
++  define input parameter p-curr-db-num as integer no-undo.
++
++  do
++  on error undo, return error
++  :
++    {&init-validation}
++
++    &scoped-define seq-field-name  id
++    
++    &scoped-define table-name      pump-atd
++    &scoped-define seq-expresstion assign v-new-seq-value = int64(restseq.{&table-name}.{&seq-field-name}) no-error .
++    {&validate-sequence}
++
++    {&update-sequence}
++  end.
++end procedure. /* restore-s-c-mark-chip-num */
+diff --git a/bge/socet.i b/bge/socet.i
+--- a/bge/socet.i
++++ b/bge/socet.i
+@@ -35,6 +35,7 @@ define variable mSocetBegTime  as dateti
+ define variable mSocetEndTime  as dec         no-undo.
+ define variable mWriteRespFile as character   no-undo.
+ define variable mTypeResponse  as character   no-undo init "POST".
++define variable mContentType   as character   no-undo init "text/xml".
+ publish "getSocetLog" (output mFileLogSocet).
+ if 
+    (   mFileLogSocet eq ""
+@@ -255,7 +256,7 @@ procedure PostRequest:
+       'User-Agent: Apache-HttpClient/4.1.1 (java 1.5)&1'    +
+        
+       'Accept: */*&1' +
+-      'Content-Type: text/xml&1'               +
++      'Content-Type: &6&1'               +
+       'Content-Length: &3&1'                                  +
+       '&1' 
+       ,
+@@ -264,7 +265,8 @@ procedure PostRequest:
+       length(iPostData),
+       iPostHost,
+       
+-      mTypeResponse) + iPostData.
++      mTypeResponse, 
++      mContentType) + iPostData.
+    end.
+    else
+       vCRequest = iPostData.
+diff --git a/ibs/th/skt/SktServer.cls b/ibs/th/skt/SktServer.cls
+--- a/ibs/th/skt/SktServer.cls
++++ b/ibs/th/skt/SktServer.cls
+@@ -35,7 +35,10 @@ block-level on error undo, throw.
+ 
+ class ibs.th.skt.SktServer: 
+ 
+-
++   &global-define CommentStartClass /~* 
++ 
++ 
++   
+   /*------------------------------------------------------------------------------
+    Purpose: методы для работы сокет-сервера
+    Notes:
+@@ -263,7 +266,7 @@ class ibs.th.skt.SktServer:
+          end.       
+       end finally.
+    end.
+-
++  define variable mSearchCount as integer no-undo.
+   method private char identifyClients (req           as class     IRequest):
+     define variable hRoot   as handle.
+     define variable hDoc    as handle.
+@@ -280,9 +283,27 @@ class ibs.th.skt.SktServer:
+     end.
+     else
+        client_ = "".
+-    
+-    
+-    if not    req:Content matches '*<data req="gds"*' 
++    if index(req:HeadHTTP:contentType,"json") > 0
++    then do:
++       mSearchCount = mSearchCount + 1.
++       if req:HndlSocket:local-PORT eq 8008
++       then
++          req:HeadHTTP:queryAdr = substitute ("upload/cash2atd&1.json",mSearchCount).
++       else
++          req:HeadHTTP:queryAdr = substitute ("upload/content&1.json",mSearchCount). 
++       if SearchFile("cmp/" + req:HeadHTTP:queryAdr) eq ?
++       then do:
++          mSearchCount = 0.
++          if req:HndlSocket:local-PORT eq 8008
++          then
++             req:HeadHTTP:queryAdr = "upload/cash2atd.json".
++          else
++             req:HeadHTTP:queryAdr = "upload/content.json". 
++       end.
++       client_= "FileSend".
++       
++    end.
++    else if not    req:Content matches '*<data req="gds"*' 
+            or req:Content matches '*<data req="grp"*'
+       then do:
+     
+@@ -302,10 +323,17 @@ class ibs.th.skt.SktServer:
+         client_ = hRoot:name no-error.
+ 
+ /*        logWrite:WriteFileToLog( req:Content).*/
+-    end.
++    end. 
++    
+     if client_ = "slips" or client_ = "spool" or  client_ = "config" or client_ = "fuels" or client_ = "reports"
+     then do:
+-       req:HeadHTTP:queryAdr = client_ + ".xml". 
++       mSearchCount = mSearchCount + 1.
++       req:HeadHTTP:queryAdr = substitute ("upload/&1&2.xml",client_, mSearchCount ). 
++       if SearchFile("cmp/" + req:HeadHTTP:queryAdr) eq ?
++       then do:
++          req:HeadHTTP:queryAdr = substitute ("upload/&1.xml",client_). 
++          mSearchCount = 0.
++       end.
+        client_= "FileSend".
+     end.
+     /*далее случаи не по стандарту*/    
+@@ -546,7 +574,11 @@ class ibs.th.skt.SktServer:
+          case true:
+             when HeadHttp:queryAdr <> ''
+             or
+-            when HeadHttp:contentType = 'text/xml' 
++            when HeadHttp:contentType = 'text/xml'
++            or
++            when HeadHttp:contentType = 'application/json'
++            or
++            when HeadHttp:contentType = 'text/json' 
+             then do:
+                RequestProcessing(HeadHttp,mbuffer-in, hsocket) no-error.
+                resp-head = if logWrite:LogStr <> "" then logWrite:LogStr else "OK".
+@@ -590,5 +622,6 @@ class ibs.th.skt.SktServer:
+    method public logical socketDisconnect (hSocket as handle):
+       clientControl:socketDisconnect (hSocket).
+    end.
+-
++   
++   { utl/search.i &str-glbl_i = yes}
+ end class.
+\ No newline at end of file
+diff --git a/nws/call-nws.i b/nws/call-nws.i
+--- a/nws/call-nws.i
++++ b/nws/call-nws.i
+@@ -953,6 +953,7 @@ v-custom-except-list-erprn =
+ ,pump-attr~
+ ,pump-nozzle~
+ ,pump-nozzle-attr~
++,pump-atd~
+ ,recipe~
+ ,recipe-develop~
+ ,recipe-gds~
+diff --git a/nws/nws-tabs.i b/nws/nws-tabs.i
+--- a/nws/nws-tabs.i
++++ b/nws/nws-tabs.i
+@@ -651,6 +651,7 @@ abc-analysis~
+ ,c-pump-attr~
+ ,pump-nozzle~
+ ,c-pump-nozzle~
++,pump-atd~
+ ,qnty-group~
+ ,rang-abc-def~
+ ,rang-xyz-def~
+diff --git a/str/loadpump.i b/str/loadpump.i
+new file mode 100644
+--- /dev/null
++++ b/str/loadpump.i
+@@ -0,0 +1,24 @@
++  define temp-table pumpCash no-undo
++     field Status_ as integer serialize-name "Status"
++     field StatusMsg as character
++     field EVENT_TYPE as character serialize-name "EVENT_TYPE"
++     field Grade as character  serialize-name "Grade"
++     field ReferenceTime as datetime serialize-name "ReferenceTime"
++     field Nozzle as integer  serialize-name "Nozzle"
++     field SYSLOG_IDENTIFIER as character  serialize-name "SYSLOG_IDENTIFIER"
++     field Volume as decimal serialize-name "Volume"
++     field Value_ as decimal serialize-name "Value"
++     field RecordID as  int64 serialize-name "RecordID"
++     field Pump as int serialize-name "Pump"
++     field Type as character serialize-name "Type"
++     field MESSAGE_ as char serialize-name "MESSAGE_ID"
++  index ReferenceTime ReferenceTime
++  index EVENT_TYPE EVENT_TYPE ReferenceTime.
++  
++  { def/funcmet.i loadtt handle }
++     (idump as memptr):
++     define variable hTT as handle no-undo.
++     hTT = temp-table pumpCash:handle.
++     hTT:read-json("memptr",idump, "EMPTY").
++     return   hTT.
++  end.
+\ No newline at end of file
+diff --git a/str/send-all-cycle.i b/str/send-all-cycle.i
+--- a/str/send-all-cycle.i
++++ b/str/send-all-cycle.i
+@@ -24,6 +24,8 @@ procedure   for-cash-cycle:
+    define variable v-xml-encoding as character no-undo init "windows-1251".
+    define variable v-tag-from   as character no-undo.
+    define variable v-tag-to     as character no-undo.
++   define variable v-request-type as character no-undo init "xml".
++   define variable vCustomPort    as character no-undo.
+ /*   define variable v-cash-type  as character no-undo.*/
+    define variable v-work-handle as handle no-undo .
+    if     search("str/send-all-work-" + i-type + ".p") eq ?
+@@ -57,6 +59,70 @@ procedure   for-cash-cycle:
+       v-view-log = yes.
+       return.
+    end.
++   if lookup("get-request-type", v-work-handle:internal-entries) >  0
++   then do:
++      run get-request-type  in v-work-handle (output v-request-type) no-error.
++      if error-status:error then do:
++         run write-log-and-file in p-log-handle (
++               input 1
++             , input log-file-name
++             , input 1
++             , input substitute( "!!!Ошибка при выполнение процедуры &1 (str/send-all&4.r) : &2 &3"
++                                   ,"get-request-type"
++                                   ,return-value
++                                   ,error-status:get-message (1)
++                                   , i-type
++                                   
++                               )
++                                               ).
++         v-view-log = yes.
++         return.
++      end.
++      else do:
++         run write-log-and-file in p-log-handle (
++               input 1
++             , input log-file-name
++             , input 1
++             , input substitute( "Выставлен заголовок запроса Content-Type : &1"
++                                   ,v-request-type
++                                   
++                               )
++                                               ).
++       end.  
++   end.
++   
++   if lookup("get-port-custom", v-work-handle:internal-entries) >  0
++   then do:
++      run get-port-custom  in v-work-handle (output vCustomPort) no-error.
++      if error-status:error then do:
++         run write-log-and-file in p-log-handle (
++               input 1
++             , input log-file-name
++             , input 1
++             , input substitute( "!!!Ошибка при выполнение процедуры &1 (str/send-all&4.r) : &2 &3"
++                                   ,"get-port-custom"
++                                   ,return-value
++                                   ,error-status:get-message (1)
++                                   , i-type
++                                   
++                               )
++                                               ).
++         v-view-log = yes.
++         return.
++      end.
++      else do:
++         run write-log-and-file in p-log-handle (
++               input 1
++             , input log-file-name
++             , input 1
++             , input substitute( "Подменен порт запросов на : &1"
++                                 ,vCustomPort
++                                   
++                               )
++                                               ).
++       end.
++   end.
++   
+    if lookup("get-xml-encoding", v-work-handle:internal-entries) >  0
+    then do:
+       run get-xml-encoding  in v-work-handle (output v-xml-encoding) no-error.
+@@ -76,6 +142,17 @@ procedure   for-cash-cycle:
+          v-view-log = yes.
+          return.
+       end.
++      else do:
++         run write-log-and-file in p-log-handle (
++               input 1
++             , input log-file-name
++             , input 1
++             , input substitute( "Выставена кодировка ответа: &1"
++                                 ,v-xml-encoding
++                                   
++                               )
++                                               ).
++       end.
+    end.
+    if lookup("get-tag-from", v-work-handle:internal-entries) >  0
+    then do:
+@@ -137,6 +214,17 @@ procedure   for-cash-cycle:
+          v-view-log = yes.
+          return.
+       end.
++      else do:
++         run write-log-and-file in p-log-handle (
++               input 1
++             , input log-file-name
++             , input 1
++             , input substitute( "Обрабатываемые кассы: &1"
++                                 ,v-cash-types
++                                   
++                               )
++                                               ).
++       end.
+    end.
+    if lookup(ub.cash-desk.pos-type,v-cash-types) ne 0
+    then do:
+@@ -250,28 +338,44 @@ procedure   for-cash-cycle:
+               v-view-log = yes.
+               return.
+            end.
+-        end. 
+-        run write-log-and-file in p-log-handle (
+-              input 1
+-            , input log-file-name
+-            , input 1
+-            , input substitute( "Пересылка - касса &1", for-cash-desk.cash-num 
++        end.
++        
++        define variable vRepeat as logical no-undo.
++        vRepeat = true.
++        block-next-cycle:
++        do while vRepeat:
++           run write-log-and-file in p-log-handle (
++                 input 1
++               , input log-file-name
++               , input 1
++               , input substitute( "Пересылка - касса &1", for-cash-desk.cash-num 
+                               )
+                                               ).
+         
+-        { str/send-all-genoutc.i
+-        &out-title = i-Title 
+-        }
++           { str/send-all-genoutc.i
++              &out-title = i-Title 
++           }
+         /*сформируем вывод для кассы определенного типа*/
+-        define variable vOk as logical no-undo.
+-        run putc in v-work-handle
++           define variable vOk as logical no-undo.
++           if v-request-type eq "xml"
++           then do:
++              run putc in v-work-handle
+                      ( input hSAXWriter
+                       ,i-action
+                       ,input i-value
+                       ,output vOk
+                       ) no-error.
+-        if error-status:error then do:
+-               run write-log-and-file in p-log-handle (
++           end.
++           else do:
++              run putc in v-work-handle
++                     ( i-action
++                      ,input i-value
++                      ,output mReq
++                      ,output vOk
++                      ) no-error.
++           end.
++           if error-status:error then do:
++              run write-log-and-file in p-log-handle (
+                      input 1
+                    , input log-file-name
+                    , input 1
+@@ -284,22 +388,44 @@ procedure   for-cash-cycle:
+                                                      ).
+               v-view-log = yes.
+               return.
+-        end.
+-        if not vOk
+-        then
+-           run write-log-and-file in p-log-handle (
+-              input 1
+-            , input log-file-name
+-            , input 1
+-            , input substitute( "Запрос данных с кассы не требуется - касса &1", for-cash-desk.cash-num
++           end.
++           if not vOk
++           then
++              run write-log-and-file in p-log-handle (
++                    input 1
++                  , input log-file-name
++                  , input 1
++                  , input substitute( "Запрос данных с кассы не требуется - касса &1", for-cash-desk.cash-num
+                               )
+                                               ).
+-        { str/send-all-gencloc.i
+-        &out-title= i-Title
+-        }
+-      
+-      
+-         mQuery:get-next ().
++           { str/send-all-gencloc.i
++               &out-title= i-Title
++           }
++           if lookup("get-next-cycle", v-work-handle:internal-entries) >  0
++           then do:
++              run get-next-cycle in v-work-handle (output vRepeat) no-error.
++              if error-status:error then do:
++                 run write-log-and-file in p-log-handle (
++                     input 1
++                   , input log-file-name
++                   , input 1
++                   , input substitute( "!!!Ошибка при выполнение процедуры &1 (str/send-all&4.r) : &2 &3"
++                                      ,"get-roor-teg"
++                                      ,return-value
++                                      ,error-status:get-message (1)
++                                      ,i-type
++                                      
++                                  )
++                                                  ).
++                 v-view-log = yes.
++                 vRepeat = false.
++               
++              end.
++           end.
++           else
++              vRepeat = false.
++        end.
++        mQuery:get-next ().
+       end . /*for each for-cash-desk*/
+       delete object mQuery.
+    end.
+diff --git a/str/send-all-gencloc.i b/str/send-all-gencloc.i
+--- a/str/send-all-gencloc.i
++++ b/str/send-all-gencloc.i
+@@ -14,33 +14,41 @@
+ &scoped-define vssseq {&sequence}
+ define variable vss-include-info{&vssseq} as character format "x(65)" no-undo initial "@(#)$Workfile$ $Revision$".
+ 
+-hSAXWriter:end-element(V-root-teg) no-error.
+-if error-status:num-messages > 0
++define variable vnummes as integer no-undo.
++
++if v-request-type eq "xml"
+ then do:
+-   define variable vnummes as integer no-undo.
+-   do vnummes = 1 to error-status:num-messages: 
+-      run write-log-and-file in p-log-handle (
++   hSAXWriter:end-element(V-root-teg) no-error.
++   if error-status:num-messages > 0
++   then do:
++      do vnummes = 1 to error-status:num-messages: 
++         run write-log-and-file in p-log-handle (
+                                   input 1
+                                 , input log-file-name
+                                 , input 1
+                                 , input substitute('Ошибка формироваания запроса &1:'
+                                               ,error-status:get-message (vnummes)
+                                             )).
++      end.
+    end.
+-end.
+-hSAXWriter:end-document() no-error.
+-if hSAXWriter:write-status = 7 
++   hSAXWriter:end-document() no-error.
++   if hSAXWriter:write-status = 7 
++   then do:
++      delete object hSAXWriter no-error.
++      return error.
++   end.
++   delete object hSAXWriter no-error.
++   if v-xml-encoding = "Windows-1251" then
++      copy-lob from mData to mReq.
++   else
++      copy-lob from mData to mReq convert target codepage v-xml-encoding.
++end. else if v-request-type ne "" and v-request-type ne ?
+ then do:
+-   delete object hSAXWriter no-error.
+-   return error.
++   mContentType = v-request-type.
+ end.
+-delete object hSAXWriter no-error.
+-if v-xml-encoding = "Windows-1251" then
+-   copy-lob from mData to mReq.
+-else
+-   copy-lob from mData to mReq convert target codepage v-xml-encoding.
++
+ if session:debug-alert then
+-    copy-lob from mReq to file i-Type + "2kassa.xml".
++    copy-lob from mReq to file i-Type + "2kassa.tmp".
+ 
+ if     
+ /*       not (g#news or g#auto or g#esys )*/
+@@ -66,10 +74,10 @@ then do:
+ 
+ 
+      run ConectSocet (entry(1,entry(2, for-cash-desk.addr-path, {&delim-par}),":"),
+-                      entry(2,entry(2, for-cash-desk.addr-path, {&delim-par}),":"),
++                      if vCustomPort ne "" and vCustomPort ne ? then vCustomPort else entry(2,entry(2, for-cash-desk.addr-path, {&delim-par}),":"),
+                       "",
+                       Mreq,
+-                      "xml",
++                      "http",
+                       30,
+                       no,
+                       substitute ("Отправка данных на кассы &1. ",entry(2, for-cash-desk.addr-path, {&delim-par}))
+@@ -89,6 +97,7 @@ then do:
+                              )
+                                              ).
+         v-view-log = yes.
++        leave block-next-cycle.
+      end.
+      else do:
+         run write-log-and-file in p-log-handle (
+@@ -110,14 +119,19 @@ then do:
+                   input 1
+                 , input log-file-name
+                 , input 1
+-                , input substitute( "!!!Не удалось получить ответ с маг&1 касса &2 об успешной доставке данных"
++                , input substitute( "!!!Не удалось получить ответ с маг&1 касса &2 об успешной доставке данных: &3 &4"
+                                       ,for-cash-desk.obj-code
+                                       ,for-cash-desk.cash-num
++                                      ,return-value
++                                      ,error-status:get-message(1)
+                                   )
+                                                   ).
+               v-view-log = yes.
++              set-size(mWebRespMptr) = 0.
++              leave block-next-cycle.
+            end.
+         end.
++        set-size(mWebRespMptr) = 0.
+      end.        
+   end.
+   
+diff --git a/str/send-all-genoutc.i b/str/send-all-genoutc.i
+--- a/str/send-all-genoutc.i
++++ b/str/send-all-genoutc.i
+@@ -25,6 +25,7 @@ define variable vss-include-info{&vssseq
+ define variable hSAXWriter as handle no-undo.
+ define variable Mreq as longchar no-undo.
+ define variable mData as memptr no-undo.
++define variable OS-time as character  no-undo.
+ run xml-cd-filename in this-procedure (
+       input out
+     , output v-xml-file-name
+@@ -32,20 +33,23 @@ run xml-cd-filename in this-procedure (
+     , output v-log-file-name
+     , output v-locked
+ ).
++if (v-request-type eq "xml")
++then do:
+ 
+-create sax-writer hSAXWriter.
+-hSAXWriter:set-output-destination("memptr", mData) no-error.
+-hSAXWriter:formatted = true.
+-hSAXWriter:encoding = v-xml-encoding.
++   create sax-writer hSAXWriter.
++   hSAXWriter:set-output-destination("memptr", mData) no-error.
++   hSAXWriter:formatted = true.
++   hSAXWriter:encoding = v-xml-encoding.
+                
+-hSAXWriter:start-document() no-error.
+-define variable OS-time as character  no-undo.
+-OS-time =  string( ( today - date( "01/01/1996" ) ) * 24 * 3600 + time, ">>>>>>>>9" ).
+-hSAXWriter:start-element(V-root-teg) no-error.
+-hSAXWriter:insert-attribute("type",   "REQUEST")       no-error.
+-hSAXWriter:insert-attribute("id",     v-xml-file-name) no-error.
+-hSAXWriter:insert-attribute("from",   if v-tag-from <> "empty" then substitute ("{&bef-shop}&1", for-cash-desk.cash-num) else "")      no-error.
+-hSAXWriter:insert-attribute("to",     if v-tag-to = "" then substitute ("{&bef-shop}&1_касса", for-cash-desk.cash-num) else v-tag-to) no-error.
+-hSAXWriter:insert-attribute("tstamp", string(OS-time))     no-error.
++   hSAXWriter:start-document() no-error.
++
++   OS-time =  string( ( today - date( "01/01/1996" ) ) * 24 * 3600 + time, ">>>>>>>>9" ).
++   hSAXWriter:start-element(V-root-teg) no-error.
++   hSAXWriter:insert-attribute("type",   "REQUEST")       no-error.
++   hSAXWriter:insert-attribute("id",     v-xml-file-name) no-error.
++   hSAXWriter:insert-attribute("from",   if v-tag-from <> "empty" then substitute ("{&bef-shop}&1", for-cash-desk.cash-num) else "")      no-error.
++   hSAXWriter:insert-attribute("to",     if v-tag-to = "" then substitute ("{&bef-shop}&1_касса", for-cash-desk.cash-num) else v-tag-to) no-error.
++   hSAXWriter:insert-attribute("tstamp", string(OS-time))     no-error.
++end.
+                  
+ /* $Workfile$ e n d */
+\ No newline at end of file
+diff --git a/str/send-all-work-pump.p b/str/send-all-work-pump.p
+new file mode 100644
+--- /dev/null
++++ b/str/send-all-work-pump.p
+@@ -0,0 +1,241 @@
++block-level on error undo, throw.
++/*
++$Revision:$
++$Author:$
++$Date:$
++$Workfile:$
++$Archive:$
++
++Автор: Рубан Дмитрий Андреевич 
++Дата создания: 29 янв. 2023 г.
++Author:  Ruban Dmitriy Andreevich
++Creation date: 29 янв. 2023 г.
++
++*/
++define variable vss-revision    as character no-undo init "$Revision:$":U .
++define variable vss-author      as character no-undo init "$Author:$":U .
++define variable vss-date        as character no-undo init "$Date:$":U .
++define variable vss-workfile    as character no-undo init "$Workfile:$":U .
++define variable vss-archive     as character no-undo init "$Archive:$":U .
++define variable vss-description as character no-undo init "".
++{ cmp/vssrevis.i }
++
++{ cmp/str-glbl.i }
++{ str/loadpump.i}
++define variable mdb-num   as integer   no-undo.
++define variable mObjType  as character no-undo.
++define variable mObjCode  as integer   no-undo.
++define variable mPostType as character no-undo.
++define variable mCashNum  as integer   no-undo.
++define variable Types      as ibs.th.str.cash.CashDevice no-undo.
++define variable mRequestDateTime as datetime no-undo.
++define variable parparentproc as handle no-undo.
++define variable mLogHandle    as handle no-undo.
++define variable mLogFile      as character no-undo.
++
++Types = new ibs.th.str.cash.CashDevice().
++
++{ gbl/cd-attr.i}
++/* define variable Mfirst as logical no-undo.
++*/
++function getDevice returns integer ():
++   define variable v-attr-value as character no-undo .
++   define variable v-attr-type  as character no-undo .
++   define variable v-device-kind as integer no-undo.
++   define variable v-date as date no-undo.
++   define variable v-decimal as decimal no-undo.
++   define variable v-logical as logical no-undo.
++   define variable v-dop as character no-undo.
++   run cd-attr-value in this-procedure
++      ( input mdb-num
++         ,input mObjCode
++         ,input mPostType
++         ,input mCashNum
++         ,input  (if mPostType = {&cd-type-ibm-xml}
++                                                           then {&cda-IBM-XML_operative}
++                                                           else {&cda-AUTOTANK_operative})
++         ,input  (if mPostType = {&cd-type-ibm-xml}
++                                                           then {&cda-IBM-XML_operative_device-kind}
++                                                           else {&cda-AUTOTANK_operative_device-kind})
++         ,output v-attr-value
++         ,output v-date
++         ,output v-decimal
++         ,output v-device-kind
++         ,output v-logical
++         ,output v-dop
++         ) no-error.
++   if v-device-kind = ?
++   then v-device-kind = 0.
++   
++   return v-device-kind.
++end.
++
++procedure get-port-custom:
++   define output parameter vport as character no-undo init "8008".
++end.
++
++procedure get-request-type:
++   define output parameter vtype as character no-undo init "text/json".
++end.
++
++procedure get-next-cycle:
++   define output parameter oNext as logical no-undo.
++   oNext = mRequestDateTime ne ?.
++end.
++
++      
++procedure putc :
++   define input parameter i-action   as character  no-undo .
++   define input parameter i-value    as character  no-undo .
++   define output parameter oResult   as longchar   no-undo.
++   define output parameter oSend     as logical    no-undo.
++   
++   define buffer code-group for ub.code.
++   define buffer code-param for ub.code.
++   
++   define variable mDevice as integer no-undo.
++   if mRequestDateTime eq ?
++   then do:
++      mRequestDateTime = datetime(i-value) no-error.
++      if error-status:error
++      then
++         return error substitute ("Не удалось распрасить входной параметр '&1' как datetime: &2", i-value,  error-statu:get-message(1)).
++   end.
++      
++   mDevice = getDevice().
++   
++   if mDevice ne Types:Standard:KeyInt
++   then
++      return.
++   oResult = substitute ('~{"LastDate":"&1","Number":&2~}',iso-date(mRequestDateTime), 10000).
++   run write-log-and-file in mLogHandle (
++             input 1
++           , input mLogFile
++           , input 1
++           , input oResult
++                                             ).
++   oSend = true.
++end procedure.
++
++procedure get-cash-types:
++   define output parameter otypes as character no-undo init "{&bef-cd-type-autotank},{&bef-cd-type-IBM-XML}".
++end.
++
++/*procedure get-root-teg:
++   define output parameter otypes as character no-undo init "config".
++end.
++*/
++
++procedure set-context:
++   define input         parameter iparparentproc as handle      no-undo.
++   define input         parameter i-log-handle   as handle      no-undo.
++   define input         parameter iLogFile       as character   no-undo.
++   define output        parameter oProcIndo      as character   no-undo init "Данных по ТРК".
++   assign
++      parparentproc = iparparentproc
++      mLogHandle    = i-log-handle
++      mLogFile      = iLogFile
++      
++   .
++end.
++
++procedure set-cash-info:
++   define input         parameter iDB-num        as integer     no-undo.
++   define input         parameter iObjType       as character   no-undo.
++   define input         parameter iObjCode       as integer     no-undo.
++   define input         parameter iPostType      as character   no-undo.
++   define input         parameter iCashNum       as integer     no-undo.
++   assign
++      mDB-num       = iDB-num
++      mObjType      = iObjType
++      mObjCode      = iObjCode
++      mPostType     = iPostType
++      mCashNum      = iCashNum
++      mRequestDateTime = ?
++   .
++end.
++
++define variable mOk      as logical   no-undo init ?.
++procedure parse-result:
++   define input         parameter iWebRespMptr  as memptr      no-undo.
++   define input-output  parameter pViewLog      as logical     no-undo.   
++        
++   mOk = false.
++   loadtt(iWebRespMptr) no-error.
++   if error-status:error 
++   then do:
++      if error-status:num-messages > 0 then
++          /* unable to begin the parse */
++         return error error-status:get-message(1).
++      else
++         /* error detected in a callback */
++         return error return-value.
++   end.
++   define variable mDateTimeUnicStart as datetime no-undo.
++   define variable mDateTimeUnicEnd as datetime no-undo.
++   
++   define variable mDateTimeEnd  as datetime no-undo.
++   mDateTimeEnd   = add-interval (now, -5,'minutes').
++   define variable vi as integer no-undo.
++   define variable vj as integer no-undo.
++         
++   for each pumpCash where pumpCash.EVENT_TYPE eq "1004":
++      vi= vi + 1.
++      mDateTimeUnicStart = add-interval (pumpCash.ReferenceTime, -3,'days').
++      mDateTimeUnicEnd = add-interval (pumpCash.ReferenceTime, 3,'days').
++      pumpCash.Volume = round(pumpCash.Volume,2).
++      find first pump-atd where pump-atd.pump   eq pumpCash.Pump
++                            and pump-atd.Nozzle eq pumpCash.Nozzle
++                            and pump-atd.Volume eq pumpCash.Volume
++                            and pump-atd.ReferenceTime ge mDateTimeUnicStart
++                            and pump-atd.ReferenceTime le mDateTimeUnicEnd
++      no-lock no-error.
++      if not available pump-atd
++      then do:
++         create pump-atd.
++         assign
++            pump-atd.pump       = pumpCash.Pump
++            pump-atd.Nozzle     = pumpCash.Nozzle
++            pump-atd.Volume     = pumpCash.Volume
++            pump-atd.ReferenceTime = pumpCash.ReferenceTime
++            pump-atd.MESSAGE_id = pumpCash.MESSAGE_
++         .
++         vj= vj + 1.
++         validate pump-atd no-error.
++         if pump-atd.Volume ne pumpCash.Volume
++         then
++            message pump-atd.Volume skip pumpCash.Volume
++            view-as alert-box.
++      end.
++   end.
++   
++   run write-log-and-file in mLogHandle (
++             input 1
++           , input mLogFile
++           , input 1
++           , input substitute( "Обработано записей &1. Создано новых записей :&2"
++                                 ,vi
++                                 ,vj
++                                 
++                             )
++                                             ).
++   
++   find last pumpCash where pumpCash.ReferenceTime ne ? 
++                        and pumpCash.ReferenceTime < mDateTimeEnd 
++   no-lock no-error.
++   if available pumpCash
++   then do:
++      find last pumpCash where pumpCash.ReferenceTime ne ? no-lock.
++      mRequestDateTime = pumpCash.ReferenceTime.
++   end.
++   else
++      mRequestDateTime = ?.
++       
++   mOk = true.
++   finally:
++      if not mOk
++      then
++         pViewLog = yes.
++   end.
++end.
++
+diff --git a/str/send-pump.p b/str/send-pump.p
+new file mode 100644
+--- /dev/null
++++ b/str/send-pump.p
+@@ -0,0 +1,24 @@
++define input parameter parparentproc as handle no-undo .
++{ cmp/str-glbl.i }
++{ gbl/getcntxt.i def }
++{ gbl/getcntxt.i get }
++
++block-pump:
++for each pump-atd no-lock by pump-atd.ReferenceTime descending:
++   leave block-pump.
++end.
++define variable mDateTimeStart as datetime no-undo.
++if not available pump-atd
++then
++   mDateTimeStart = add-interval (now, -20, "minutes").
++else
++   mDateTimeStart = pump-atd.ReferenceTime.
++run str/diallog.w (
++            input parparentproc
++          , input this-procedure
++          , input "str/send-all.p":U
++          , input ( v-cntxt-obj-type + {&delim-par} + string(v-cntxt-obj-code) + {&delim-par} + 'U':U + {&delim-par} + 'pump' + {&delim-par} + 'Запрос счетчиков ТРК':U + {&delim-par} + string(mDateTimeStart))
++          , input ? /*p-auto-go*/
++          , input "":U
++          , input "Запрос счетчиков ТРК с касс"
++        ) no-error.
+\ No newline at end of file
+diff --git a/trg/pumpatdd.p b/trg/pumpatdd.p
+new file mode 100644
+--- /dev/null
++++ b/trg/pumpatdd.p
+@@ -0,0 +1,2 @@
++block-level on error undo, throw.
++TRIGGER PROCEDURE FOR DELETE OF ub.pump-atd.
+diff --git a/trg/pumpatdw.p b/trg/pumpatdw.p
+new file mode 100644
+--- /dev/null
++++ b/trg/pumpatdw.p
+@@ -0,0 +1,4 @@
++block-level on error undo, throw.
++TRIGGER PROCEDURE FOR WRITE OF ub.pump-atd OLD old-pump-atd.
++{ cmp/trg-def.i}
++pump-atd.id = next-value (s-pump-atd-id, {&db-name_schema}).

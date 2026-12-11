@@ -1,0 +1,21 @@
+# HG changeset patch
+# User SSlivenko
+# Parent  6e4bce53b78b104c245dc53a41577e63e4ea786c
+refs #DEVBO-709 Отладка прототипа Доработка полей Коэффициент вместимости
+3.1.6.	ТРЕБОВАНИЯ К ВЫВОДУ СООБЩЕНИЙ, ИНФОРМИРУЮЩИХ О ИЗМЕНЕНИЯХ СПРАВОЧНИКА ГРАДУИРОВОЧНЫХ ТАБЛИЦ, ТАБЛИЦ ПОЯСОВ И КОНТРОЛИРУЕМЫХ ПАРАМЕТРОВ РЕЗЕРВУАРА, ПЕРЕДАННЫХ ИЗ ИС УРТ
+https://msk-exp-jira.expertek.local/browse/DEVBO-709
+
+diff --git a/gbl/mainmenu.w b/gbl/mainmenu.w
+--- a/gbl/mainmenu.w
++++ b/gbl/mainmenu.w
+@@ -6455,8 +6455,8 @@ procedure proc-check-place-imp :
+   assign
+     v-ok-pending = no
+     v-ok-applied = no
+-    v-pending-message = "Внимание! После закрытия смены будет осуществлен переход на новые градуировочные таблицы для резервуаров:"
+-    v-applied-message = "Внимание! Новые градуировочные таблицы применены для резервуаров:"
++    v-pending-message = "Внимание! После закрытия смены будет осуществлен переход на новые контролируемые параметры резервуара и/или градуировочные таблицы для резервуаров:"
++    v-applied-message = "Внимание! Новые контролируемые параметры резервуара и/или градуировочные таблицы применены для резервуаров:"
+   .
+   
+   for each buf_place-attr no-lock where buf_place-attr.obj-type = v-cntxt-obj-type

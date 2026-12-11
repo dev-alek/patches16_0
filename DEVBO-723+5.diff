@@ -1,0 +1,99 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  fbf67aa43de82b237e30397019a71af1d9c8e82b
+refs #DEVBO-723 Заявки по ЗИ "Контрольные процедуры СО" #BTS-2751 #BTS-2753 #ZI-475
+BTS-2751: Ошибка при получении отчетов с АСУ заправщика (Trade House)
+BTS-2753:Дублирование запроса <reports type="REQUEST"> при получении отчетов с кассы (АСУ Заправщик)
+BTS-2754:Прерывание массового опроса отчетов при ошибке на одном из устройств (не переходит к следующей кассе/ГКС/АСУ)
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-723
+https://msk-exp-jira.expertek.local/browse/BTS-2751
+https://msk-exp-jira.expertek.local/browse/BTS-2753
+https://msk-exp-jira.expertek.local/browse/BTS-2754
+https://msk-exp-jira.expertek.local/browse/ZI-475
+
+diff --git a/str/get-chk-Report.p b/str/get-chk-Report.p
+--- a/str/get-chk-Report.p
++++ b/str/get-chk-Report.p
+@@ -16,6 +16,7 @@ define input  parameter p-log-handle    
+ define input  parameter p-log-file-name as character             no-undo.
+ define input  parameter p-obj-type      like ub.clients.obj-type no-undo.
+ define input  parameter p-obj-code      like ub.clients.obj-code no-undo.
++define input  parameter p-pos-type      like ub.cash-desk.pos-type no-undo.
+ define output parameter p-ok            as logical               no-undo.
+ 
+ define variable vss-revision    as character no-undo init "$Revision: 75e9ec6019c5, 3128, rls $":U .
+@@ -193,7 +194,7 @@ procedure MainProc:
+     FOR EACH cash-desk WHERE
+         cash-desk.db-num   = g#db-num
+         and cash-desk.obj-code = p-obj-code
+-        and cash-desk.pos-type = {&cd-type-IBM-XML}
++        and cash-desk.pos-type = p-pos-type
+         and cash-desk.cash-on  = yes
+         no-lock:
+         empty temp-table tt-chk-report-head.
+@@ -328,14 +329,16 @@ procedure MainProc:
+             define variable v-time1 as character no-undo .
+             define variable v-time  as character no-undo .
+ 
+-            v-time1 = entry(2,string(chk-slip-head.slip-dt)," ") .    
+-            v-time =  entry(1,v-time1,".") .  
+-            v-value = string(YEAR(date(chk-slip-head.slip-dt)), "9999":U) + "-":U +
+-                string(Month(date(chk-slip-head.slip-dt)), "99":U) + "-":U +
+-                string(DAY(date(chk-slip-head.slip-dt)), "99":U) .
++            if avail chk-slip-head then
++            do:
++              v-time1 = entry(2,string(chk-slip-head.slip-dt)," ") .    
++              v-time =  entry(1,v-time1,".") .  
++              v-value = string(YEAR(date(chk-slip-head.slip-dt)), "9999":U) + "-":U +
++                  string(Month(date(chk-slip-head.slip-dt)), "99":U) + "-":U +
++                  string(DAY(date(chk-slip-head.slip-dt)), "99":U) .
+ 
+                     
+-  run cd-attr-write in this-procedure (
++              run cd-attr-write in this-procedure (
+                                          input cash-desk.db-num
+                                         ,input cash-desk.obj-code
+                                         ,input cash-desk.pos-type
+@@ -360,7 +363,7 @@ procedure MainProc:
+                                         ,input 0
+                                         ,input no
+                                         ) no-error.
+-                                        
++            end.                            
+ end.
+ end.
+   /*отправка отчетов в 1С*/
+diff --git a/str/get-chkf.p b/str/get-chkf.p
+--- a/str/get-chkf.p
++++ b/str/get-chkf.p
+@@ -594,7 +594,9 @@ with frame a :
+                       , input return-value).
+         
+         end.
+-        if p-shft-close = 1 then do:
++        if p-shft-close = 1 and 
++          (cash-desk.pos-type = {&cd-type-IBM-XML} or
++           cash-desk.pos-type = {&cd-type-autotank}) then do:
+                     /* Получение данных по отчетам с кассы */
+                     run str/get-chk-report.p(parparentproc,
+                         p-parent-handle,
+@@ -602,6 +604,7 @@ with frame a :
+                         log-file-name,
+                         p-obj-type,
+                         p-obj-code,
++                        cash-desk.pos-type,
+                         output v-value-logical) no-error.
+                     if error-status:error then 
+                     do:
+diff --git a/str/get-repf.p b/str/get-repf.p
+--- a/str/get-repf.p
++++ b/str/get-repf.p
+@@ -413,6 +413,7 @@ FOR EACH ub.cash-desk NO-LOCK WHERE
+                         log-file-name,
+                         p-obj-type,
+                         p-obj-code,
++                        cash-desk.pos-type,
+                         output v-value-logical) no-error.
+                     if error-status:error then 
+                     do:

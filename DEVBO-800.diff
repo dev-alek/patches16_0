@@ -1,0 +1,698 @@
+# HG changeset patch
+# User SSlivenko
+# Parent  303ab1627b547633761742ec5ab5d89ce139d530
+refs #DEVBO-817 ПРОЦЕДУРА ОПРЕДЕЛЕНИЯ НАЛИЧИЯ РАСХОЖДЕНИЙ
+3.1.3.1	Процедура проверки и анализа расхождений
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-817
+
+diff --git a/cmp/menu.txt b/cmp/menu.txt
+--- a/cmp/menu.txt
++++ b/cmp/menu.txt
+@@ -1,4 +1,4 @@
+-"665"
++"666"
+ "menu-group"
+ "all" "Полное меню"            "Показать полное меню"                           ""            "cmp/btn-all.bmp"                "chk-usr-numa-no"     "int,m__menu-all-exe"
+ "menu-group"
+@@ -737,6 +737,7 @@ m-i "Типы кассовых книг"                                     "int,m-cashbook-ref"                                           "m-cashbook"               "m_ref"                    ""                                                                "global"  "chk-is-off,chk-is-shp"                                                          "all,off,shp"                              ""  ""
+ r-l "?"                                                      "?"                                                            "?"                        "m_ref"                    ""                                                                "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res,chk-is-mmr"                         "all,off,str,shp,res,mmr"                  ""  ""
+ r-l "?"                                                      "?"                                                            "?"                        "m_ref"                    "chk-user-adm"                                                    "object"  ""                                                                               "all,adm"                                  ""  ""
+ m-i "Пользователи"                                           "par,str/users.w"                                              "m-users-ref"              "m_ref"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
++m-i "Роли       "                                            "int,m_action-roles"                                            "m-action-roles-ref"        "m_ref"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
+ m-i "Группы прав"                                            "int,m_action-role"                                            "m-action-role-ref"        "m_ref"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
+ m-i "Список прав системы"                                    "int,m_action-item"                                            "m-action-item-ref"        "m_ref"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
+ m-i "Настройки взаимодействия с АСИ"                         "par,utl/asi.w"                                                "m-asi"                    "m_ref"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
+diff --git a/gbl/dm-menu.p b/gbl/dm-menu.p
+--- a/gbl/dm-menu.p
++++ b/gbl/dm-menu.p
+@@ -3320,6 +3320,32 @@ procedure m_action-role :
+ 
+ end procedure. /* m_action-role */
+ 
++procedure m_action-roles :
++
++  define variable v-action-role-code as integer   no-undo .
++  define variable v-rid-list         as character no-undo .
++  define variable v-context          as character no-undo .
++
++  do
++  on error undo, return error return-value
++  :
++    ASSIGN
++      v-context = 'All':U
++    .
++    run str/actnroles.w ( input  parparentproc
++                       , input  'b-add,rs-scope,b-sel':U
++                       , input-output v-context
++                       , output v-action-role-code
++                       , input-output v-rid-list
++                       , input v-cntxt-db-num 
++                       ) .
++  end.
++
++end procedure. /* m_action-role */
++
++
++
++
+ procedure m-smart-ref :
+   do
+   on error undo, return error
+diff --git a/str/actnroles.w b/str/actnroles.w
+new file mode 100644
+--- /dev/null
++++ b/str/actnroles.w
+@@ -0,0 +1,631 @@
++&ANALYZE-SUSPEND _VERSION-NUMBER AB_v10r12 GUI
++&ANALYZE-RESUME
++/* Connected Databases 
++          ub               PROGRESS
++*/
++&Scoped-define WINDOW-NAME CURRENT-WINDOW
++&Scoped-define FRAME-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
++/*
++Справочник ролей
++*/
++
++/* ***************************  Definitions  ************************** */
++
++define input  parameter       parparentproc      as widget-handle no-undo .
++define input  parameter       p-bttns            as character     no-undo .
++define input-output parameter p-context          AS character     no-undo .
++define OUTPUT parameter       p-action-role-code as integer       no-undo .
++define INPUT-OUTPUT parameter p-rid-list         as character     no-undo .
++define INPUT  parameter       p-db-num           as integer       no-undo .
++
++define variable vss-revision    as character no-undo init "$Revision: 4886e87b5a2b, 3169, rls $":U .
++define variable vss-author      as character no-undo init "$Author: DRuban $":U .
++define variable vss-date        as character no-undo init "$Date: 2022/12/27 12:54:23 $":U .
++define variable vss-workfile    as character no-undo init "$Workfile: actnrole.w $":U .
++define variable vss-archive     as character no-undo init "$Archive: str/actnrole.w $":U .
++define variable vss-description as character no-undo init "Справочник ролей".
++{ cmp/vssrevis.i }
++{ cmp/str-glbl.i }
++{ cmp/library.i  }
++{ cmp/showinf.i  }
++{ cmp/mrk-strf.i }
++{ gbl/getcntxt.i def }
++{ str/actntw.i   }
++{ gbl/onewin.i   }
++{ gbl/color.i    }
++{gbl/waitfram.i}
++{ gbl/prn-lib.i "new shared" }
++
++define variable v-current-db-num              as integer   no-undo .
++define variable v-can-edit-action-role        as logical   no-undo .
++define variable v-on-gbl                      as logical   no-undo.
++
++define variable v-ok                          as logical   no-undo .
++define variable v-yes                         as logical   no-undo .
++
++define temp-table temp_filter-fields no-undo
++    field action-post-role-code as integer
++    field record-on             as logical
++
++    index pi is primary unique
++    action-post-role-code
++    .
++
++define temp-table temp_actnrole-user no-undo
++    field user-id    as character
++    field nik        as character
++    field lastName   as character
++    field firstName  as character
++    field secondName as character
++
++    index pi is primary unique
++    user-id
++    .
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-PREPROCESSOR-BLOCK 
++
++/* ********************  Preprocessor Definitions  ******************** */
++
++&Scoped-define PROCEDURE-TYPE Dialog-Box
++&Scoped-define DB-AWARE no
++&Scoped-define FRAME-NAME Dialog-Frame
++&Scoped-define BROWSE-NAME browse-action-role
++&Scoped-define INTERNAL-TABLES action-post-role temp_filter-fields
++&Scoped-define FIELDS-IN-QUERY-browse-action-role action-post-role.action-post-role-code action-post-role.action-role-code
++&Scoped-define ENABLED-FIELDS-IN-QUERY-browse-action-role   
++&Scoped-define SELF-NAME browse-action-role
++&Scoped-define OPEN-QUERY-browse-action-role RUN refresh-query-action-role IN THIS-PROCEDURE .
++&Scoped-define TABLES-IN-QUERY-browse-action-role action-post-role ~
++temp_filter-fields
++&Scoped-define FIRST-TABLE-IN-QUERY-browse-action-role action-post-role
++&Scoped-define SECOND-TABLE-IN-QUERY-browse-action-role temp_filter-fields
++&Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame {&OPEN-QUERY-browse-action-role}
++
++/* Standard List Definitions                                            */
++&Scoped-Define ENABLED-OBJECTS b-quit b-help b-rights b-menu b-users b-hist browse-action-role
++&Scoped-Define DISPLAYED-OBJECTS
++
++/* _UIB-PREPROCESSOR-BLOCK-END */
++&ANALYZE-RESUME/* ***********************  Control Definitions  ********************** */
++
++DEFINE BUTTON b-help 
++    LABEL "&Помощь" 
++    SIZE 10 BY 1
++    BGCOLOR 8 .
++
++DEFINE BUTTON b-rights 
++    LABEL "&Права" 
++    SIZE 9 BY 1 TOOLTIP "Права".
++
++DEFINE BUTTON b-menu 
++    LABEL "&Меню" 
++    SIZE 9 BY 1 TOOLTIP "Меню".
++
++DEFINE BUTTON b-hist 
++    LABEL "Печать" 
++    SIZE 3 BY 1.
++
++DEFINE BUTTON b-quit AUTO-END-KEY 
++    LABEL "&Выход" 
++    SIZE 10 BY 1.
++
++DEFINE BUTTON b-users 
++    LABEL "&Польз" 
++    SIZE 9 BY 1 TOOLTIP "Список пользователей с выбранной ролью".
++
++&ANALYZE-SUSPEND
++DEFINE QUERY browse-action-role FOR 
++    action-post-role, 
++    temp_filter-fields SCROLLING.
++&ANALYZE-RESUME
++
++DEFINE BROWSE browse-action-role
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS browse-action-role Dialog-Frame _FREEFORM
++    QUERY browse-action-role DISPLAY
++    action-post-role.action-post-role-code   COLUMN-LABEL "Код"   format ">9"
++    action-post-role.action-role-code        COLUMN-LABEL "Роль"  format ">9"
++    &ANALYZE-RESUME
++    WITH NO-ROW-MARKERS SEPARATORS SIZE 20 BY 10.75 ROW-HEIGHT-CHARS .5.
++
++/* ************************  Frame Definitions  *********************** */
++
++DEFINE FRAME Dialog-Frame
++    b-quit AT ROW 1.1 COL 1
++    b-rights AT ROW 1.1 COL 11.1
++    b-menu AT ROW 1.1 COL 20.3
++    b-users AT ROW 1.1 COL 29.4
++
++    b-hist AT ROW 1.1 COL 42.5
++    browse-action-role AT ROW 2.5 COL 2
++    b-help AT ROW 1.1 COL 89.63
++    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
++    SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
++    TITLE "Роли"
++    CANCEL-BUTTON b-quit. 
++
++
++
++/* *********************** Procedure Settings ************************ */
++
++&ANALYZE-SUSPEND _PROCEDURE-SETTINGS
++&ANALYZE-RESUME _END-PROCEDURE-SETTINGS
++
++/* ***********  Runtime Attributes and AppBuilder Settings  *********** */
++
++&ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
++ASSIGN 
++    FRAME Dialog-Frame:SCROLLABLE = FALSE
++    FRAME Dialog-Frame:HIDDEN     = TRUE.
++/* _RUN-TIME-ATTRIBUTES-END */
++&ANALYZE-RESUME
++
++
++&ANALYZE-SUSPEND _QUERY-BLOCK BROWSE browse-action-role
++RUN refresh-query-action-role IN THIS-PROCEDURE .
++&ANALYZE-RESUME
++
++/* ************************  Control Triggers  ************************ */
++
++&Scoped-define SELF-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL Dialog-Frame Dialog-Frame
++ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Роли */
++    DO:
++        APPLY "END-ERROR":U TO SELF.
++    END.
++&ANALYZE-RESUME
++
++
++/* b-rights — права                                                      */
++&Scoped-define SELF-NAME b-rights
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-rights Dialog-Frame
++ON CHOOSE OF b-rights IN FRAME Dialog-Frame /* Права */
++    DO:
++        message "права" view-as alert-box.
++    END.
++
++&ANALYZE-RESUME
++
++
++/* b-menu — меню                                                         */
++&Scoped-define SELF-NAME b-menu
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-menu Dialog-Frame
++ON CHOOSE OF b-menu IN FRAME Dialog-Frame /* Меню */
++    DO:
++        message "меню" view-as alert-box.
++    END.
++&ANALYZE-RESUME
++
++&Scoped-define SELF-NAME b-hist
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-hist Dialog-Frame
++ON CHOOSE OF b-hist IN FRAME Dialog-Frame /* Печать */
++    DO:
++        define variable rid-list as character no-undo.
++        if not available action-post-role then return no-apply.
++        run ref/cactnrole.w (
++            INPUT parparentproc
++            , INPUT "":U /*bttns*/
++            , INPUT "one":U /*parref-mode*/
++            , OUTPUT  rid-list
++            , INPUT action-post-role.db-num
++            , INPUT action-post-role.action-head-code
++            , INPUT action-post-role.action-role-code
++            , input "":U /*p-subject*/
++            ).
++    END.
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-quit
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-quit Dialog-Frame
++ON CHOOSE OF b-quit IN FRAME Dialog-Frame /* Выход */
++    DO:
++        assign
++            p-rid-list         = ""
++            p-action-role-code = ?
++            .
++    END.
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-users
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-users Dialog-Frame
++ON CHOOSE OF b-users IN FRAME Dialog-Frame /* Польз */
++    DO:
++        if available action-post-role
++            then 
++        do:
++            find first action-role no-lock
++                where action-role.db-num           = action-post-role.db-num
++                and   action-role.action-head-code = action-post-role.action-head-code
++                and   action-role.action-role-code = action-post-role.action-role-code
++                no-error.
++            if available action-role then
++                run show-users-for-role in this-procedure (
++                    input action-post-role.db-num
++                    , input action-post-role.action-head-code
++                    , input action-post-role.action-role-code
++                    , input action-role.action-role-name
++                    ).
++        end.
++    END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL browse-action-role Dialog-Frame
++ON VALUE-CHANGED OF browse-action-role IN FRAME Dialog-Frame
++    DO:
++    END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame 
++
++/* ***************************  Main Block  *************************** */
++
++/* Parent the dialog-box to the ACTIVE-WINDOW, if there is no parent.   */
++
++
++IF VALID-HANDLE(ACTIVE-WINDOW) AND FRAME {&FRAME-NAME}:PARENT eq ?
++    THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
++{ gbl/getcntxt.i get }
++
++{ gbl/chk-actg.i
++      v-cntxt-db-num
++      v-cntxt-userid
++      {&action-head-code-main}
++      "'actn_actn-lookup':U"
++      {&cntxt-global}
++      0
++      '':U
++      0
++      0
++      0
++      0
++      false
++      v-ok
++    }
++IF NOT v-ok then 
++do:
++    message
++        "У вас нет прав для просмотра справочника прав"
++        view-as alert-box information.
++    return.
++end.
++
++{ gbl/app_help.i }
++&scop b-quit ~{&b-exit~}
++{ gbl/hot-key.i b-quit }
++{ gbl/brwrefre.i
++  "run refresh-query-action-role in this-procedure ."
++   }
++{ adm/actn-gbl.i
++  v-on-gbl
++  no-error
++}
++
++MAIN-BLOCK:
++DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
++    ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
++
++if p-db-num = 0 then do:
++    assign
++        v-current-db-num = v-cntxt-db-num
++        .
++  end.
++  else v-current-db-num = p-db-num .
++  if v-on-gbl then v-current-db-num = 0.
++  
++    run can-edit-action-role
++        (input  v-current-db-num
++        ,output v-can-edit-action-role
++        ) .
++
++    run assign-filter-mark-role IN THIS-PROCEDURE ( input "":U ) .
++    RUN enable_UI.
++    RUN post_enable_UI.
++    WAIT-FOR GO OF FRAME {&FRAME-NAME}.
++END.
++RUN disable_UI.
++
++&ANALYZE-RESUME
++
++
++/* **********************  Internal Procedures  *********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE assign-filter-mark-role Dialog-Frame 
++PROCEDURE assign-filter-mark-role :
++    define input parameter p-name-filter         as character        no-undo.
++    define buffer buf_action-post-role           for action-post-role .
++    define buffer buf_temp_filter-fields         for temp_filter-fields .
++
++    do
++        on error undo, return error
++        :
++        for each buf_action-post-role no-lock
++            where buf_action-post-role.db-num           = v-current-db-num
++            and   buf_action-post-role.action-head-code = {&action-head-code-main}
++            :
++            find first buf_temp_filter-fields
++                where buf_temp_filter-fields.action-post-role-code = buf_action-post-role.action-post-role-code
++                no-error.
++            if not available buf_temp_filter-fields
++                then 
++            do:
++                create buf_temp_filter-fields.
++                assign
++                    buf_temp_filter-fields.action-post-role-code = buf_action-post-role.action-post-role-code
++                    buf_temp_filter-fields.record-on             = no
++                    .
++            end.
++
++            if ( p-name-filter = "":U )
++                OR index( string(buf_action-post-role.action-post-code), p-name-filter ) <> 0
++                or index( string(buf_action-post-role.action-role-code), p-name-filter ) <> 0
++                then 
++            do:
++                assign
++                    buf_temp_filter-fields.record-on = yes
++                    .
++            end.
++            else 
++            do:
++                assign
++                    buf_temp_filter-fields.record-on = no
++                    .
++            end.
++        end.
++    end.
++END PROCEDURE. /* assign-filter-mark-role */
++
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE can-edit-action-role Dialog-Frame 
++PROCEDURE can-edit-action-role :
++    /* -----------------------------------------------------------
++      Purpose:
++      Parameters:  p-db-num, p-can-edit
++      Notes:
++    -------------------------------------------------------------*/
++    define input  parameter p-db-num   as integer   no-undo .
++    define output parameter p-can-edit as logical   no-undo .
++
++    define buffer buf_db for ub.db .
++
++    do
++        on error undo, return error return-value
++        :
++        find first buf_db no-lock
++            where buf_db.db-num = p-db-num
++            no-error .
++        if not available buf_db
++            then 
++        do:
++            message
++                vss-workfile vss-revision vss-description skip
++                "Внутренняя ошибка" skip
++                "Неизвестный номер БД" p-db-num skip
++                view-as alert-box error .
++            undo, return error return-value .
++        end.
++
++        assign
++            p-can-edit = (p-db-num = v-cntxt-db-num
++                    or
++                    buf_db.db-key = '':U
++                   )
++            .
++    end.
++END PROCEDURE.
++
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
++PROCEDURE disable_UI :
++    /*------------------------------------------------------------------------------
++      Purpose:     DISABLE the User Interface
++      Parameters:  <none>
++      Notes:
++    ------------------------------------------------------------------------------*/
++    HIDE FRAME Dialog-Frame.
++END PROCEDURE.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE enable_UI Dialog-Frame  _DEFAULT-ENABLE
++PROCEDURE enable_UI :
++    /*------------------------------------------------------------------------------
++      Purpose:     ENABLE the User Interface
++      Parameters:  <none>
++      Notes:
++    ------------------------------------------------------------------------------*/
++    ENABLE b-quit 
++        b-rights b-menu b-users b-hist 
++        browse-action-role 
++        WITH FRAME Dialog-Frame.
++    VIEW FRAME Dialog-Frame.
++    {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE local-open-query-action-role Dialog-Frame 
++PROCEDURE local-open-query-action-role :
++    define variable v-num-db    as integer      no-undo.
++
++    do
++        with frame {&frame-name}
++        on error undo, return error return-value
++        :
++
++        v-num-db = if v-on-gbl then 0
++                   else v-current-db-num
++        .
++        if query browse-action-role:is-open then close query browse-action-role.
++        open query browse-action-role
++        for each action-post-role no-lock
++                where action-post-role.db-num           = v-num-db
++                and   action-post-role.action-head-code = {&action-head-code-main}
++                and ( p-context = "":U
++                   or p-context = "All":U
++                   or action-post-role.action-role-context = p-context
++                    ),
++            first temp_filter-fields
++                where temp_filter-fields.action-post-role-code = action-post-role.action-post-role-code
++                and (     temp_filter-fields.record-on           = yes
++               
++                )
++            by action-post-role.action-post-role-code
++            indexed-reposition .
++         end.
++END PROCEDURE.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE post_enable_UI Dialog-Frame 
++PROCEDURE post_enable_UI :
++    /*------------------------------------------------------------------------------
++      Purpose:     ENABLE the User Interface
++      Parameters:  <none>
++      Notes:
++    ------------------------------------------------------------------------------*/
++
++    DISABLE
++        b-quit
++        b-rights
++        b-menu
++        b-users
++        browse-action-role
++        WITH FRAME Dialog-Frame.
++    ENABLE
++        b-quit
++        b-rights   
++        WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
++        b-menu   
++        WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
++        b-users
++        browse-action-role
++        WITH FRAME Dialog-Frame.
++    { gbl/chk-actg.i
++      v-cntxt-db-num
++      v-cntxt-userid
++      {&action-head-code-main}
++      "'actn_actn-update':U"
++      {&cntxt-global}
++      0
++      '':U
++      0
++      0
++      0
++      0
++      FALSE
++      v-ok
++    }
++    if v-ok = FALSE or 
++      (v-on-gbl and v-cntxt-db-num <> 0)
++        then 
++    do:
++        disable
++            b-rights
++            b-menu
++            WITH FRAME Dialog-Frame.
++    end.
++
++    VIEW FRAME Dialog-Frame.
++    {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE refresh-query-action-role Dialog-Frame 
++PROCEDURE refresh-query-action-role :
++    do
++        on error undo, return error return-value
++        :
++        run local-open-query-action-role in this-procedure .
++    end.
++END PROCEDURE.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE show-users-for-role Dialog-Frame 
++PROCEDURE show-users-for-role :
++    /*------------------------------------------------------------------------------
++      Purpose:  Список пользователей, которым выдана выбранная роль
++      Parameters:  p-db-num, p-action-head-code, p-action-role-code, p-action-role-name
++      Notes:
++    ------------------------------------------------------------------------------*/
++    define input parameter p-db-num             as integer          no-undo.
++    define input parameter p-action-head-code   as integer          no-undo.
++    define input parameter p-action-role-code   as integer          no-undo.
++    define input parameter p-action-role-name   as character        no-undo.
++
++    define variable v-accepted    as logical   no-undo.
++    define variable v-cur-ext-key as character no-undo.
++
++    define buffer buf_user-login-action-role for user-login-action-role.
++    define buffer buf_temp_actnrole-user     for temp_actnrole-user.
++    define buffer buf_user-account           for user-account.
++    define buffer buf_user-login             for user-login.
++    do
++        for buf_user-login-action-role
++        , buf_temp_actnrole-user
++        , buf_user-account
++        , buf_user-login
++        on error undo, return error
++        :
++
++        run onewin_clear in this-procedure.
++
++        empty temp-table buf_temp_actnrole-user.
++
++        for each buf_user-login-action-role no-lock
++            where buf_user-login-action-role.db-num              = p-db-num
++            and buf_user-login-action-role.action-head-code    = p-action-head-code
++            and buf_user-login-action-role.action-role-code    = p-action-role-code
++            use-index ie03
++            on error undo, return error
++            :
++            find first buf_temp_actnrole-user
++                where buf_temp_actnrole-user.user-id = buf_user-login-action-role.user-id
++                no-error.
++            if not available buf_temp_actnrole-user
++                then 
++            do:
++                create buf_temp_actnrole-user.
++                assign
++                    buf_temp_actnrole-user.user-id = buf_user-login-action-role.user-id
++                    .
++                find first buf_user-account no-lock
++                    where buf_user-account.user-id = buf_user-login-action-role.user-id
++                    .
++                assign
++                    buf_temp_actnrole-user.nik        = buf_user-account.nik
++                    buf_temp_actnrole-user.lastName   = buf_user-account.last-name
++                    buf_temp_actnrole-user.firstName  = buf_user-account.first-name
++                    buf_temp_actnrole-user.secondName = buf_user-account.second-name
++                    .
++            end.
++        end.
++
++        for each buf_temp_actnrole-user
++            on error undo, return error
++            :
++            run onewin_add-item in this-procedure (
++                input buf_temp_actnrole-user.user-id
++                , input ( if buf_temp_actnrole-user.nik = "":U then buf_temp_actnrole-user.lastName else buf_temp_actnrole-user.nik )
++                , input substitute( "&1 &2 &3", buf_temp_actnrole-user.lastName, buf_temp_actnrole-user.firstName, buf_temp_actnrole-user.secondName )
++                , input no
++                ).
++        end.
++
++        run gbl/onewin.w (
++            input parparentproc
++            , input 0
++            , input substitute( "Список пользователей для роли < &1 >", p-action-role-name )
++            , input "":U
++            , input "&Тест"
++            , input table temp_onewin_items
++            , output table temp_onewin_itemsSelected
++            , output v-cur-ext-key
++            , output v-accepted
++            ).
++    end.
++END PROCEDURE. /* show-users-for-role */
++&ANALYZE-RESUME
+\ No newline at end of file

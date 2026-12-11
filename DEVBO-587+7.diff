@@ -1,0 +1,32 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  c69758859657a98018a03925d4472267c0c120bb
+refs #DEVBO-587 Исправление наложения полей карточки договора с поставщиками.
+
+diff --git a/str/contr.w b/str/contr.w
+--- a/str/contr.w
++++ b/str/contr.w
+@@ -578,10 +578,10 @@ DEFINE FRAME Dialog-Frame
+      posr-code AT ROW 9.23 COL 12 COLON-ALIGNED NO-LABEL
+      posr-type AT ROW 9.23 COL 22.13 COLON-ALIGNED NO-LABEL
+      BUTTON-posr AT ROW 9.23 COL 28.75
+-     b-bank-agnt AT ROW 10.58 COL 85.13
+-     agnt-code AT ROW 10.75 COL 12 COLON-ALIGNED NO-LABEL
+-     agnt-type AT ROW 10.75 COL 22.13 COLON-ALIGNED NO-LABEL
+-     BUTTON-agnt AT ROW 10.75 COL 28.75
++     b-bank-agnt AT ROW 10.90 COL 85.13
++     agnt-code AT ROW 10.90 COL 12 COLON-ALIGNED NO-LABEL
++     agnt-type AT ROW 10.90 COL 22.13 COLON-ALIGNED NO-LABEL
++     BUTTON-agnt AT ROW 10.90 COL 28.75
+      mngr-code AT ROW 10.03 COL 12 COLON-ALIGNED NO-LABEL
+      BUTTON-mngr AT ROW 10.03 COL 28.75
+      COMBO-usl-opl AT ROW 13.46 COL 16 COLON-ALIGNED
+@@ -611,7 +611,7 @@ DEFINE FRAME Dialog-Frame
+      own-name AT ROW 7.83 COL 21.5 COLON-ALIGNED NO-LABEL
+      cli-name AT ROW 8.45 COL 31.75 NO-LABEL
+      posr-name AT ROW 9.23 COL 31.75 NO-LABEL
+-     agnt-name AT ROW 10.75 COL 31.75 NO-LABEL
++     agnt-name AT ROW 10.90 COL 31.75 NO-LABEL
+      mngr-name AT ROW 10.03 COL 31.75 NO-LABEL
+      "ГЕНЕРАЦИЯ" VIEW-AS TEXT
+           SIZE 10.5 BY .83 AT ROW 12.0 COL 1.5 WIDGET-ID 2

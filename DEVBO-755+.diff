@@ -1,0 +1,2055 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  f310c09bfc49141f6b6ee02aae21e0113e3162d3
+refs #DEVBO-755+ Доработка ЭФ Окно входа в систему
+
+diff --git a/adm/l-i-arc.w b/adm/l-i-arc.w
+--- a/adm/l-i-arc.w
++++ b/adm/l-i-arc.w
+@@ -43,6 +43,7 @@ define variable v-param-value   as chara
+ define variable ind             as integer   no-undo .
+ define variable v-num-entries   as integer   no-undo .
+ define variable v-mode          as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -93,6 +94,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -103,6 +109,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1.13
+@@ -167,6 +174,27 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+ /* Setting information for Queries and Browse Widgets fields            */
+ 
+@@ -425,7 +453,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-async.w b/adm/l-i-async.w
+--- a/adm/l-i-async.w
++++ b/adm/l-i-async.w
+@@ -4,11 +4,11 @@
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS w-login 
+ /*
+ 
+-$Revision$
+-$Author$
+-$Date$
+-$Workfile$
+-$Archive$
++$Revision: d3f7ea4aa09e, 3307, rls $
++$Author: DRuban $
++$Date: 2023/05/19 13:37:07 $
++$Workfile: l-i-async.w $
++$Archive: adm/l-i-async.w $
+ 
+ Окно входа в СПН
+ 
+@@ -21,11 +21,11 @@ Creation date: 03/22/02
+ 
+ /* ***************************  Definitions  ************************** */
+ 
+-def var vss-revision    as character no-undo init "$Revision$":U .
+-def var vss-author      as character no-undo init "$Author$":U .
+-def var vss-date        as character no-undo init "$Date$":U .
+-def var vss-workfile    as character no-undo init "$Workfile$":U .
+-def var vss-archive     as character no-undo init "$Archive$":U .
++def var vss-revision    as character no-undo init "$Revision: d3f7ea4aa09e, 3307, rls $":U .
++def var vss-author      as character no-undo init "$Author: DRuban $":U .
++def var vss-date        as character no-undo init "$Date: 2023/05/19 13:37:07 $":U .
++def var vss-workfile    as character no-undo init "$Workfile: l-i-async.w $":U .
++def var vss-archive     as character no-undo init "$Archive: adm/l-i-async.w $":U .
+ def var vss-description as character no-undo init "Окно входа в СПН".
+ { cmp/vssrevis.i }
+ { cmp/str-glbl.i }
+@@ -41,7 +41,7 @@ define variable v-num-entries   as integ
+ define variable v-mode          as character no-undo .
+ define variable mType           as character no-undo .
+ define variable mNumSession     as integer   no-undo.
+-
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -93,6 +93,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -103,6 +108,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1
+@@ -169,6 +175,29 @@ THEN w-login:HIDDEN = yes.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
++
++
+ 
+ /* Setting information for Queries and Browse Widgets fields            */
+ 
+@@ -446,9 +475,9 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  DISPLAY name password 
++  DISPLAY name password password_display
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE name password b-OK b-quit 
++  ENABLE name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   VIEW FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+diff --git a/adm/l-i-aupg.w b/adm/l-i-aupg.w
+--- a/adm/l-i-aupg.w
++++ b/adm/l-i-aupg.w
+@@ -4,11 +4,11 @@
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS w-login 
+ /*
+ 
+-$Revision$
+-$Author$
+-$Date$
+-$Workfile$
+-$Archive$
++$Revision: 21e3183bea69, 738, rls $
++$Author: SShalanin $
++$Date: Mon Aug 01 17:35:56 2016 +0300 $
++$Workfile: l-i-aupg.w $
++$Archive: adm/l-i-aupg.w $
+ 
+ Окно входа в Upgarde
+ 
+@@ -21,11 +21,11 @@ Creation date: 03/27/03
+ 
+ /* ***************************  Definitions  ************************** */
+ 
+-define variable vss-revision    as character no-undo init "$Revision$":U .
+-define variable vss-author      as character no-undo init "$Author$":U .
+-define variable vss-date        as character no-undo init "$Date$":U .
+-define variable vss-workfile    as character no-undo init "$Workfile$":U .
+-define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-revision    as character no-undo init "$Revision: 21e3183bea69, 738, rls $":U .
++define variable vss-author      as character no-undo init "$Author: SShalanin $":U .
++define variable vss-date        as character no-undo init "$Date: Mon Aug 01 17:35:56 2016 +0300 $":U .
++define variable vss-workfile    as character no-undo init "$Workfile: l-i-aupg.w $":U .
++define variable vss-archive     as character no-undo init "$Archive: adm/l-i-aupg.w $":U .
+ define variable vss-description as character no-undo init "Окно входа в Upgarde".
+ { cmp/vssrevis.i }
+ { cmp/str-glbl.i }
+@@ -33,7 +33,7 @@ define variable vss-description as character no-undo init "Окно входа в Upgarde".
+ { nws/nws-def.i  new }
+ 
+ define variable v-connection as logical no-undo .
+-
++define variable v-updating   as logical   no-undo init false .
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+@@ -83,6 +83,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -93,6 +98,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1.13
+@@ -158,6 +164,28 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
++
+  
+ 
+ 
+@@ -218,7 +246,7 @@ then do:
+ end.
+ 
+ enable
+-  name password b-ok b-quit
++  name password password_display b-ok b-quit
+   with frame {&frame-name} in window {&window-name} .
+ assign
+   session :data-entry-return = yes
+@@ -325,7 +353,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-auto.w b/adm/l-i-auto.w
+--- a/adm/l-i-auto.w
++++ b/adm/l-i-auto.w
+@@ -4,11 +4,11 @@
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS w-login 
+ /*
+ 
+-$Revision$
+-$Author$
+-$Date$
+-$Workfile$
+-$Archive$
++$Revision: d3f7ea4aa09e, 3307, rls $
++$Author: DRuban $
++$Date: 2023/05/19 13:37:07 $
++$Workfile: l-i-auto.w $
++$Archive: adm/l-i-auto.w $
+ 
+ Запуск и отслеживание автозаданий
+ 
+@@ -21,11 +21,11 @@ Creation date: 03/22/02
+ 
+ /* ***************************  Definitions  ************************** */
+ 
+-def var vss-revision    as character no-undo init "$Revision$":U .
+-def var vss-author      as character no-undo init "$Author$":U .
+-def var vss-date        as character no-undo init "$Date$":U .
+-def var vss-workfile    as character no-undo init "$Workfile$":U .
+-def var vss-archive     as character no-undo init "$Archive$":U .
++def var vss-revision    as character no-undo init "$Revision: d3f7ea4aa09e, 3307, rls $":U .
++def var vss-author      as character no-undo init "$Author: DRuban $":U .
++def var vss-date        as character no-undo init "$Date: 2023/05/19 13:37:07 $":U .
++def var vss-workfile    as character no-undo init "$Workfile: l-i-auto.w $":U .
++def var vss-archive     as character no-undo init "$Archive: adm/l-i-auto.w $":U .
+ def var vss-description as character no-undo init "Запуск и отслеживание автозаданий".
+ { cmp/vssrevis.i     }
+ { cmp/str-glbl.i     }
+@@ -40,6 +40,7 @@ define variable ind                  as 
+ define variable v-num-entries        as integer   no-undo .
+ define variable v-db-info            as character no-undo .
+ define variable v-db-num             as integer   no-undo .
++define variable v-updating          as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -91,6 +92,12 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -101,6 +108,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1.08 COL 1.13
+@@ -167,6 +175,29 @@ THEN w-login:HIDDEN = yes.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
++
++
+ 
+ /* Setting information for Queries and Browse Widgets fields            */
+ 
+@@ -439,9 +470,9 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  DISPLAY name password 
++  DISPLAY name password password_display
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE name password b-OK b-quit 
++  ENABLE name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   VIEW FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+diff --git a/adm/l-i-buyr.w b/adm/l-i-buyr.w
+--- a/adm/l-i-buyr.w
++++ b/adm/l-i-buyr.w
+@@ -4,11 +4,11 @@
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS w-login 
+ /*
+ 
+-$Revision$
+-$Author$
+-$Date$
+-$Workfile$
+-$Archive$
++$Revision: 21e3183bea69, 738, rls $
++$Author: SShalanin $
++$Date: Mon Aug 01 17:35:56 2016 +0300 $
++$Workfile: l-i-buyr.w $
++$Archive: adm/l-i-buyr.w $
+ 
+ Окно входа в экран покупател
+ 
+@@ -24,11 +24,11 @@ Creation date: 07/16/07
+ 
+ /* ***************************  Definitions  ************************** */
+ 
+-define variable vss-revision    as character no-undo init "$Revision$":U .
+-define variable vss-author      as character no-undo init "$Author$":U .
+-define variable vss-date        as character no-undo init "$Date$":U .
+-define variable vss-workfile    as character no-undo init "$Workfile$":U .
+-define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-revision    as character no-undo init "$Revision: 21e3183bea69, 738, rls $":U .
++define variable vss-author      as character no-undo init "$Author: SShalanin $":U .
++define variable vss-date        as character no-undo init "$Date: Mon Aug 01 17:35:56 2016 +0300 $":U .
++define variable vss-workfile    as character no-undo init "$Workfile: l-i-buyr.w $":U .
++define variable vss-archive     as character no-undo init "$Archive: adm/l-i-buyr.w $":U .
+ define variable vss-description as character no-undo init "Окно входа в Экран покупателя".
+ { cmp/vssrevis.i }
+ { cmp/str-glbl.i }
+@@ -43,6 +43,7 @@ define variable v-num-entries   as integ
+ define variable ind             as integer   no-undo .
+ define variable parstate        as logical   no-undo .
+ define variable v-param         as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -93,6 +94,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 39.88 BY 8.88.
+@@ -103,6 +109,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1.13
+@@ -169,6 +176,27 @@ THEN w-login:HIDDEN = no.
+ &ANALYZE-RESUME
+ 
+  
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+ 
+ 
+@@ -415,7 +443,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-cash.w b/adm/l-i-cash.w
+--- a/adm/l-i-cash.w
++++ b/adm/l-i-cash.w
+@@ -4,11 +4,11 @@
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS w-login
+ /*
+ 
+-$Revision$
+-$Author$
+-$Date$
+-$Workfile$
+-$Archive$
++$Revision: 1f78fe327cdf, 1091, rls $
++$Author: ASMorozov $
++$Date: Thu Dec 14 02:13:52 2017 +0300 $
++$Workfile: l-i-cash.w $
++$Archive: adm/l-i-cash.w $
+ 
+ Окно входа в модуль Касса IBS Trade House
+ 
+@@ -21,11 +21,11 @@ Creation date: 07/07/08
+ 
+ /* ***************************  Definitions  ************************** */
+ 
+-define variable vss-revision    as character no-undo init "$Revision$":U .
+-define variable vss-author      as character no-undo init "$Author$":U .
+-define variable vss-date        as character no-undo init "$Date$":U .
+-define variable vss-workfile    as character no-undo init "$Workfile$":U .
+-define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-revision    as character no-undo init "$Revision: 1f78fe327cdf, 1091, rls $":U .
++define variable vss-author      as character no-undo init "$Author: ASMorozov $":U .
++define variable vss-date        as character no-undo init "$Date: Thu Dec 14 02:13:52 2017 +0300 $":U .
++define variable vss-workfile    as character no-undo init "$Workfile: l-i-cash.w $":U .
++define variable vss-archive     as character no-undo init "$Archive: adm/l-i-cash.w $":U .
+ define variable vss-description as character no-undo init "Окно входа в модуль Касса IBS Trade House".
+ { cmp/vssrevis.i }
+ { cmp/str-glbl.i }
+@@ -33,6 +33,8 @@ define variable vss-description as character no-undo init "Окно входа в модуль Касса IBS Trade House".
+ { adm/auto-def.i new }
+ { gbl/eventlib.i }
+ 
++define variable v-updating      as logical   no-undo init false .
++
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+@@ -91,6 +93,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN
+      SIZE 13.5 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/cashdesk.bmp":U
+      STRETCH-TO-FIT RETAIN-SHAPE
+@@ -104,6 +111,7 @@ DEFINE FRAME FRAME-A
+      b-quit AT ROW 9.04 COL 15.75
+      name AT ROW 5.79 COL 10.88 COLON-ALIGNED NO-LABEL
+      password AT ROW 7 COL 10.88 COLON-ALIGNED NO-LABEL PASSWORD-FIELD
++     password_display AT ROW 7 COL 10.88 COLON-ALIGNED  PASSWORD-FIELD 
+      FILL-IN-1 AT ROW 5.96 COL 4.88 NO-LABEL
+      FILL-IN-2 AT ROW 7.21 COL 4.88 NO-LABEL
+      IMAGE-1 AT ROW 1.25 COL 9.5
+@@ -173,11 +181,33 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
++/* ************************  Control Triggers  ************************ */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+ 
+ 
+ 
+-/* ************************  Control Triggers  ************************ */
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -241,7 +271,7 @@ end.
+ IMAGE-1 :load-image("cmp/cashdesk.bmp") .
+ 
+ enable
+-  name password b-ok b-quit
++  name password password_display b-ok b-quit
+   with frame {&frame-name} in window {&window-name} .
+ assign
+   session :data-entry-return = yes
+@@ -476,7 +506,7 @@ PROCEDURE enable_UI :
+ ------------------------------------------------------------------------------*/
+   DISPLAY FILL-IN-1 FILL-IN-2
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE b-OK IMAGE-1 b-quit name password FILL-IN-1 FILL-IN-2
++  ENABLE b-OK IMAGE-1 b-quit name password password_display FILL-IN-1 FILL-IN-2
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-cleandb.w b/adm/l-i-cleandb.w
+--- a/adm/l-i-cleandb.w
++++ b/adm/l-i-cleandb.w
+@@ -30,6 +30,7 @@
+ /* Local Variable Definitions ---                                       */
+ 
+ /* _UIB-CODE-BLOCK-END */
++define variable v-updating      as logical   no-undo init false .
+ &ANALYZE-RESUME
+ 
+ 
+@@ -95,6 +96,10 @@ DEFINE VARIABLE password AS CHARACTER FORMAT "X(16)":U INITIAL "адм"
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
+ 
+ /* ************************  Frame Definitions  *********************** */
+ 
+@@ -104,6 +109,7 @@ DEFINE FRAME FRAME-A
+      name AT ROW 3.24 COL 10 COLON-ALIGNED
+      b-quit AT ROW 7.19 COL 25
+      password AT ROW 4.52 COL 10 COLON-ALIGNED PASSWORD-FIELD 
++     password_display AT ROW 4.52 COL 10 COLON-ALIGNED PASSWORD-FIELD 
+      f-date AT ROW 5.81 COL 10 COLON-ALIGNED WIDGET-ID 10
+      log-edit AT ROW 8.62 COL 3 NO-LABEL WIDGET-ID 12
+     WITH 1 DOWN NO-BOX OVERLAY 
+@@ -171,9 +177,27 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+- 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+-
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+ /* ************************  Control Triggers  ************************ */
+ 
+@@ -406,7 +430,7 @@ PROCEDURE enable_UI :
+ ------------------------------------------------------------------------------*/
+   DISPLAY f-ub f-date log-edit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE b-OK f-ub name b-quit password f-date log-edit 
++  ENABLE b-OK f-ub name b-quit  password_display f-date log-edit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-cut.w b/adm/l-i-cut.w
+--- a/adm/l-i-cut.w
++++ b/adm/l-i-cut.w
+@@ -27,7 +27,7 @@
+ /* Parameters Definitions ---                                           */
+ {cmp\str-glbl.i }
+ /* Local Variable Definitions ---                                       */
+-
++define variable v-updating      as logical   no-undo init false .
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+@@ -89,6 +89,10 @@ DEFINE VARIABLE password AS CHARACTER FORMAT "X(16)":U INITIAL "адм"
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U INITIAL "адм" 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
+ 
+ /* ************************  Frame Definitions  *********************** */
+ 
+@@ -97,6 +101,7 @@ DEFINE FRAME FRAME-A
+      f-ub AT ROW 2 COL 10 COLON-ALIGNED WIDGET-ID 2
+      name AT ROW 3.25 COL 10 COLON-ALIGNED
+      password AT ROW 4.5 COL 10 COLON-ALIGNED PASSWORD-FIELD 
++     password_display AT ROW 4.5 COL 10 COLON-ALIGNED PASSWORD-FIELD 
+      b-quit AT ROW 7 COL 22.5
+      f-dst AT ROW 5.75 COL 10 COLON-ALIGNED WIDGET-ID 6
+     WITH 1 DOWN NO-BOX OVERLAY 
+@@ -161,11 +166,30 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+- 
++/* ************************  Control Triggers  ************************ */
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+-/* ************************  Control Triggers  ************************ */
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -226,7 +250,7 @@ end.
+ 
+ 
+ enable
+-  name password b-ok b-quit
++  name password_display b-ok b-quit
+   with frame {&frame-name} in window {&window-name} .
+ assign
+   session :data-entry-return = yes
+@@ -453,7 +477,7 @@ PROCEDURE enable_UI :
+ ------------------------------------------------------------------------------*/
+   DISPLAY f-ub f-dst 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE b-OK f-ub name password b-quit f-dst 
++  ENABLE b-OK f-ub name password_display b-quit f-dst 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-diadoc.w b/adm/l-i-diadoc.w
+--- a/adm/l-i-diadoc.w
++++ b/adm/l-i-diadoc.w
+@@ -43,7 +43,7 @@ define variable v-param-value   as chara
+ define variable ind             as integer   no-undo .
+ define variable v-num-entries   as integer   no-undo .
+ define variable v-mode          as character no-undo .
+-
++define variable v-updating      as logical   no-undo init false .
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+@@ -93,6 +93,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -103,6 +108,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1.13
+@@ -169,6 +175,31 @@ THEN w-login:HIDDEN = no.
+ &ANALYZE-RESUME
+ 
+ 
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
++
++
++
+ /* Setting information for Queries and Browse Widgets fields            */
+ 
+ &ANALYZE-SUSPEND _QUERY-BLOCK FRAME FRAME-A
+@@ -426,8 +457,9 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
++  password:VISIBLE = FALSE.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+ END PROCEDURE.
+diff --git a/adm/l-i-exp.w b/adm/l-i-exp.w
+--- a/adm/l-i-exp.w
++++ b/adm/l-i-exp.w
+@@ -44,6 +44,7 @@ define variable v-num-entries   as integ
+ define variable v-par-val       as character no-undo .
+ define variable v-par-type      as character no-undo .
+ define variable v-mode          as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -94,6 +95,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -104,6 +110,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED PASSWORD-FIELD 
+      b-quit AT ROW 8 COL 21.88
+      b-OK AT ROW 8.04 COL 11.75
+      IMAGE-1 AT ROW 1 COL 1
+@@ -169,11 +176,30 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+- 
++/* ************************  Control Triggers  ************************ */
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+-/* ************************  Control Triggers  ************************ */
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -440,7 +466,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-quit b-OK 
++  ENABLE IMAGE-1 name password password_display b-quit b-OK 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-free.w b/adm/l-i-free.w
+--- a/adm/l-i-free.w
++++ b/adm/l-i-free.w
+@@ -41,6 +41,7 @@ define variable v-num-entries   as integ
+ define variable v-par-val       as character no-undo .
+ define variable v-par-type      as character no-undo .
+ define variable v-mode          as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -91,6 +92,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -101,6 +107,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.71 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1
+@@ -418,7 +425,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-hddtest.w b/adm/l-i-hddtest.w
+--- a/adm/l-i-hddtest.w
++++ b/adm/l-i-hddtest.w
+@@ -43,6 +43,7 @@ define variable v-param-value   as chara
+ define variable ind             as integer   no-undo .
+ define variable v-num-entries   as integer   no-undo .
+ define variable v-mode          as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -93,6 +94,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -103,6 +109,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1.13
+@@ -177,11 +184,29 @@ THEN w-login:HIDDEN = no.
+ */  /* FRAME FRAME-A */
+ &ANALYZE-RESUME
+ 
+- 
++/* ************************  Control Triggers  ************************ */
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+-
+-/* ************************  Control Triggers  ************************ */
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -426,7 +451,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-is_PM.w b/adm/l-i-is_PM.w
+--- a/adm/l-i-is_PM.w
++++ b/adm/l-i-is_PM.w
+@@ -43,6 +43,7 @@ define variable v-param-value   as chara
+ define variable ind             as integer   no-undo .
+ define variable v-num-entries   as integer   no-undo .
+ define variable v-mode          as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -93,6 +94,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -103,6 +109,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1.13
+@@ -177,11 +184,28 @@ THEN w-login:HIDDEN = no.
+ */  /* FRAME FRAME-A */
+ &ANALYZE-RESUME
+ 
+- 
+-
++/* ************************  Control Triggers  ************************ */
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+-
+-/* ************************  Control Triggers  ************************ */
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -425,7 +449,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display  b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-merc.w b/adm/l-i-merc.w
+--- a/adm/l-i-merc.w
++++ b/adm/l-i-merc.w
+@@ -43,6 +43,7 @@ define variable v-param-value   as chara
+ define variable ind             as integer   no-undo .
+ define variable v-num-entries   as integer   no-undo .
+ define variable v-mode          as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -93,6 +94,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -103,6 +109,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1.13
+@@ -177,11 +184,28 @@ THEN w-login:HIDDEN = no.
+ */  /* FRAME FRAME-A */
+ &ANALYZE-RESUME
+ 
+- 
+-
++/* ************************  Control Triggers  ************************ */
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+-
+-/* ************************  Control Triggers  ************************ */
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -426,7 +450,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-motp.w b/adm/l-i-motp.w
+--- a/adm/l-i-motp.w
++++ b/adm/l-i-motp.w
+@@ -43,7 +43,7 @@ define variable v-param-value   as chara
+ define variable ind             as integer   no-undo .
+ define variable v-num-entries   as integer   no-undo .
+ define variable v-mode          as character no-undo .
+-
++define variable v-updating      as logical   no-undo init false .
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+@@ -93,6 +93,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -103,6 +108,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1.13
+@@ -169,6 +175,29 @@ THEN w-login:HIDDEN = no.
+ &ANALYZE-RESUME
+ 
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
++
++
+ /* Setting information for Queries and Browse Widgets fields            */
+ 
+ &ANALYZE-SUSPEND _QUERY-BLOCK FRAME FRAME-A
+@@ -426,8 +455,9 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
++  password:VISIBLE = FALSE.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+ END PROCEDURE.
+diff --git a/adm/l-i-nws.w b/adm/l-i-nws.w
+--- a/adm/l-i-nws.w
++++ b/adm/l-i-nws.w
+@@ -39,6 +39,7 @@ define variable v-param-value   as chara
+ define variable ind             as integer   no-undo .
+ define variable v-num-entries   as integer   no-undo .
+ define variable v-mode          as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -90,6 +91,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -100,6 +106,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1
+@@ -108,7 +115,6 @@ DEFINE FRAME FRAME-A
+          AT COL 1 ROW 1
+          SIZE 40.13 BY 8.96.
+ 
+-
+ /* *********************** Procedure Settings ************************ */
+ 
+ &ANALYZE-SUSPEND _PROCEDURE-SETTINGS
+@@ -176,12 +182,32 @@ THEN w-login:HIDDEN = yes.
+ */  /* FRAME FRAME-A */
+ &ANALYZE-RESUME
+ 
+- 
++/* ************************  Control Triggers  ************************ */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+ 
+ 
+-/* ************************  Control Triggers  ************************ */
+-
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+ ON CHOOSE OF b-OK IN FRAME FRAME-A /* Ввод */
+@@ -436,9 +462,9 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  DISPLAY name password 
++  DISPLAY name password password_display 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE name password b-OK b-quit 
++  ENABLE name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   VIEW FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+diff --git a/adm/l-i-oxml.w b/adm/l-i-oxml.w
+--- a/adm/l-i-oxml.w
++++ b/adm/l-i-oxml.w
+@@ -44,6 +44,7 @@ define variable v-num-entries   as integ
+ define variable v-mode          as character no-undo .
+ define variable v-par-val       as character no-undo .
+ define variable v-par-type      as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -94,6 +95,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -104,6 +110,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1
+@@ -169,12 +176,32 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+- 
+-
+-
+ 
+ /* ************************  Control Triggers  ************************ */
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
++
++
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+ ON CHOOSE OF b-OK IN FRAME FRAME-A /* Ввод */
+@@ -448,7 +475,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-pressdb.w b/adm/l-i-pressdb.w
+--- a/adm/l-i-pressdb.w
++++ b/adm/l-i-pressdb.w
+@@ -33,7 +33,7 @@
+ define variable vWrkDir  as character no-undo init "press-db".
+ define variable vTables  as character no-undo init "tables.txt".
+ define variable vFileLog as character no-undo.
+-
++define variable v-updating  as logical   no-undo init false .
+ define stream sToFile.
+ 
+ /* _UIB-CODE-BLOCK-END */
+@@ -102,6 +102,11 @@ DEFINE VARIABLE password AS CHARACTER FORMAT "X(16)":U INITIAL "адм"
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U INITIAL "адм" 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE VARIABLE radio-mode AS INTEGER INITIAL 1 
+      VIEW-AS RADIO-SET VERTICAL
+      RADIO-BUTTONS 
+@@ -119,6 +124,7 @@ DEFINE FRAME FRAME-A
+      radio-mode AT ROW 2.91 COL 44 NO-LABEL WIDGET-ID 16
+      name AT ROW 3 COL 16.8 COLON-ALIGNED
+      password AT ROW 4.29 COL 16.8 COLON-ALIGNED PASSWORD-FIELD 
++     password_display AT ROW 4.29 COL 16.8 COLON-ALIGNED PASSWORD-FIELD 
+      f-db-rec AT ROW 5.57 COL 3.6 WIDGET-ID 14
+      log-edit AT ROW 8.57 COL 4 NO-LABEL WIDGET-ID 12
+      b-quit AT ROW 7.19 COL 26
+@@ -191,11 +197,30 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+- 
++/* ************************  Control Triggers  ************************ */
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+-/* ************************  Control Triggers  ************************ */
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -584,7 +609,7 @@ PROCEDURE enable_UI :
+ ------------------------------------------------------------------------------*/
+   DISPLAY f-db-src radio-mode f-db-rec log-edit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE b-OK f-db-src radio-mode name password f-db-rec log-edit b-quit 
++  ENABLE b-OK f-db-src radio-mode name password password_display f-db-rec log-edit b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-rt.w b/adm/l-i-rt.w
+--- a/adm/l-i-rt.w
++++ b/adm/l-i-rt.w
+@@ -4,11 +4,11 @@
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS w-login 
+ /*
+ 
+-$Revision$
+-$Author$
+-$Date$
+-$Workfile$
+-$Archive$
++$Revision: 21e3183bea69, 738, rls $
++$Author: SShalanin $
++$Date: Mon Aug 01 17:35:56 2016 +0300 $
++$Workfile: l-i-rt.w $
++$Archive: adm/l-i-rt.w $
+ 
+ Окно входа в систему обмена информации с радиотерминалом
+ 
+@@ -24,11 +24,11 @@ create: Перваков Михаил Сергеевич
+ 
+ /* ***************************  Definitions  ************************** */
+ 
+-define variable vss-revision    as character no-undo init "$Revision$":U .
+-define variable vss-author      as character no-undo init "$Author$":U .
+-define variable vss-date        as character no-undo init "$Date$":U .
+-define variable vss-workfile    as character no-undo init "$Workfile$":U .
+-define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-revision    as character no-undo init "$Revision: 21e3183bea69, 738, rls $":U .
++define variable vss-author      as character no-undo init "$Author: SShalanin $":U .
++define variable vss-date        as character no-undo init "$Date: Mon Aug 01 17:35:56 2016 +0300 $":U .
++define variable vss-workfile    as character no-undo init "$Workfile: l-i-rt.w $":U .
++define variable vss-archive     as character no-undo init "$Archive: adm/l-i-rt.w $":U .
+ define variable vss-description as character no-undo init "Окно входа в систему".
+ { cmp/vssrevis.i }
+ { cmp/str-glbl.i }
+@@ -42,6 +42,7 @@ define variable v-fname-cfg         as c
+ define variable v-err-code          as integer   no-undo .
+ define variable v-try-connect       as logical   no-undo init false .
+ define variable v-is-copy           as logical   no-undo init false .
++define variable v-updating          as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -92,16 +93,21 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+ 
+-
+ /* ************************  Frame Definitions  *********************** */
+ 
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1
+@@ -110,7 +116,6 @@ DEFINE FRAME FRAME-A
+          AT COL 1 ROW 1
+          SIZE 40.13 BY 9.13.
+ 
+-
+ /* *********************** Procedure Settings ************************ */
+ 
+ &ANALYZE-SUSPEND _PROCEDURE-SETTINGS
+@@ -167,11 +172,29 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+- 
+-
++/* ************************  Control Triggers  ************************ */
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+-/* ************************  Control Triggers  ************************ */
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -525,7 +548,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-sale.w b/adm/l-i-sale.w
+--- a/adm/l-i-sale.w
++++ b/adm/l-i-sale.w
+@@ -34,6 +34,7 @@ define variable vss-description as character no-undo init "Окно входа в экран продавца".
+ define variable v-connection      as logical   no-undo .
+ define variable parobj-type as character no-undo.
+ define variable parobj-code as integer   no-undo.
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -84,6 +85,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-2
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -94,6 +100,7 @@ DEFINE IMAGE IMAGE-2
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-2 AT ROW 1 COL 1 WIDGET-ID 2
+@@ -159,11 +166,30 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+- 
+-
+-
+ 
+ /* ************************  Control Triggers  ************************ */
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
++
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -316,7 +342,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-2 name password b-OK b-quit 
++  ENABLE IMAGE-2 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-skt.w b/adm/l-i-skt.w
+--- a/adm/l-i-skt.w
++++ b/adm/l-i-skt.w
+@@ -45,6 +45,7 @@ define variable v-soket-param   as chara
+ define variable v-params        as character no-undo .
+ define variable v-hide          as logical no-undo.
+ define variable ii              as integer no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -95,6 +96,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -105,6 +111,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1
+@@ -170,11 +177,30 @@ THEN w-login:HIDDEN = yes.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+- 
++/* ************************  Control Triggers  ************************ */
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+-/* ************************  Control Triggers  ************************ */
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -440,7 +466,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-suz.w b/adm/l-i-suz.w
+--- a/adm/l-i-suz.w
++++ b/adm/l-i-suz.w
+@@ -40,6 +40,7 @@ define variable v-param-value   as chara
+ define variable ind             as integer   no-undo .
+ define variable v-num-entries   as integer   no-undo .
+ define variable v-mode          as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -90,6 +91,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -100,6 +106,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1
+@@ -174,12 +181,32 @@ THEN w-login:HIDDEN = no.
+ */  /* FRAME FRAME-A */
+ &ANALYZE-RESUME
+ 
+- 
++/* ************************  Control Triggers  ************************ */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+ 
+ 
+-/* ************************  Control Triggers  ************************ */
+-
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+ ON CHOOSE OF b-OK IN FRAME FRAME-A /* Ввод */
+@@ -423,7 +450,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-iacbnk.w b/adm/l-iacbnk.w
+--- a/adm/l-iacbnk.w
++++ b/adm/l-iacbnk.w
+@@ -41,6 +41,7 @@ define variable v-num-entries   as integ
+ define variable v-par-val       as character no-undo .
+ define variable v-par-type      as character no-undo .
+ define variable v-mode          as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -91,6 +92,11 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -101,6 +107,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1
+@@ -166,12 +173,31 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+- 
++/* ************************  Control Triggers  ************************ */
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+ 
+ 
+-/* ************************  Control Triggers  ************************ */
+-
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+ ON CHOOSE OF b-OK IN FRAME FRAME-A /* Ввод */
+@@ -419,7 +445,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-iasale.w b/adm/l-iasale.w
+--- a/adm/l-iasale.w
++++ b/adm/l-iasale.w
+@@ -41,6 +41,7 @@ define variable v-num-entries   as integ
+ define variable v-par-val       as character no-undo .
+ define variable v-par-type      as character no-undo .
+ define variable v-mode          as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -91,6 +92,12 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -101,6 +108,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1.08 COL 1.13
+@@ -166,11 +174,29 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+- 
+-
++/* ************************  Control Triggers  ************************ */
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+-/* ************************  Control Triggers  ************************ */
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -418,7 +444,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display  b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-igetcd.w b/adm/l-igetcd.w
+--- a/adm/l-igetcd.w
++++ b/adm/l-igetcd.w
+@@ -41,6 +41,7 @@ define variable v-num-entries   as integ
+ define variable v-par-val       as character no-undo .
+ define variable v-par-type      as character no-undo .
+ define variable v-mode          as character no-undo .
++define variable v-updating      as logical   no-undo init false .
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+@@ -91,6 +92,12 @@ DEFINE VARIABLE password AS CHARACTER FO
+      VIEW-AS FILL-IN 
+      SIZE 20 BY 1 NO-UNDO.
+ 
++DEFINE VARIABLE password_display AS CHARACTER FORMAT "X(16)":U 
++     LABEL "Пароль" 
++     VIEW-AS FILL-IN 
++     SIZE 20 BY 1 NO-UNDO.
++
++
+ DEFINE IMAGE IMAGE-1
+      FILENAME "cmp/ith.bmp":U
+      SIZE 40 BY 8.88.
+@@ -101,6 +108,7 @@ DEFINE IMAGE IMAGE-1
+ DEFINE FRAME FRAME-A
+      name AT ROW 4.96 COL 10 COLON-ALIGNED
+      password AT ROW 6.17 COL 10 COLON-ALIGNED BLANK 
++     password_display AT ROW 6.17 COL 10 COLON-ALIGNED  PASSWORD-FIELD 
+      b-OK AT ROW 8 COL 11.75
+      b-quit AT ROW 8 COL 21.88
+      IMAGE-1 AT ROW 1 COL 1
+@@ -166,11 +174,30 @@ THEN w-login:HIDDEN = no.
+ /* _RUN-TIME-ATTRIBUTES-END */
+ &ANALYZE-RESUME
+ 
+- 
++/* ************************  Control Triggers  ************************ */
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+-/* ************************  Control Triggers  ************************ */
+ 
+ &Scoped-define SELF-NAME b-OK
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-OK w-login
+@@ -418,7 +445,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password b-OK b-quit 
++  ENABLE IMAGE-1 name password password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.

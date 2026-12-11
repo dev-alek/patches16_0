@@ -1,0 +1,130 @@
+# HG changeset patch
+# User SSlivenko
+# Parent  4c71276027f17adca4c1212333d175993632bfee
+refs #DEVBO-709 Отладка прототипа Доработка полей Коэффициент вместимости #BTS-2624 #BTS-2627 #BTS-2679 #BTS-2680 #BTS-2681
+#BTS-2624 При повторном создании строки ГТ резервуара с тем же уровнем поле «Коэффициент вместимости» подтягивает значение из ранее удаленной строки
+#BTS-2627 Несоответствие формата поля «Коэффициент вместимости, м3/мм» требованиям ТЗ (разделитель и количество знаков)
+#BTS-2679 При загрузке пакета с карточкой автоцистерны (АЦ) значение поля «Коэффициент вместимости горловины, дм3/см» (равное 0) не устанавливается для секций АЦ.
+#BTS-2680 Ошибка импорта ГТ из .txt файла: некорректная обработка пустых значений поля «Коэффициент вместимости, м3/мм»
+#BTS-2681 Ошибка импорта ГТ резервуара из различных источников: не устанавливается значение 0 в поле «Коэффициент вместимости, м3/мм»
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-709
+https://msk-exp-jira.expertek.local/browse/BTS-2624
+https://msk-exp-jira.expertek.local/browse/BTS-2627
+https://msk-exp-jira.expertek.local/browse/BTS-2679
+https://msk-exp-jira.expertek.local/browse/BTS-2680
+https://msk-exp-jira.expertek.local/browse/BTS-2681
+
+diff --git a/ref/pl-lvl.w b/ref/pl-lvl.w
+--- a/ref/pl-lvl.w
++++ b/ref/pl-lvl.w
+@@ -107,7 +107,7 @@ DEFINE BUTTON b-quit AUTO-END-KEY
+      SIZE 10 BY 1
+      BGCOLOR 8 .
+ 
+-DEFINE VARIABLE v-pl-deltaV AS DECIMAL FORMAT ">>9.9999":U INITIAL 0 
++DEFINE VARIABLE v-pl-deltaV AS DECIMAL FORMAT "9.9999":U INITIAL 0 
+      VIEW-AS FILL-IN 
+      SIZE 11.6 BY 1 NO-UNDO.
+ 
+diff --git a/ref/pl-lvls.w b/ref/pl-lvls.w
+--- a/ref/pl-lvls.w
++++ b/ref/pl-lvls.w
+@@ -1113,6 +1113,7 @@ PROCEDURE del-pl-level :
+       Notes:
+     ------------------------------------------------------------------------------*/
+     define buffer bf_pl-level for ub.pl-level .
++    define buffer bf_pl-level-attr for ub.pl-level-attr .
+ 
+     define variable v-ok  as logical no-undo.
+     define variable v-del as logical no-undo.
+@@ -1161,8 +1162,14 @@ PROCEDURE del-pl-level :
+                 FIND FIRST bf_pl-level
+                     where RowID(bf_pl-level) = RowID(buf_pl-level)
+                     exclusive-lock
+-
+-                    .
++                .
++                for each bf_pl-level-attr exclusive-lock where bf_pl-level-attr.obj-type = bf_pl-level.obj-type
++                                                           and bf_pl-level-attr.obj-code = bf_pl-level.obj-code
++                                                           and bf_pl-level-attr.pl-code  = bf_pl-level.pl-code 
++                                                           and bf_pl-level-attr.pl-level = bf_pl-level.pl-level
++                :
++                  delete bf_pl-level-attr .
++                end .
+                 DELETE bf_pl-level .
+             END.
+         END.
+@@ -1171,7 +1178,14 @@ PROCEDURE del-pl-level :
+             FIND FIRST bf_pl-level
+                 where RowID(bf_pl-level) = RowID(buf_pl-level)
+                 exclusive-lock
+-                .
++            .
++            for each bf_pl-level-attr exclusive-lock where bf_pl-level-attr.obj-type = bf_pl-level.obj-type
++                                                       and bf_pl-level-attr.obj-code = bf_pl-level.obj-code
++                                                       and bf_pl-level-attr.pl-code  = bf_pl-level.pl-code 
++                                                       and bf_pl-level-attr.pl-level = bf_pl-level.pl-level
++            :
++              delete bf_pl-level-attr .
++            end .
+             DELETE bf_pl-level .
+         END.
+     END. /* v-del do on error */
+diff --git a/str/apply_place-imp.p b/str/apply_place-imp.p
+--- a/str/apply_place-imp.p
++++ b/str/apply_place-imp.p
+@@ -229,7 +229,7 @@ do on error undo, return error return-va
+         end.
+         assign buf_pl-level-attr.attr-value = string(buf_pl-level-imp.tarir-delta).
+       end .
+-      if buf_pl-level-imp.deltaV > 0
++      if buf_pl-level-imp.deltaV >= 0
+       then do :
+         find first buf_pl-level-attr exclusive-lock where buf_pl-level-attr.obj-type  = buf_place-imp.obj-type
+                                                       and buf_pl-level-attr.obj-code  = buf_place-imp.obj-code
+diff --git a/str/auto-tncs.w b/str/auto-tncs.w
+--- a/str/auto-tncs.w
++++ b/str/auto-tncs.w
+@@ -196,7 +196,7 @@ DEFINE BROWSE BROWSE-2
+    QUERY BROWSE-2 DISPLAY
+    tt-section.dif COLUMN-LABEL "Отклонение от!тарировочной!планки, см" FORMAT "->9.9":U WIDTH 15
+    tt-section.volume1 COLUMN-LABEL "Объем!для указанного!отклонения от планки, л" FORMAT "->>,>>9.99":U
+-   if tt-section.deltaV > "" and decimal(tt-section.deltaV) > 0 then string(decimal(tt-section.deltaV), ">>>>>>>>>>9.9999") else "" COLUMN-LABEL "Коэффициент!вместимости!горловины,дм3/мм" FORMAT "X(16)"
++   if tt-section.deltaV > "" and decimal(tt-section.deltaV) >= 0 then string(decimal(tt-section.deltaV), ">>>>>>>>>>9.9999") else "" COLUMN-LABEL "Коэффициент!вместимости!горловины,дм3/мм" FORMAT "X(16)"
+   ENABLE
+       tt-section.volume1 
+ /* _UIB-CODE-BLOCK-END */
+diff --git a/utl/tarir2.p b/utl/tarir2.p
+--- a/utl/tarir2.p
++++ b/utl/tarir2.p
+@@ -151,12 +151,17 @@ on error undo, return error return-value
+           end .
+         end .
+         tt-tarir.delta  = vardelta .
++        vardelta = ? .
+         
+-        vardeltaV  = DECIMAL(entry (5, varstring, chr(9))) no-error .
+-        if vardeltaV > 0
++        vardeltaV = DECIMAL(entry (5, varstring, chr(9))) no-error .
++        vardeltaV = round(vardeltaV, 4) no-error .
++        if vardeltaV >= 10
+         then do :
+-          tt-tarir.deltaV  = vardeltaV .
++          vError = "Неверный формат значения коэффициента вместимости, неверное кол-во знаков до разделителя.".
++          leave.
+         end .
++        tt-tarir.deltaV  = vardeltaV .
++        vardeltaV = ? .
+       end.
+    end. /* repeat */
+    
+@@ -263,7 +268,7 @@ on error undo, return error return-value
+      end .
+      assign buf_pl-level-attr.attr-value = string(tt-tarir.delta) .
+      
+-     if tt-tarir.deltaV > 0
++     if tt-tarir.deltaV >= 0
+      then do :
+        find first buf_pl-level-attr exclusive-lock where buf_pl-level-attr.obj-type  = buf_pl-level.obj-type
+                                                      and buf_pl-level-attr.obj-code  = buf_pl-level.obj-code

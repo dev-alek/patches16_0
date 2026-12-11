@@ -1,0 +1,29 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  237ed68d18a4282f8b07c75b922fe0d22d983a49
+refs #DEVBO-773  Контроль мин. цен в разрешит. режиме
+
+diff --git a/gbl/attr-lib.p b/gbl/attr-lib.p
+--- a/gbl/attr-lib.p
++++ b/gbl/attr-lib.p
+@@ -5008,7 +5008,7 @@ Timeout ожидания подтверждения блокировки пистолетов,~
+ &scop prop-type-list-attr-marking  'logical,logical,logical,integer,character,logical,logical,logical,logical,character,character,character,character,character,character,character,character,character':U 
+ &scop prop-label-list-attr-marking 'Включена работа с ЭДО для маркированных документов,Включена работа с ЭДО для не маркированных документов,Ручной ввод марок,Допустимое отсутствие КМ для "Серой зоны",Типы маркировок для поэкземплярного учета,Запрет на создание рецептов и маркетинговых акций с маркированными товарами,Использования рецепта Альтернатива только для получения ингредиентов,~
+ Определение товара по штрих-коду,Автоматическое переключение раскладки на русский,Типы маркировок для объемно-артикульного учета,Типы маркировок переходный период,Разрешена продажа возвращенных товаров,~
+-Проверка блокировок контролирующих органов,Проверка срока годности,Проверка МРЦ,Проверка владельца,Проверка статуса КМ,Проверка прослеживаемости'
++Проверка блокировок контролирующих органов,Проверка срока годности,Проверка цены чека,Проверка владельца,Проверка статуса КМ,Проверка прослеживаемости'
+ &scop prop-list-attr-marking  'marking-EDO,marking-EDO-NotMark,marking-manual,gray_zone_qnty,marking-type-edo,ban-recipes,ban-altr,bar-code,rus-key,marking-type-artic,marking-type-transitional,marking-type-saleReturn,checkBlock,checkDate,checkMRC,checkOwner,checkStatusKM,checkTracking'
+ 
+ &scop global-attr-marking true
+diff --git a/gbl/marking.w b/gbl/marking.w
+--- a/gbl/marking.w
++++ b/gbl/marking.w
+@@ -343,7 +343,7 @@ DEFINE BROWSE br_marking-type
+   /*      type-marking.onlySale column-label "Возврат!только!проданных" LABEL-BGCOLOR 8 FORMAT "yes/no":U view-as toggle-box          */
+   type-marking.checkBlock column-label "Проверка!блокировок!контрол.!органов" LABEL-BGCOLOR 8 FORMAT "yes/no":U view-as toggle-box
+   type-marking.checkDate column-label "Проверка!срока!годности" LABEL-BGCOLOR 8 FORMAT "yes/no":U view-as toggle-box
+-  type-marking.checkMRC column-label "Проверка!МРЦ" LABEL-BGCOLOR 8 FORMAT "yes/no":U view-as toggle-box
++  type-marking.checkMRC column-label "Проверка!цены!чека" LABEL-BGCOLOR 8 FORMAT "yes/no":U view-as toggle-box
+   type-marking.checkOwner column-label "Проверка!владельцев" LABEL-BGCOLOR 8 FORMAT "yes/no":U view-as toggle-box
+   type-marking.checkStatusKM column-label "Проверка!статуса КМ" LABEL-BGCOLOR 8 FORMAT "yes/no":U view-as toggle-box
+   type-marking.checkTracking column-label "Проверка!прослежи-!ваемости" LABEL-BGCOLOR 8 FORMAT "yes/no":U view-as toggle-box

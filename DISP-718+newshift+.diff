@@ -1,0 +1,6 @@
+# HG changeset patch
+# Parent  af5e8012d41c85576029d55ac5e10b803a2fa837
+refs #DISP-718 Создание скрипта для автоматического закрытия смен ТН на несколькихААЗС
+Исправлена нумерация новых смен
+http://exp-jira.expertek.local:8080/browse/DISP-718
+

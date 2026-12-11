@@ -1,0 +1,159 @@
+# HG changeset patch
+# User EShklyar
+# Parent  e50bf8cdb491c6e7010a616be6c186b97b6efdbd
+refs #DEVBO-723 Сохранение СО на кассе и передача в TH
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-723
+
+в теге tstamp отправлять дату/время открытия предыдущей закрытой смены ТН
+
+diff --git a/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls b/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
+--- a/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
++++ b/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
+@@ -96,7 +96,11 @@ class ibs.th.bge.1crn.subjects.exp-chkSl
+         for each bf_chk-slip-head no-lock where bf_chk-slip-head.obj-code = buf_chk-slip-head.obj-code and
+             bf_chk-slip-head.db-num = buf_chk-slip-head.db-num and
+             bf_chk-slip-head.is-report = buf_chk-slip-head.is-report and
+-            bf_chk-slip-head.slip-dt > buf_chk-slip-head.slip-dt:
++            bf_chk-slip-head.slip-dt > buf_chk-slip-head.slip-dt 
++            /*and
++            bf_chk-slip-head.src_ <> 3 and
++            bf_chk-slip-head.kind <> 3 */
++            :
+         
+             report-json = "" .
+             report-txt = "" .
+diff --git a/str/get-chk-Report.p b/str/get-chk-Report.p
+--- a/str/get-chk-Report.p
++++ b/str/get-chk-Report.p
+@@ -60,7 +60,7 @@ function fConvetDateTime returns datetim
+ 
+     vDays = truncate(int64(iTStamp) / 3600 / 24, 0).
+     vDate = date("01/01/1970") + vDays.
+-    vSec = (int64(iTStamp) - vDays * 3600 * 24).
++    vSec = (int64(iTStamp) - vDays * 3600 * 24 + timezone * 60).
+     vDateTime = datetime(string(vDate) + " " + string(vSec, "HH:MM:SS")).
+    
+     return vDateTime.
+@@ -277,7 +277,6 @@ procedure MainProc:
+         end.
+ 
+         do transaction:
+-
+             for each tt-chk-report-head where
+                 tt-chk-report-head.cash-num = m-cash-num: 
+                 find first chk-slip-head where
+@@ -367,16 +366,15 @@ end.
+   /*отправка отчетов в 1С*/
+   define variable slip-dt as character no-undo .
+   define buffer buf_chk-slip-head for ub.chk-slip-head .
+-  if m-time = "0" then slip-dt = string(01/01/1900) . else slip-dt = string(fConvetDateTime(m-time)) .
+ 
+-
+-          find first buf_chk-slip-head no-lock where buf_chk-slip-head.db-num = g#db-num and
++      if m-time = "0" then slip-dt = string(01/01/1900) . else slip-dt = string(fConvetDateTime(m-time)) .
++      
++        find first buf_chk-slip-head no-lock where buf_chk-slip-head.db-num = g#db-num and
+           buf_chk-slip-head.obj-code = p-obj-code and
+           buf_chk-slip-head.is-report = 1 and
+-          buf_chk-slip-head.slip-dt > datetime(slip-dt) no-error .
++          buf_chk-slip-head.slip-dt >= datetime(slip-dt) no-error .
+           if available (buf_chk-slip-head) then do:
+-          
+-          run bge\send1cerp.p (parparentproc,
++        run bge\send1cerp.p (parparentproc,
+             this-procedure,
+             this-procedure,
+             "chkSlipHead",
+@@ -389,7 +387,7 @@ end.
+                 view-as alert-box.  
+             return .
+         end.          
+-        end.  
++    end.  
+ end procedure.
+ 
+ procedure pGetLastTStamp:
+@@ -415,7 +413,8 @@ procedure pGetLastTStamp:
+         ,output v-last-shift-num
+         ) no-error.
+     if v-last-date <> ? then 
+-        oTStamp = string( ( v-last-date - date( "01/01/1970" ) ) * 24 * 3600 + v-last-time - Timezone * 60 - 1 * 60 * 60, ">>>>>>>>>9" ). /* Дополнительно сдвинем на 1 час назад */
++        oTStamp = string( ( v-last-date - date( "01/01/1970" ) ) * 24 * 3600 + v-last-time - (timezone * 60),  ">>>>>>>>>9" ). /* Дополнительно без сдвига на 1 час назад */
++
+     else
+         oTStamp = "0".
+ 
+@@ -614,14 +613,15 @@ PROCEDURE EndElement:
+         if tt-one-chk-report-head.ID > ""
+             then 
+         do :
+-            do ii = 10001 to num-entries(m-ParamJson, {&new-line}) :
++
++            do ii = 1 to num-entries(m-ParamJson, {&new-line}) :
+                 create tt-chk-report-string.
+                 assign 
+                     tt-chk-report-string.db-num    = tt-one-chk-report-head.db-num
+                     tt-chk-report-string.ID        = tt-one-chk-report-head.ID
+                     tt-chk-report-string.CheckID   = tt-one-chk-report-head.CheckID
+                     tt-chk-report-string.RRN       = tt-one-chk-report-head.RRN                    
+-                    tt-chk-report-string.str-num   = ii
++                    tt-chk-report-string.str-num   = ii + 10001
+                     tt-chk-report-string.str-value = entry(ii, m-ParamJson, {&new-line})
+                     .
+             end .
+diff --git a/str/get-chk.i b/str/get-chk.i
+--- a/str/get-chk.i
++++ b/str/get-chk.i
+@@ -232,7 +232,10 @@ procedure get-last-report-params :
+     define variable v-date1     as character no-undo .
+     define variable v-date2     as character no-undo .
+     define variable v-attr-type as character no-undo .
+-    define buffer buf_chk-slip-head for ub.chk-slip-head.
++    define variable v-open-date as character no-undo .
++    define variable v-open-time as character no-undo .
++    
++    define buffer buf_shift-obj for ub.shift-obj .
+     define buffer buf_c-cash-desk   for ub.c-cash-desk.
+ 
+ 
+@@ -260,24 +263,24 @@ procedure get-last-report-params :
+             or v-character = ?
+             then 
+         do:
+-            find last buf_chk-slip-head no-lock where
+-                buf_chk-slip-head.obj-code = p-obj-code 
+-                and buf_chk-slip-head.cash-num = p-cash-num 
+-                and buf_chk-slip-head.db-num = p-db-num 
+-                and buf_chk-slip-head.is-report = 1 no-error.
+-            if not available buf_chk-slip-head then 
++            find last buf_shift-obj exclusive-lock
++                where buf_shift-obj.obj-type  = {&shop}
++                and buf_shift-obj.obj-code    = p-obj-code
++                and buf_shift-obj.status_     = {&sht-closed}
++                use-index stts
++                no-error.
++            if available buf_shift-obj then 
+             do:
+-                return error.
+-            end.
+-            v-date2 = entry(2,string(buf_chk-slip-head.slip-dt)," ") .
+-            v-date1 = string(substr( entry(1,string(buf_chk-slip-head.slip-dt)," "), 7, 4 )) + "-" +
+-                string( substr( entry(1,string(buf_chk-slip-head.slip-dt)," "), 4, 2 ) ) + "-" +
+-                string( substr( entry(1,string(buf_chk-slip-head.slip-dt)," "), 1, 2 ) ) 
+-                + " " + entry(1,v-date2,".") .
++            v-open-date = string(YEAR(date(buf_shift-obj.open-date)), "9999":U) + "-":U +
++                string(Month(date(buf_shift-obj.open-date)), "99":U) + "-":U +
++                string(DAY(date(buf_shift-obj.open-date)), "99":U) .
++            v-open-time = string(buf_shift-obj.open-time,"HH:MM:SS") .
++               
+             assign
+-                p-date      = cd-attr-parse-date-time( string(v-date1), output p-time )
+-                p-shift-num = buf_chk-slip-head.CashShiftNum
++                p-date      = cd-attr-parse-date-time( string(v-open-date + " " + v-open-time), output p-time )
++                p-shift-num = buf_shift-obj.shift-num
+                 .
++             end.   
+         end.
+         else 
+         do:

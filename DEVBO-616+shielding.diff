@@ -1,0 +1,19 @@
+# HG changeset patch
+# User DARuban
+# Parent  e72d23357d114869093d0d17aabf6e835ca5bb2a
+refs #DEVBO-616 ѕередача данных на “сд по коробам
+Ёкранирование кавычек
+https://msk-exp-jira.expertek.local/browse/DEVBO-616
+
+diff --git a/ibs/th/skt/ControlledClients/TSD.cls b/ibs/th/skt/ControlledClients/TSD.cls
+--- a/ibs/th/skt/ControlledClients/TSD.cls
++++ b/ibs/th/skt/ControlledClients/TSD.cls
+@@ -3430,7 +3430,7 @@ end.
+                    decToString(ifield:buffer-value)
+                    else if ifield:data-type eq "logical"
+                    then (if ifield:buffer-value eq ? then "false" else string(ifield:buffer-value,"true/false"))
+-                   else (if ifield:buffer-value eq ? then "false" else string(ifield:buffer-value))
++                   else (if ifield:buffer-value eq ? then "" else replace (replace(string(ifield:buffer-value),"\","\\"),'"','\"'))
+              ) + '"'.
+   end method.
+   

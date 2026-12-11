@@ -1,0 +1,42 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  a80ab3585ae5ce255d5403240c5416b9ad2475b5
+refs #DEVBO-788 Заявки по ЗИ "Контрольные процедуры СО" #BTS-2750 #ZI-475
+Не учитывается приход НП при расчете остатков в Чек-листе (1 часть СО) (ЗИ 7700278398)
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-788
+https://msk-exp-jira.expertek.local/browse/BTS-2750
+https://msk-exp-jira.expertek.local/browse/ZI-475
+
+diff --git a/str/shiftClosCheckDiff.i b/str/shiftClosCheckDiff.i
+--- a/str/shiftClosCheckDiff.i
++++ b/str/shiftClosCheckDiff.i
+@@ -147,6 +147,8 @@ DO:
+                 assign
+                     tt-rvs-line.gds-code = prev_rvs-line.gds-code
+                     tt-rvs-line.pl-code  = prev_rvs-line.pl-code
++                    tt-rvs-line.obj-type = prev_rvs-line.obj-type
++                    tt-rvs-line.obj-code = prev_rvs-line.obj-code
+                     .
+                 find first ub.place no-lock
+                     where ub.place.obj-code = prev_rvs-line.obj-code
+@@ -160,7 +162,8 @@ DO:
+                 end.                    
+             end.
+             /* фактический остаток на начало смены */
+-            tt-rvs-line.fact-stock-start = prev_rvs-line.state-measure-qnty + prev_rvs-line.state-add-qnty * prev_rvs-line.state-density .
++/*            tt-rvs-line.fact-stock-start = (prev_rvs-line.state-measure-qnty + prev_rvs-line.state-add-qnty) * prev_rvs-line.state-density.*/
++            tt-rvs-line.fact-stock-start = (prev_rvs-line.state-add-qnty * prev_rvs-line.state-density) + prev_rvs-line.state-measure-cli-qnty.
+         end.
+ 
+ 
+@@ -408,7 +411,8 @@ for each buf_shift-obj no-lock where
+                 end.    
+             end. 
+             /* фактический остаток на конец смены */
+-            tt-rvs-line.fact-stock-end = buf_rvs-line.state-measure-qnty + buf_rvs-line.state-add-qnty * buf_rvs-line.state-density .
++/*            tt-rvs-line.fact-stock-end = (buf_rvs-line.state-measure-qnty + buf_rvs-line.state-add-qnty) * buf_rvs-line.state-density .*/
++            tt-rvs-line.fact-stock-end = (buf_rvs-line.state-add-qnty * buf_rvs-line.state-density) + buf_rvs-line.state-measure-cli-qnty.
+ 
+         end. /*for each buf_rvs-line */
+         

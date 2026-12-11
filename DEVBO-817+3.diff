@@ -1,0 +1,117 @@
+# HG changeset patch
+# Parent  c3ed667efbc6d57973285fb5acfe2dc3f84eefaa
+refs #DEVBO-817 ÏÐÎÖÅÄÓÐÀ ÎÏÐÅÄÅËÅÍÈß ÍÀËÈ×Èß ÐÀÑÕÎÆÄÅÍÈÉ
+Èñïðàâëåíèÿ ïî êîìïèëÿöèè
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-817
+
+diff --git a/cmp/26111601.df b/cmp/26111601.df
+--- a/cmp/26111601.df
++++ b/cmp/26111601.df
+@@ -124,10 +124,9 @@ ADD INDEX "description" ON "shift-diff"
+   AREA "Primary_index"
+   INDEX-FIELD "description" ASCENDING 
+ 
+-ADD INDEX "obj-date" ON "shift-diff" 
++ADD INDEX "gds-code" ON "shift-diff" 
+   AREA "Primary_index"
+-  INDEX-FIELD "obj-code" ASCENDING 
+-  INDEX-FIELD "shift-date" ASCENDING 
++  INDEX-FIELD "gds-code" ASCENDING 
+ 
+ ADD INDEX "shift-date" ON "shift-diff" 
+   AREA "Primary_index"
+@@ -137,4 +136,4 @@ ADD INDEX "shift-date" ON "shift-diff"
+ PSC
+ cpstream=1251
+ .
+-0000003028
++0000002989
+diff --git a/str/shift-diff.w b/str/shift-diff.w
+--- a/str/shift-diff.w
++++ b/str/shift-diff.w
+@@ -920,22 +920,49 @@ PROCEDURE getTT :
+   Parameters:  <none>
+   Notes:       
+ ------------------------------------------------------------------------------*/
+-define buffer shift-diff for ub.shift-diff.
++  define variable vBuffer   as handle    no-undo.
++  define variable vBufferTT as handle    no-undo.
++  define variable vQuery    as handle    no-undo.
++  define variable vWhere    as character no-undo.
+ 
+-empty temp-table tt-shift-diff.
++  empty temp-table tt-shift-diff.
++
++  create buffer vBufferTT for table "tt-shift-diff".
++  create buffer vBuffer   for table "shift-diff".
++  create query vQuery.
+ 
+-for each shift-diff no-lock where
+-         shift-diff.obj-type = v-cntxt-obj-type 
+-     and shift-diff.obj-code = v-cntxt-obj-code 
+-     and (if f-date = ? then true else shift-diff.shift-date = f-date)
+-     and (if f-shop = "Âñå" then true else shift-diff.obj-code = integer(f-shop))
+-     and (if f-notdesc = false then true else shift-diff.description = "")
+-    by shift-diff.shift-date desc by shift-diff.shift-num desc
+-:
+-  create tt-shift-diff.
+-  buffer-copy shift-diff to tt-shift-diff.
+-  
+-end.
++  vWhere = substitute ("&1.&2 = '&3'",vBuffer:name, "obj-type", {&shop}).
++  if f-shop <> "Âñå"
++  then do:
++    vWhere =  vWhere + " and " + substitute ("&1.&2 = &3",vBuffer:name, "obj-code", f-shop).
++  end.
++  if f-date <> ?
++  then do:
++    if vWhere ne "" then vWhere = vWhere + " and ".
++    vWhere =  vWhere + substitute ("&1.&2 = &3",vBuffer:name, "shift-date", date(f-date)).
++  end.
++  if f-notdesc = true
++  then do:
++     if vWhere ne "" then vWhere = vWhere + " and ".
++     vWhere =  vWhere + substitute ("&1.&2 = '&3'",vBuffer:name, "description", "").
++  end.
++
++  do transaction:
++   vQuery:set-buffers(vBuffer).
++   vQuery:query-prepare("preselect EACH " + vBuffer:name + " where " + vWhere + " no-lock").
++   vQuery:query-open().
++   vQuery:get-first().
++
++   do while vBuffer:available:
++      vBufferTT:buffer-create().
++      vBufferTT:buffer-copy(vBuffer).  
++      vQuery:get-next().
++   end.
++   vQuery:query-close().
++   delete object vQuery.
++   delete object vBuffer.
++   delete object vBufferTT.
++ end.
+ 
+ END PROCEDURE.
+ 
+diff --git a/utl/rgds-tbl.i b/utl/rgds-tbl.i
+--- a/utl/rgds-tbl.i
++++ b/utl/rgds-tbl.i
+@@ -19,8 +19,7 @@ Creation date: 12/04/07
+ define variable vss-include-info{&vssseq} as character format "x(65)" no-undo initial "@(#)$Workfile$ $Revision$".
+ 
+ &glob TABLE-RGDS_IGNORE "~
+-shift-diff~
+-,shift-period~
++shift-period~
+ ":U
+ 
+ &glob TABLE-RGDS_SPECIAL "~
+@@ -245,6 +244,7 @@ abc-analysis-gds-obj~
+ ,order-line~
+ ,c-order-line~
+ ,shift-param~
++,shift-diff~
+ ":U
+ 
+ procedure valid-ren-gdsc-tbl-list :

@@ -1,0 +1,31 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  5b4dc06aa0beeacf9ff3615cf43d50f567d79482
+refs #DEVBO-811 Доработка отчета ТУ и Суточного отчета #BTS-2795
+При нажатии "Получить отчеты с касс" происходит опрос касс с которых снят признак активности (выключены).
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-811
+https://msk-exp-jira.expertek.local/browse/ZI-971
+https://msk-exp-jira.expertek.local/browse/BTS-2795
+
+diff --git a/str/get-repf.p b/str/get-repf.p
+--- a/str/get-repf.p
++++ b/str/get-repf.p
+@@ -233,7 +233,7 @@ define variable v-spl-obj-cash-name as c
+ FOR EACH ub.cash-desk NO-LOCK WHERE
+     ub.cash-desk.db-num = g#db-num and
+     ub.cash-desk.obj-code = p-obj-code AND
+-    ub.cash-desk.cash-on
++    ub.cash-desk.cash-on = yes
+     BREAK
+     By ub.cash-desk.pos-type
+     with frame a :
+@@ -436,7 +436,7 @@ v-save-file-name = substitute("&1get-cd.
+ if v-view-log and p-auto = 0 then 
+ do:
+     message
+-        "!!!При получении данных с касс произвошли ошибки!!!" skip
++        "!!!При получении данных с касс произошли ошибки!!!" skip
+         "По завершении сообщения об ошибках будут сохранены в файле" skip
+         v-save-file-name  
+         view-as alert-box error .

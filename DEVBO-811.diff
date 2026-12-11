@@ -1,0 +1,134 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  1c5e4a2de3d459bb59867aac4788f5c5da423df3
+refs #DEVBO-811 Доработка отчета ТУ и Суточного отчета
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-811
+https://msk-exp-jira.expertek.local/browse/ZI-971
+
+diff --git a/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls b/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
+--- a/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
++++ b/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
+@@ -93,15 +93,19 @@ class ibs.th.bge.1crn.subjects.exp-chkSl
+             and buf_chk-slip-head.slip-dt  = datetime(oldbh:buffer-field( "slip-dt":U  ):buffer-value ) no-error .
+         sendOldRowid = rowid(buf_chk-slip-head) .        
+     
++        SLIP:
+         for each bf_chk-slip-head no-lock where bf_chk-slip-head.obj-code = buf_chk-slip-head.obj-code and
+-            bf_chk-slip-head.db-num = buf_chk-slip-head.db-num and
++            bf_chk-slip-head.slip-dt >= buf_chk-slip-head.slip-dt and
+             bf_chk-slip-head.is-report = buf_chk-slip-head.is-report and
+-            bf_chk-slip-head.slip-dt > buf_chk-slip-head.slip-dt 
++            bf_chk-slip-head.db-num = buf_chk-slip-head.db-num 
+             /*and
+             bf_chk-slip-head.src_ <> 3 and
+             bf_chk-slip-head.kind <> 3 */
+             :
+         
++            if bf_chk-slip-head.src_ = 2 and bf_chk-slip-head.kind = 1002
++            then next SLIP.
++                
+             report-json = "" .
+             report-txt = "" .
+             for each bf_chk-slip-string no-lock
+diff --git a/str/get-chk-Report.p b/str/get-chk-Report.p
+--- a/str/get-chk-Report.p
++++ b/str/get-chk-Report.p
+@@ -367,27 +367,31 @@ end.
+   define variable slip-dt as character no-undo .
+   define buffer buf_chk-slip-head for ub.chk-slip-head .
+ 
+-      if m-time = "0" then slip-dt = string(01/01/1900) . else slip-dt = string(fConvetDateTime(m-time)) .
+-      
+-        find first buf_chk-slip-head no-lock where buf_chk-slip-head.db-num = g#db-num and
+-          buf_chk-slip-head.obj-code = p-obj-code and
+-          buf_chk-slip-head.is-report = 1 and
+-          buf_chk-slip-head.slip-dt >= datetime(slip-dt) no-error .
+-          if available (buf_chk-slip-head) then do:
+-        run bge\send1cerp.p (parparentproc,
+-            this-procedure,
+-            this-procedure,
+-            "chkSlipHead",
+-            (buffer buf_chk-slip-head:handle),
+-            ?,                       
+-            ?) no-error.
+-        if  error-status:error then 
+-        do: 
+-            message return-value
+-                view-as alert-box.  
+-            return .
+-        end.          
+-    end.  
++  if m-time = "0" then slip-dt = string(01/01/1900) . else slip-dt = string(fConvetDateTime(m-time)) .
++
++  find first buf_chk-slip-head no-lock where buf_chk-slip-head.db-num = g#db-num and
++             buf_chk-slip-head.obj-code = p-obj-code and
++             buf_chk-slip-head.is-report = 1 and
++             buf_chk-slip-head.slip-dt >= datetime(slip-dt) and
++             buf_chk-slip-head.src_ <> 2 and 
++             buf_chk-slip-head.kind <> 1002 no-error .
++         
++  if available (buf_chk-slip-head) then do:
++    run bge\send1cerp.p (parparentproc,
++        this-procedure,
++        this-procedure,
++        "chkSlipHead",
++        (buffer buf_chk-slip-head:handle),
++        ?,                       
++        ?) 
++    no-error.
++    if  error-status:error then 
++    do: 
++      message return-value
++              view-as alert-box.  
++      return .
++    end.          
++  end.  
+ end procedure.
+ 
+ procedure pGetLastTStamp:
+diff --git a/str/rep-slips.w b/str/rep-slips.w
+--- a/str/rep-slips.w
++++ b/str/rep-slips.w
+@@ -113,6 +113,8 @@ function func-kind returns character
+             return "Отчет по товарам" .
+         when 10 then 
+             return "Сменный отчет АСУ Заправщик" .
++        when 1002 then 
++            return "Отчет ТУ промежуточный" .
+         otherwise 
+         return " - " .
+     end case .
+@@ -156,12 +158,13 @@ DEFINE BUTTON b-print1
+     SIZE 17 BY 1.13
+     BGCOLOR 8 .
+ 
+-DEFINE VARIABLE v-kind     AS INTEGER FORMAT ">>9":U INITIAL 0 
++DEFINE VARIABLE v-kind     AS INTEGER FORMAT ">>>9":U INITIAL 0 
+     LABEL "Тип" 
+     VIEW-AS COMBO-BOX INNER-LINES 6
+     LIST-ITEM-PAIRS "Все",0,
+     "Z-отчет",1,
+     "Отчет ТУ",2,
++    "Отчет ТУ промежуточный",1002,
+     "Отчет о незавершенных операциях",3,
+     "Финансовый отчет",4,
+     "Отчет по топливу и платежам",5,
+@@ -454,6 +457,7 @@ ON value-changed OF v-src IN FRAME Dialo
+                     Kind_ = "Все" + {&comma-char} + '0':U + {&comma-char} + 
+                         "Z-отчет" + {&comma-char} + '1':U + {&comma-char} + 
+                         "Отчет ТУ" + {&comma-char} + '2':U + {&comma-char} + 
++                        "Отчет ТУ промежуточный" + {&comma-char} + '1002':U  + {&comma-char} +             
+                         "Отчет о незавершенных операциях" + {&comma-char} + '3':U + {&comma-char} +
+                         "Финансовый отчет" + {&comma-char} + '4':U + {&comma-char} + 
+                         "Отчет по топливу и платежам" + {&comma-char} + '5':U + {&comma-char} + 
+@@ -469,7 +473,8 @@ ON value-changed OF v-src IN FRAME Dialo
+                 end.
+             when 2 then 
+                 do:
+-                    Kind_ = "Отчет ТУ" + {&comma-char} + '2':U .             
++                    Kind_ = "Отчет ТУ" + {&comma-char} + '2':U + {&comma-char} + 
++                            "Отчет ТУ промежуточный" + {&comma-char} + '1002':U.             
+                 end.
+             when 3 then 
+                 do:

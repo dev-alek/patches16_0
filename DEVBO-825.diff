@@ -1,0 +1,68 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  c78a9890e8726255cf86f2626b18b6d6b118e5a1
+refs #DEVBO-825 Ошибка "Получение элемента по индексу для значения не определено" при разборе пакета новостей из ТН BTS-2791
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-825
+https://msk-exp-jira.expertek.local/browse/BTS-2791
+
+diff --git a/ibs/th/bge/1crn/subjects/check.cls b/ibs/th/bge/1crn/subjects/check.cls
+--- a/ibs/th/bge/1crn/subjects/check.cls
++++ b/ibs/th/bge/1crn/subjects/check.cls
+@@ -728,6 +728,7 @@ END. /*   if BufHandle:table = "chk-doc"
+        v-ex-Nds = no
+        v-b-code = 0
+        v-gds-qnty = 0
++       v-line-num-promo = 0
+        .
+     if can-find (first buf_chk-gds where buf_chk-gds.doc-code = p-buf_chk-doc.doc-code) then do:
+     insw:start-element ({&tag-section1}) .
+@@ -758,6 +759,7 @@ END. /*   if BufHandle:table = "chk-doc"
+             assign 
+                v-b-code = buf_chk-gds.b-code
+                v-gds-qnty = buf_chk-gds.src-qnty
++               v-line-num-promo = buf_chk-gds.line-num
+                .
+             /* 3. внутри is-petrl.i не используется поле gds-code для поиска товара в goods */
+           end .
+@@ -1147,8 +1149,9 @@ END. /*   if BufHandle:table = "chk-doc"
+                                           p-buf_chk-doc.doc-num2, 
+                                           v-b-code,
+                                           v-gds-qnty,
+-                                          output v-line-num-promo,
+-                                          output v-disc-promo-count).
++                                          p-buf_chk-doc.shift-date,
++                                          p-buf_chk-doc.shift-num,                                          
++                                          output v-disc-promo-count).                                                                                                                               
+     end.    
+     
+     if not can-find (first chk-discnt where chk-discnt.doc-code = p-buf_chk-doc.doc-code
+@@ -1503,7 +1506,8 @@ END. /*   if BufHandle:table = "chk-doc"
+      input p-doc-num2 as character, 
+      input p-b-code as integer,
+      input p-gds-qnty as decimal,
+-     output o-disc-promo-line as integer,
++     input p-shift-date as date, 
++     input p-shift-num as integer,     
+      output o-disc-promo-count as integer ) :
+     
+     define buffer buf2_chk-doc for ub.chk-doc.
+@@ -1521,6 +1525,8 @@ END. /*   if BufHandle:table = "chk-doc"
+          and buf2_chk-doc.chk-type = int({&rcpt-sale})
+          and buf2_chk-doc.chk-num  = int(entry(1,p-doc-num2,":"))
+          and buf2_chk-doc.z-number = int(entry(2,p-doc-num2,":"))
++         and buf2_chk-doc.shift-date = p-shift-date
++         and buf2_chk-doc.shift-num = p-shift-num
+        :
+        /* ищем этот товар в чеке продажи */    
+        find first buf2_chk-gds no-lock where                 
+@@ -1537,8 +1543,7 @@ END. /*   if BufHandle:table = "chk-doc"
+            if avail buf2_chk-discnt
+            then do:
+                assign
+-                 v-promo-id = buf2_chk-discnt.promo-id
+-                 o-disc-promo-line = buf2_chk-gds.line-num
++                 v-promo-id = buf2_chk-discnt.promo-id                 
+                  o-disc-promo-count = if buf2_chk-gds.src-qnty <> -1 * p-gds-qnty then 1 else 0 /* если весь товар вернули, то акция перестала действовать */
+                  .                  
+            end.   

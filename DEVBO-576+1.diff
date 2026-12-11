@@ -1,0 +1,71 @@
+# HG changeset patch
+# User EShklyar
+# Parent  73ee548250fe13f07981ad0a15b602b5b417970a
+refs #DEVBO-576 КОНТРОЛЬНЫЕ ПРОЦЕДУРЫ СО
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-576
+
+diff --git a/str/shiftClosCheckDiff.i b/str/shiftClosCheckDiff.i
+--- a/str/shiftClosCheckDiff.i
++++ b/str/shiftClosCheckDiff.i
+@@ -25,6 +25,7 @@ define buffer bf_place          for ub.p
+ define buffer buf_goods         for ub.goods .
+ define buffer buf_rvs-line-pump for ub.rvs-line-pump .
+ define buffer buf_chk-doc-attr  for ub.chk-doc-attr .
++define buffer bf_chk-doc-attr   for ub.chk-doc-attr .
+ define buffer buf_chk-pay       for ub.chk-pay .
+ define buffer buf_cash-pay      for ub.cash-pay .
+ define buffer buf_susp-chk      for ub.susp-chk .
+@@ -599,28 +600,32 @@ FOR EACH buf_chk-doc
+                         buf_chk-doc-attr.attr-value = "3" or buf_chk-doc-attr.attr-value = "2") no-lock no-error.
+                     IF AVAILABLE buf_chk-doc-attr THEN
+                     DO:
+-                        find first tt-chk-doc where tt-chk-doc.doc-code = buf_chk-doc.doc-code no-error .
+-                        if not available (tt-chk-doc) then
++                        find first bf_chk-doc-attr where buf_chk-doc-attr.doc-code = buf_chk-doc.doc-code
++                            and bf_chk-doc-attr.attr-code = 'CHMgrKey' and bf_chk-doc-attr.attr-value = "1" no-lock no-error .
++                        if available (bf_chk-doc-attr) then 
+                         do:
+-                            create tt-chk-doc.
+-                            assign
+-                                tt-chk-doc.chk-date   = buf_chk-doc.chk-date
+-                                tt-chk-doc.chk-time   = buf_chk-doc.chk-time
+-                                tt-chk-doc.chk-num    = buf_chk-doc.chk-num
+-                                tt-chk-doc.chk-type   = buf_chk-doc.chk-type
+-                                tt-chk-doc.doc-code   = buf_chk-doc.doc-code
+-                                tt-chk-doc.obj-code   = buf_chk-doc.obj-code
+-                                tt-chk-doc.obj-type   = buf_chk-doc.obj-type
+-                                tt-chk-doc.pay-desk   = buf_chk-doc.pay-desk
+-                                tt-chk-doc.shift-date = buf_chk-doc.shift-date
+-                                tt-chk-doc.shift-name = buf_chk-doc.shift-name
+-                                tt-chk-doc.shift-num  = buf_chk-doc.shift-num
+-                                .
++                            find first tt-chk-doc where tt-chk-doc.doc-code = buf_chk-doc.doc-code no-error .
++                            if not available (tt-chk-doc) then
++                            do:
++                                create tt-chk-doc.
++                                assign
++                                    tt-chk-doc.chk-date   = buf_chk-doc.chk-date
++                                    tt-chk-doc.chk-time   = buf_chk-doc.chk-time
++                                    tt-chk-doc.chk-num    = buf_chk-doc.chk-num
++                                    tt-chk-doc.chk-type   = buf_chk-doc.chk-type
++                                    tt-chk-doc.doc-code   = buf_chk-doc.doc-code
++                                    tt-chk-doc.obj-code   = buf_chk-doc.obj-code
++                                    tt-chk-doc.obj-type   = buf_chk-doc.obj-type
++                                    tt-chk-doc.pay-desk   = buf_chk-doc.pay-desk
++                                    tt-chk-doc.shift-date = buf_chk-doc.shift-date
++                                    tt-chk-doc.shift-name = buf_chk-doc.shift-name
++                                    tt-chk-doc.shift-num  = buf_chk-doc.shift-num
++                                    .
++                            end.
++                            if tt-chk-doc.office = "" then tt-chk-doc.office = "полный возврат" .
++                            else tt-chk-doc.office = tt-chk-doc.office + ", полный возврат" .
+                         end.
+-                        if tt-chk-doc.office = "" then tt-chk-doc.office = "полный возврат" .
+-                        else tt-chk-doc.office = tt-chk-doc.office + ", полный возврат" .
+-                    end.
+-                        
++                    end. 
+                 end.
+             end.
+         WHEN integer({&rcpt-trans-cancell}) THEN 

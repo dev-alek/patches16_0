@@ -1,0 +1,888 @@
+# HG changeset patch
+# User DaRuban
+# Parent  d7937a73c57e1ff74d99511948ba36f5ebcafd11
+refs #DEVBO-800 !!! Разработка !!! ЭФ роли пользователей
+глобальные права и меню
+
+diff --git a/gbl/library2.p b/gbl/library2.p
+--- a/gbl/library2.p
++++ b/gbl/library2.p
+@@ -1160,6 +1160,9 @@ procedure usmgrava :
+         .
+         leave check_block . /* --->>>--- */
+       end.
++      
++      /* роли пока глобальные а не в разрезе БД */
++      v-check-db-num = 0.
+ 
+       for each buf_action-post-user-login
+         where buf_action-post-user-login.db-num           = v-check-db-num
+@@ -1173,10 +1176,11 @@ procedure usmgrava :
+             and buf_action-post-menu-group.action-post-code   = buf_action-post-user-login.action-post-code
+             and buf_action-post-menu-group.menu-code          = p-menu-code
+             and buf_action-post-menu-group.menu-group-code    = p-menu-group-code
++           /* Роли глабальны и нет деления на объекты или фирмы
+             and buf_action-post-menu-group.menu-group-context = p-cntxt-level
+             and buf_action-post-menu-group.host-code          = p-cntxt-host-code-obj
+             and buf_action-post-menu-group.obj-type           = p-cntxt-obj-type
+-            and buf_action-post-menu-group.obj-code           = p-cntxt-obj-code
++            and buf_action-post-menu-group.obj-code           = p-cntxt-obj-code */
+           no-error .
+         if available buf_action-post-menu-group
+         then do:
+@@ -1519,7 +1523,7 @@ end.
+ /*----------------------------------*/
+       /* проверка прав, заданных в соответвстии с должностью */
+       for each buf_action-post-user-login
+-        where buf_action-post-user-login.db-num           = v-check-db-num
++        where buf_action-post-user-login.db-num           = 0 /* v-check-db-num */
+           and buf_action-post-user-login.action-head-code = p-action-head-code
+           and buf_action-post-user-login.user-id          = v-check-user-id
+       on error undo, return error return-value
+@@ -1807,84 +1811,11 @@ procedure chk-acps :
+         leave check_block . /* --->>>--- */
+       end.
+ 
+-
+-      case p-action-context
+-      :
+-        when {&cntxt-global}
+-        then do:
+-          /* производится анализ групп, привязанных к роли глобально */
+-          for each buf_action-post-role no-lock
++         for each buf_action-post-role no-lock
+             where buf_action-post-role.db-num              = p-db-num
+               and buf_action-post-role.action-head-code    = p-action-head-code
+               and buf_action-post-role.action-post-code    = p-action-post-code
+-              and buf_action-post-role.action-role-context = {&cntxt-global}
+-          on error undo, return error return-value
+-          :
+-            find first buf_action-role-item no-lock
+-              where buf_action-role-item.db-num           = p-db-num
+-                and buf_action-role-item.action-head-code = p-action-head-code
+-                and buf_action-role-item.action-role-code = buf_action-post-role.action-role-code
+-                and buf_action-role-item.action-item-code = buf_action-item.action-item-code
+-              no-error .
+-              /* !!! */
+-            if available buf_action-role-item
+-            then do:
+-              assign
+-                p-ok            = true
+-                v-error-message = '':U
+-              .
+-              leave check_block . /* --->>>--- */
+-            end.
+-          end.
+-
+-          assign
+-            p-ok            = false
+-            v-error-message = substitute('Для роли &1 &2 &3 (&4 &5) недоступно право &6 &7 (без привязки)'
+-                                        ,p-db-num
+-                                        ,p-action-head-code
+-                                        ,p-action-post-code
+-                                        ,buf_action-post.action-post-name
+-                                        ,buf_action-post.action-post-description
+-                                        ,buf_action-item.action-item-id
+-                                        ,buf_action-item.action-item-description
+-                                        )
+-          .
+-          leave check_block . /* --->>>--- */
+-        end.
+-        when {&cntxt-firm}
+-        then do:
+-          /* производится анализ групп, привязанных к роли по фирме */
+-          for each buf_action-post-role no-lock
+-            where buf_action-post-role.db-num              = p-db-num
+-              and buf_action-post-role.action-head-code    = p-action-head-code
+-              and buf_action-post-role.action-post-code    = p-action-post-code
+-              and buf_action-post-role.action-role-context = {&cntxt-firm}
+-              and buf_action-post-role.host-code           = p-host-code
+-          on error undo, return error return-value
+-          :
+-            find first buf_action-role-item no-lock
+-              where buf_action-role-item.db-num           = p-db-num
+-                and buf_action-role-item.action-head-code = p-action-head-code
+-                and buf_action-role-item.action-role-code = buf_action-post-role.action-role-code
+-                and buf_action-role-item.action-item-code = buf_action-item.action-item-code
+-              no-error .
+-              /* !!! */
+-            if available buf_action-role-item
+-            then do:
+-              assign
+-                p-ok            = true
+-                v-error-message = '':U
+-              .
+-              leave check_block . /* --->>>--- */
+-            end.
+-          end.
+-
+-          /* производится анализ групп, привязанных к роли глобально */
+-          for each buf_action-post-role no-lock
+-            where buf_action-post-role.db-num              = p-db-num
+-              and buf_action-post-role.action-head-code    = p-action-head-code
+-              and buf_action-post-role.action-post-code    = p-action-post-code
+-              and buf_action-post-role.action-role-context = {&cntxt-global}
++              and buf_action-post-role.action-role-context = ""
+           on error undo, return error return-value
+           :
+             find first buf_action-role-item no-lock
+@@ -1904,124 +1835,220 @@ procedure chk-acps :
+             end.
+           end.
+ 
+-          assign
+-            p-ok            = false
+-            v-error-message = substitute('Для роли &1 &2 &3 (&4 &5) недоступно право &6 &7'
+-                                        ,p-db-num
+-                                        ,p-action-head-code
+-                                        ,p-action-post-code
+-                                        ,buf_action-post.action-post-name
+-                                        ,buf_action-post.action-post-description
+-                                        ,buf_action-item.action-item-id
+-                                        ,buf_action-item.action-item-description
+-                                        )
+-          .
+-          leave check_block . /* --->>>--- */
+-        end.
+-        when {&cntxt-object}
+-        then do:
+-          /* производится анализ групп, привязанных к роли по объекту */
+-          for each buf_action-post-role no-lock
+-            where buf_action-post-role.db-num              = p-db-num
+-              and buf_action-post-role.action-head-code    = p-action-head-code
+-              and buf_action-post-role.action-post-code    = p-action-post-code
+-              and buf_action-post-role.action-role-context = {&cntxt-object}
+-              and buf_action-post-role.obj-type            = p-obj-type
+-              and buf_action-post-role.obj-code            = p-obj-code
+-          on error undo, return error return-value
+-          :
+-            find first buf_action-role-item no-lock
+-              where buf_action-role-item.db-num           = p-db-num
+-                and buf_action-role-item.action-head-code = p-action-head-code
+-                and buf_action-role-item.action-role-code = buf_action-post-role.action-role-code
+-                and buf_action-role-item.action-item-code = buf_action-item.action-item-code
+-              no-error .
+-              /* !!! */
+-            if available buf_action-role-item
+-            then do:
+-              assign
+-                p-ok            = true
+-                v-error-message = '':U
+-              .
+-              leave check_block . /* --->>>--- */
+-            end.
+-          end.
+-
+-          /* производится анализ групп, привязанных к роли по фирме */
+-          for each buf_action-post-role no-lock
+-            where buf_action-post-role.db-num              = p-db-num
+-              and buf_action-post-role.action-head-code    = p-action-head-code
+-              and buf_action-post-role.action-post-code    = p-action-post-code
+-              and buf_action-post-role.action-role-context = {&cntxt-firm}
+-              and buf_action-post-role.host-code           = p-host-code
+-          on error undo, return error return-value
+-          :
+-            find first buf_action-role-item no-lock
+-              where buf_action-role-item.db-num           = p-db-num
+-                and buf_action-role-item.action-head-code = p-action-head-code
+-                and buf_action-role-item.action-role-code = buf_action-post-role.action-role-code
+-                and buf_action-role-item.action-item-code = buf_action-item.action-item-code
+-              no-error .
+-              /* !!! */
+-            if available buf_action-role-item
+-            then do:
+-              assign
+-                p-ok            = true
+-                v-error-message = '':U
+-              .
+-              leave check_block . /* --->>>--- */
+-            end.
+-          end.
+-
+-          /* производится анализ групп, привязанных к роли глобально */
+-          for each buf_action-post-role no-lock
+-            where buf_action-post-role.db-num              = p-db-num
+-              and buf_action-post-role.action-head-code    = p-action-head-code
+-              and buf_action-post-role.action-post-code    = p-action-post-code
+-              and buf_action-post-role.action-role-context = {&cntxt-global}
+-          on error undo, return error return-value
+-          :
+-            find first buf_action-role-item no-lock
+-              where buf_action-role-item.db-num           = p-db-num
+-                and buf_action-role-item.action-head-code = p-action-head-code
+-                and buf_action-role-item.action-role-code = buf_action-post-role.action-role-code
+-                and buf_action-role-item.action-item-code = buf_action-item.action-item-code
+-              no-error .
+-              /* !!! */
+-            if available buf_action-role-item
+-            then do:
+-              assign
+-                p-ok            = true
+-                v-error-message = '':U
+-              .
+-              leave check_block . /* --->>>--- */
+-            end.
+-          end.
+-
+-          assign
+-            p-ok            = false
+-            v-error-message = substitute('Для роли &1 &2 &3 (&4 &5) недоступно право &6 &7  (без привязки)'
+-                                        ,p-db-num
+-                                        ,p-action-head-code
+-                                        ,p-action-post-code
+-                                        ,buf_action-post.action-post-name
+-                                        ,buf_action-post.action-post-description
+-                                        ,buf_action-item.action-item-id
+-                                        ,buf_action-item.action-item-description
+-                                        )
+-          .
+-          leave check_block . /* --->>>--- */
+-        end.
+-        otherwise do:
+-          assign
+-            p-ok            = false
+-            v-error-message = substitute('Внутренняя ошибка. Неизвестное значение привязки &1'
+-                                        ,p-action-context
+-                                        )
+-          .
+-          leave check_block . /* --->>>--- */
+-        end.
+-      end.
++/*      case p-action-context                                                                                */
++/*      :                                                                                                    */
++/*        when {&cntxt-global}                                                                               */
++/*        then do:                                                                                           */
++/*          /* производится анализ групп, привязанных к роли глобально */                                    */
++/*          for each buf_action-post-role no-lock                                                            */
++/*            where buf_action-post-role.db-num              = p-db-num                                      */
++/*              and buf_action-post-role.action-head-code    = p-action-head-code                            */
++/*              and buf_action-post-role.action-post-code    = p-action-post-code                            */
++/*              and buf_action-post-role.action-role-context = {&cntxt-global}                               */
++/*          on error undo, return error return-value                                                         */
++/*          :                                                                                                */
++/*            find first buf_action-role-item no-lock                                                        */
++/*              where buf_action-role-item.db-num           = p-db-num                                       */
++/*                and buf_action-role-item.action-head-code = p-action-head-code                             */
++/*                and buf_action-role-item.action-role-code = buf_action-post-role.action-role-code          */
++/*                and buf_action-role-item.action-item-code = buf_action-item.action-item-code               */
++/*              no-error .                                                                                   */
++/*              /* !!! */                                                                                    */
++/*            if available buf_action-role-item                                                              */
++/*            then do:                                                                                       */
++/*              assign                                                                                       */
++/*                p-ok            = true                                                                     */
++/*                v-error-message = '':U                                                                     */
++/*              .                                                                                            */
++/*              leave check_block . /* --->>>--- */                                                          */
++/*            end.                                                                                           */
++/*          end.                                                                                             */
++/*                                                                                                           */
++/*          assign                                                                                           */
++/*            p-ok            = false                                                                        */
++/*            v-error-message = substitute('Для роли &1 &2 &3 (&4 &5) недоступно право &6 &7 (без привязки)' */
++/*                                        ,p-db-num                                                          */
++/*                                        ,p-action-head-code                                                */
++/*                                        ,p-action-post-code                                                */
++/*                                        ,buf_action-post.action-post-name                                  */
++/*                                        ,buf_action-post.action-post-description                           */
++/*                                        ,buf_action-item.action-item-id                                    */
++/*                                        ,buf_action-item.action-item-description                           */
++/*                                        )                                                                  */
++/*          .                                                                                                */
++/*          leave check_block . /* --->>>--- */                                                              */
++/*        end.                                                                                               */
++/*        when {&cntxt-firm}                                                                                 */
++/*        then do:                                                                                           */
++/*          /* производится анализ групп, привязанных к роли по фирме */                                     */
++/*          for each buf_action-post-role no-lock                                                            */
++/*            where buf_action-post-role.db-num              = p-db-num                                      */
++/*              and buf_action-post-role.action-head-code    = p-action-head-code                            */
++/*              and buf_action-post-role.action-post-code    = p-action-post-code                            */
++/*              and buf_action-post-role.action-role-context = {&cntxt-firm}                                 */
++/*              and buf_action-post-role.host-code           = p-host-code                                   */
++/*          on error undo, return error return-value                                                         */
++/*          :                                                                                                */
++/*            find first buf_action-role-item no-lock                                                        */
++/*              where buf_action-role-item.db-num           = p-db-num                                       */
++/*                and buf_action-role-item.action-head-code = p-action-head-code                             */
++/*                and buf_action-role-item.action-role-code = buf_action-post-role.action-role-code          */
++/*                and buf_action-role-item.action-item-code = buf_action-item.action-item-code               */
++/*              no-error .                                                                                   */
++/*              /* !!! */                                                                                    */
++/*            if available buf_action-role-item                                                              */
++/*            then do:                                                                                       */
++/*              assign                                                                                       */
++/*                p-ok            = true                                                                     */
++/*                v-error-message = '':U                                                                     */
++/*              .                                                                                            */
++/*              leave check_block . /* --->>>--- */                                                          */
++/*            end.                                                                                           */
++/*          end.                                                                                             */
++/*                                                                                                           */
++/*          /* производится анализ групп, привязанных к роли глобально */                                    */
++/*          for each buf_action-post-role no-lock                                                            */
++/*            where buf_action-post-role.db-num              = p-db-num                                      */
++/*              and buf_action-post-role.action-head-code    = p-action-head-code                            */
++/*              and buf_action-post-role.action-post-code    = p-action-post-code                            */
++/*              and buf_action-post-role.action-role-context = {&cntxt-global}                               */
++/*          on error undo, return error return-value                                                         */
++/*          :                                                                                                */
++/*            find first buf_action-role-item no-lock                                                        */
++/*              where buf_action-role-item.db-num           = p-db-num                                       */
++/*                and buf_action-role-item.action-head-code = p-action-head-code                             */
++/*                and buf_action-role-item.action-role-code = buf_action-post-role.action-role-code          */
++/*                and buf_action-role-item.action-item-code = buf_action-item.action-item-code               */
++/*              no-error .                                                                                   */
++/*              /* !!! */                                                                                    */
++/*            if available buf_action-role-item                                                              */
++/*            then do:                                                                                       */
++/*              assign                                                                                       */
++/*                p-ok            = true                                                                     */
++/*                v-error-message = '':U                                                                     */
++/*              .                                                                                            */
++/*              leave check_block . /* --->>>--- */                                                          */
++/*            end.                                                                                           */
++/*          end.                                                                                             */
++/*                                                                                                           */
++/*          assign                                                                                           */
++/*            p-ok            = false                                                                        */
++/*            v-error-message = substitute('Для роли &1 &2 &3 (&4 &5) недоступно право &6 &7'                */
++/*                                        ,p-db-num                                                          */
++/*                                        ,p-action-head-code                                                */
++/*                                        ,p-action-post-code                                                */
++/*                                        ,buf_action-post.action-post-name                                  */
++/*                                        ,buf_action-post.action-post-description                           */
++/*                                        ,buf_action-item.action-item-id                                    */
++/*                                        ,buf_action-item.action-item-description                           */
++/*                                        )                                                                  */
++/*          .                                                                                                */
++/*          leave check_block . /* --->>>--- */                                                              */
++/*        end.                                                                                               */
++/*        when {&cntxt-object}                                                                               */
++/*        then do:                                                                                           */
++/*          /* производится анализ групп, привязанных к роли по объекту */                                   */
++/*          for each buf_action-post-role no-lock                                                            */
++/*            where buf_action-post-role.db-num              = p-db-num                                      */
++/*              and buf_action-post-role.action-head-code    = p-action-head-code                            */
++/*              and buf_action-post-role.action-post-code    = p-action-post-code                            */
++/*              and buf_action-post-role.action-role-context = {&cntxt-object}                               */
++/*              and buf_action-post-role.obj-type            = p-obj-type                                    */
++/*              and buf_action-post-role.obj-code            = p-obj-code                                    */
++/*          on error undo, return error return-value                                                         */
++/*          :                                                                                                */
++/*            find first buf_action-role-item no-lock                                                        */
++/*              where buf_action-role-item.db-num           = p-db-num                                       */
++/*                and buf_action-role-item.action-head-code = p-action-head-code                             */
++/*                and buf_action-role-item.action-role-code = buf_action-post-role.action-role-code          */
++/*                and buf_action-role-item.action-item-code = buf_action-item.action-item-code               */
++/*              no-error .                                                                                   */
++/*              /* !!! */                                                                                    */
++/*            if available buf_action-role-item                                                              */
++/*            then do:                                                                                       */
++/*              assign                                                                                       */
++/*                p-ok            = true                                                                     */
++/*                v-error-message = '':U                                                                     */
++/*              .                                                                                            */
++/*              leave check_block . /* --->>>--- */                                                          */
++/*            end.                                                                                           */
++/*          end.                                                                                             */
++/*                                                                                                           */
++/*          /* производится анализ групп, привязанных к роли по фирме */                                     */
++/*          for each buf_action-post-role no-lock                                                            */
++/*            where buf_action-post-role.db-num              = p-db-num                                      */
++/*              and buf_action-post-role.action-head-code    = p-action-head-code                            */
++/*              and buf_action-post-role.action-post-code    = p-action-post-code                            */
++/*              and buf_action-post-role.action-role-context = {&cntxt-firm}                                 */
++/*              and buf_action-post-role.host-code           = p-host-code                                   */
++/*          on error undo, return error return-value                                                         */
++/*          :                                                                                                */
++/*            find first buf_action-role-item no-lock                                                        */
++/*              where buf_action-role-item.db-num           = p-db-num                                       */
++/*                and buf_action-role-item.action-head-code = p-action-head-code                             */
++/*                and buf_action-role-item.action-role-code = buf_action-post-role.action-role-code          */
++/*                and buf_action-role-item.action-item-code = buf_action-item.action-item-code               */
++/*              no-error .                                                                                   */
++/*              /* !!! */                                                                                    */
++/*            if available buf_action-role-item                                                              */
++/*            then do:                                                                                       */
++/*              assign                                                                                       */
++/*                p-ok            = true                                                                     */
++/*                v-error-message = '':U                                                                     */
++/*              .                                                                                            */
++/*              leave check_block . /* --->>>--- */                                                          */
++/*            end.                                                                                           */
++/*          end.                                                                                             */
++/*                                                                                                           */
++/*          /* производится анализ групп, привязанных к роли глобально */                                    */
++/*          for each buf_action-post-role no-lock                                                            */
++/*            where buf_action-post-role.db-num              = p-db-num                                      */
++/*              and buf_action-post-role.action-head-code    = p-action-head-code                            */
++/*              and buf_action-post-role.action-post-code    = p-action-post-code                            */
++/*              and buf_action-post-role.action-role-context = {&cntxt-global}                               */
++/*          on error undo, return error return-value                                                         */
++/*          :                                                                                                */
++/*            find first buf_action-role-item no-lock                                                        */
++/*              where buf_action-role-item.db-num           = p-db-num                                       */
++/*                and buf_action-role-item.action-head-code = p-action-head-code                             */
++/*                and buf_action-role-item.action-role-code = buf_action-post-role.action-role-code          */
++/*                and buf_action-role-item.action-item-code = buf_action-item.action-item-code               */
++/*              no-error .                                                                                   */
++/*              /* !!! */                                                                                    */
++/*            if available buf_action-role-item                                                              */
++/*            then do:                                                                                       */
++/*              assign                                                                                       */
++/*                p-ok            = true                                                                     */
++/*                v-error-message = '':U                                                                     */
++/*              .                                                                                            */
++/*              leave check_block . /* --->>>--- */                                                          */
++/*            end.                                                                                           */
++/*          end.                                                                                             */
++/*                                                                                                           */
++/*          assign                                                                                           */
++/*            p-ok            = false                                                                        */
++/*            v-error-message = substitute('Для роли &1 &2 &3 (&4 &5) недоступно право &6 &7  (без привязки)'*/
++/*                                        ,p-db-num                                                          */
++/*                                        ,p-action-head-code                                                */
++/*                                        ,p-action-post-code                                                */
++/*                                        ,buf_action-post.action-post-name                                  */
++/*                                        ,buf_action-post.action-post-description                           */
++/*                                        ,buf_action-item.action-item-id                                    */
++/*                                        ,buf_action-item.action-item-description                           */
++/*                                        )                                                                  */
++/*          .                                                                                                */
++/*          leave check_block . /* --->>>--- */                                                              */
++/*        end.                                                                                               */
++/*        otherwise do:                                                                                      */
++/*          assign                                                                                           */
++/*            p-ok            = false                                                                        */
++/*            v-error-message = substitute('Внутренняя ошибка. Неизвестное значение привязки &1'             */
++/*                                        ,p-action-context                                                  */
++/*                                        )                                                                  */
++/*          .                                                                                                */
++/*          leave check_block . /* --->>>--- */                                                              */
++/*        end.                                                                                               */
++/*      end.                                                                                                 */
+ 
+       /* право не было разрешено, а значит оно для роли недоступно */
+       assign
+diff --git a/nws/call-nws.i b/nws/call-nws.i
+--- a/nws/call-nws.i
++++ b/nws/call-nws.i
+@@ -150,6 +150,12 @@ define variable v-0-rdb-not-news as char
+ ,cashbook~
+ ,cashbookattr~
+ ,c-marking~
++,action-post~
++,action-post-user-login~
++,action-post-host~
++,action-post-role~
++,action-post-obj~
++,action-post-menu-group~
+ ":U.
+ 
+ 
+@@ -283,14 +289,8 @@ define variable v-rdb-0-not-news as char
+ ,cd-plu~
+ ,c-cd-plu~
+ ,user-context-history~
+-,action-post~
+-,action-post-user-login~
+-,action-post-host~
+-,action-post-role~
+ ,menu-user~
+ ,menu-user-call~
+-,action-post-menu-group~
+-,action-post-obj~
+ ,user-window-attr~
+ ,rpt-option~
+ ,c-wth-ser~
+@@ -310,6 +310,7 @@ define variable v-rdb-0-not-news as char
+ ,chk-slip-head~
+ ,chk-slip-string~
+ ,cash-param-hist~
++,action-post-user-login~
+ ,shift-diff~
+ ":U.
+ 
+diff --git a/nws/imp-cmd.p b/nws/imp-cmd.p
+--- a/nws/imp-cmd.p
++++ b/nws/imp-cmd.p
+@@ -1514,6 +1514,7 @@ on endkey undo, return error substitute(
+             or when {&table_PromoGift}
+             or when {&table_PromoObject}
+             or when {&table_cash-param-hist}
++            or when {&table_action-post-menu-group}
+             then do:
+               run nws/del-rec.p
+                 ( input v-key-rec
+diff --git a/str/actnrole.w b/str/actnrole.w
+--- a/str/actnrole.w
++++ b/str/actnrole.w
+@@ -8,11 +8,11 @@
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
+ /*
+ 
+-$Revision$
+-$Author$
+-$Date$
+-$Workfile$
+-$Archive$
++$Revision: 4886e87b5a2b, 3129, rls $
++$Author: DRuban $
++$Date: 2022/12/27 12:54:23 $
++$Workfile: actnrole.w $
++$Archive: str/actnrole.w $
+ 
+ Справочник групп прав
+ 
+@@ -37,11 +37,14 @@ define OUTPUT parameter       p-action-r
+ define INPUT-OUTPUT parameter p-rid-list         as character     no-undo .
+ define INPUT  parameter       p-db-num           as integer       no-undo .
+ 
+-define variable vss-revision    as character no-undo init "$Revision$":U .
+-define variable vss-author      as character no-undo init "$Author$":U .
+-define variable vss-date        as character no-undo init "$Date$":U .
+-define variable vss-workfile    as character no-undo init "$Workfile$":U .
+-define variable vss-archive     as character no-undo init "$Archive$":U .
++/* роли пока глобальные а не в разрезе БД */
++p-db-num = 0.
++
++define variable vss-revision    as character no-undo init "$Revision: 4886e87b5a2b, 3129, rls $":U .
++define variable vss-author      as character no-undo init "$Author: DRuban $":U .
++define variable vss-date        as character no-undo init "$Date: 2022/12/27 12:54:23 $":U .
++define variable vss-workfile    as character no-undo init "$Workfile: actnrole.w $":U .
++define variable vss-archive     as character no-undo init "$Archive: str/actnrole.w $":U .
+ define variable vss-description as character no-undo init "Справочник групп прав".
+ { cmp/vssrevis.i }
+ { cmp/str-glbl.i }
+diff --git a/str/actnroles.w b/str/actnroles.w
+--- a/str/actnroles.w
++++ b/str/actnroles.w
+@@ -157,6 +157,7 @@ ON CHOOSE OF b-rights IN FRAME Dialog-Frame /* Права */
+    DO:
+         if available action-post then
+             run str/arole-right.w ( input parparentproc
++                                  , input if  v-cntxt-db-num eq 0 then p-bttns else ""
+                                   , input action-post.db-num
+                                   , input action-post.action-head-code
+                                   , input action-post.action-post-code
+@@ -175,6 +176,7 @@ ON CHOOSE OF b-menu IN FRAME Dialog-Frame /* Меню */
+  DO:
+         if available action-post then
+             run str/arole-menu.w ( input parparentproc
++                                 , input if  v-cntxt-db-num eq 0 then p-bttns else ""
+                                  , input action-post.db-num
+                                  , input action-post.action-head-code
+                                  , input action-post.action-post-code
+@@ -473,9 +475,9 @@ PROCEDURE post_enable_UI :
+     ENABLE
+         b-quit
+         b-rights   
+-        WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
++       /* WHEN  (lookup  ( "b-add" , p-bttns) > 0 ) */
+         b-menu   
+-        WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
++      /*  WHEN  (lookup  ( "b-add" , p-bttns) > 0 ) */
+         browse-action-role
+         WITH FRAME Dialog-Frame.
+     { gbl/chk-actg.i
+@@ -493,7 +495,7 @@ PROCEDURE post_enable_UI :
+       FALSE
+       v-ok
+     }
+-    if v-ok = FALSE or 
++    /* if v-ok = FALSE or 
+       (v-on-gbl and v-cntxt-db-num <> 0)
+         then 
+     do:
+@@ -502,7 +504,7 @@ PROCEDURE post_enable_UI :
+             b-menu
+             
+             WITH FRAME Dialog-Frame.
+-    end.
++    end. */
+ 
+     VIEW FRAME Dialog-Frame.
+     {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
+diff --git a/str/arole-menu.w b/str/arole-menu.w
+--- a/str/arole-menu.w
++++ b/str/arole-menu.w
+@@ -13,6 +13,7 @@
+ /* Parameters Definitions ---                                           */
+ 
+ DEFINE INPUT PARAMETER parparentproc       AS WIDGET-HANDLE NO-UNDO.
++define input parameter p-bttns             as character     no-undo .
+ DEFINE INPUT PARAMETER p-db-num            AS INTEGER       NO-UNDO.
+ DEFINE INPUT PARAMETER p-action-head-code  AS INTEGER       NO-UNDO.
+ DEFINE INPUT PARAMETER p-action-post-code  AS INTEGER       NO-UNDO.
+@@ -303,9 +304,12 @@ PROCEDURE post_enable_UI :
+         WITH FRAME Dialog-Frame.
+     ENABLE
+         b-ok
++        WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
+         b-cancel
+         b-add-menu
++        WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
+         b-del-menu
++        WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
+         browse-menu
+         WITH FRAME Dialog-Frame.
+     VIEW FRAME Dialog-Frame.
+diff --git a/str/arole-right.w b/str/arole-right.w
+--- a/str/arole-right.w
++++ b/str/arole-right.w
+@@ -13,6 +13,7 @@
+ /* Parameters Definitions ---                                           */
+ 
+ DEFINE INPUT PARAMETER parparentproc       AS WIDGET-HANDLE NO-UNDO.
++define input parameter p-bttns             as character     no-undo .
+ DEFINE INPUT PARAMETER p-db-num            AS INTEGER       NO-UNDO.
+ DEFINE INPUT PARAMETER p-action-head-code  AS INTEGER       NO-UNDO.
+ DEFINE INPUT PARAMETER p-action-post-code  AS INTEGER       NO-UNDO.
+@@ -390,9 +391,12 @@ PROCEDURE post_enable_UI :
+         WITH FRAME Dialog-Frame.
+     ENABLE
+         b-ok
++        WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
+         b-cancel
+         b-add-rights
++        WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
+         b-del-rights
++        WHEN  (lookup  ( "b-add" , p-bttns) > 0 )
+         browse-rights
+         browse-menu
+         WITH FRAME Dialog-Frame.
+diff --git a/str/arole-user.w b/str/arole-user.w
+--- a/str/arole-user.w
++++ b/str/arole-user.w
+@@ -19,6 +19,9 @@ DEFINE INPUT  PARAMETER p-user-id       
+ DEFINE INPUT  PARAMETER p-user-name        AS CHARACTER     NO-UNDO.
+ DEFINE OUTPUT PARAMETER p-changed          AS LOGICAL       NO-UNDO.
+ 
++/* роли пока глобальные а не в разрезе БД */
++p-db-num = 0.
++
+ define variable vss-revision    as character no-undo init "":U .
+ define variable vss-author      as character no-undo init "":U .
+ define variable vss-date        as character no-undo init "":U .
+diff --git a/trg/acpmngrd.p b/trg/acpmngrd.p
+--- a/trg/acpmngrd.p
++++ b/trg/acpmngrd.p
+@@ -18,8 +18,8 @@ Creation date: 07/16/07
+ Дата создания: 04/05/06
+ 
+ */
+-
+-trigger procedure for delete of ub.action-post-menu-group .
++&scoped-define main-tbl action-post-menu-group
++trigger procedure for delete of ub.{&main-tbl}.
+ 
+ define variable vss-revision    as character no-undo init "$Revision$":U .
+ define variable vss-author      as character no-undo init "$Author$":U .
+@@ -27,13 +27,13 @@ define variable vss-date        as chara
+ define variable vss-workfile    as character no-undo init "$Workfile$":U .
+ define variable vss-archive     as character no-undo init "$Archive$":U .
+ define variable vss-description as character no-undo init "Триггер на удаление таблицы action-post-menu-group".
+-{ cmp/vssrevis.i }
+-{ cmp/trg-def.i  }
+-
++{ trg\trghistnws.i &nws = true &del = true &nobufhist = true}
+ main-block:
+-do transaction
++do
+ on error undo, return error return-value
+ :
++
++
+     if g#oxml = yes
+     then do:
+     run str/calloxml.p (
+diff --git a/trg/acpmngrw.p b/trg/acpmngrw.p
+--- a/trg/acpmngrw.p
++++ b/trg/acpmngrw.p
+@@ -18,8 +18,11 @@ Creation date: 07/16/07
+ Дата создания: 04/05/06
+ 
+ */
+-
+-trigger procedure for write of ub.action-post-menu-group old buffer old-action-post-menu-group .
++&scoped-define main-tbl action-post-menu-group
++trigger procedure for write of ub.{&main-tbl}
++  new buffer new-{&main-tbl}
++  old buffer old-{&main-tbl}
++.
+ 
+ define variable vss-revision    as character no-undo init "$Revision$":U .
+ define variable vss-author      as character no-undo init "$Author$":U .
+@@ -27,19 +30,18 @@ define variable vss-date        as chara
+ define variable vss-workfile    as character no-undo init "$Workfile$":U .
+ define variable vss-archive     as character no-undo init "$Archive$":U .
+ define variable vss-description as character no-undo init "Триггер на запись таблицы action-post-menu-group".
+-{ cmp/vssrevis.i }
+-{ cmp/trg-def.i  }
+-
++{ trg\trghistnws.i &nws = true &nobufhist = true}
+ main-block:
+-do transaction
++do 
+ on error undo, return error return-value
+ :
++
+     if g#oxml = yes
+     then do:
+     run str/calloxml.p (
+           input {&nwsdochs_action_update}
+         , input {&table_action-post-menu-group}
+-        , input ( buffer ub.action-post-menu-group:handle )
++        , input ( buffer ub.new-{&main-tbl}:handle )
+     ) no-error.
+     if error-status :error
+     then do:
+diff --git a/utl/import-users.p b/utl/import-users.p
+--- a/utl/import-users.p
++++ b/utl/import-users.p
+@@ -109,11 +109,23 @@ end.
+ 
+ /*-------------------*/
+ run waitfram-show in this-procedure ("Чтение файла...").
++define variable mFileName as character no-undo init "cash-param.xslx".
+ 
+-system-dialog get-file file-name
+-  title "Выберите файл с пользователями"
+-  filters "Файлы Excel (*.xls)" "*.xls"
+-  update glog.
++define variable varlog as logical no-undo.
++system-dialog get-file mFileName title "Выберите файл для загрузки эталонных параметров кассы"
++    filters "MS Excel (*.xls,*.xlsx)" "*.xls,*.xlsx",
++            "Все файлы" "*.*"
++    initial-filter 1
++    must-exist             
++    update varlog.
++if not varlog then return error "Отказ от импорта" .
++
++assign
++   file-info:file-name = mFileName
++   file-name           = file-info:full-pathname
++.
++if length(file-name) > 0 then .
++else return error substitute("Не найден файл &1", mFileName).   
+ 
+ if glog = false then do:
+     run waitfram-hide in this-procedure.
+@@ -122,11 +134,12 @@ end.
+ 
+ v-ext = entry(num-entries(file-name, "."), file-name, ".").
+ 
+-if v-ext <> "xls" then do:
+-    run waitfram-hide in this-procedure.
+-    message "Выбранный файл не является форматом .xls" view-as alert-box error.
+-    return.
+-end.
++/*if v-ext <> "xls" then do:                                                     */
++/*    run waitfram-hide in this-procedure.                                       */
++/*    message "Выбранный файл не является форматом .xls" view-as alert-box error.*/
++/*    return.                                                                    */
++/*end.                                                                           */
++
+ 
+ create "Excel.Application":U mExcelApplication no-error.
+ if error-status:error then do:
+@@ -382,32 +395,31 @@ PROCEDURE create-new-user :
+     define variable v-obj-type as character no-undo init "маг". 
+     
+     do transaction on error undo, return error:
+-        v-new-id = substitute("&1-&2", p-db-num, next-value(s-user-id)).
+-        
+-        create user-account no-error.
++        v-new-id = substitute("&1-&2", v-cntxt-db-num, next-value(s-user-id)).
++        create user-account.
+         assign
+             user-account.user-id     = v-new-id
+             user-account.status_     = 0
+-            user-account.nik         = p-last
++            user-account.nik         = p-last + " " + p-first + " " + p-middle 
+             user-account.last-name   = p-last
+             user-account.first-name  = p-first
+             user-account.second-name = p-middle
+-            no-error.
++            .
+         
+-        create user-obj no-error.
++        create user-obj.
+         assign
+             user-obj.db-num   = p-db-num
+             user-obj.user-id  = v-new-id
+             user-obj.obj-type = v-obj-type
+             user-obj.obj-code = integer(p-azk) 
+-            no-error.
++            .
+ 
+-        create user-host no-error.
++        create user-host.
+         assign
+             user-host.db-num    = p-db-num
+             user-host.user-id   = v-new-id
+             user-host.host-code = p-host-code
+-            no-error.
++            .
+     
+         run update-or-create-login (v-new-id, p-last + " " + p-first + " " + p-middle, p-azk, p-password, p-db-num) no-error.
+         run assign-role-to-user (v-new-id, p-role-code, p-db-num, 0) no-error.
+@@ -434,17 +446,24 @@ PROCEDURE update-or-create-login :
+         if not available buf-user-login then do:
+             v-login-name = generate-login(p-fio, p-azk).
+            
+-           create buf-user-login no-error.
++           create buf-user-login.
+             assign
+                 buf-user-login.db-num     = p-db-num 
+                 buf-user-login.user-id    = p-user-id
+                 buf-user-login.user-login = v-login-name
+                 buf-user-login.status_    = 0
+                 buf-user-login.whole-send-news = 0
+-                no-error.
++            .
+         end.
+-
+-        assign buf-user-login.user-password-encoded = p-password no-error.
++        define variable v-encode-value as character no-undo.
++        /* даже если уже существует, принудительно прописываем */
++        run adm/pswd-enc.p ( INPUT  ENCODE( p-password )
++                           , OUTPUT v-encode-value
++                        ) .
++        ASSIGN
++           v-encode-value = ENCODE( v-encode-value )
++        .
++        assign buf-user-login.user-password-encoded = v-encode-value no-error.
+         
+         find first buf-user-login-attr exclusive-lock
+             where buf-user-login-attr.db-num  = p-db-num
+@@ -452,16 +471,16 @@ PROCEDURE update-or-create-login :
+               and buf-user-login-attr.attr-code = "ChangPwdNextConect" no-error.
+         
+         if available buf-user-login-attr then do:
+-            assign buf-user-login-attr.attr-value = "0" no-error.
++            assign buf-user-login-attr.attr-value = "0".
+         end.
+         else do:
+-            create buf-user-login-attr no-error.
++            create buf-user-login-attr.
+             assign
+                 buf-user-login-attr.db-num    = p-db-num
+                 buf-user-login-attr.user-id   = p-user-id
+                 buf-user-login-attr.attr-code = "ChangPwdNextConect"
+                 buf-user-login-attr.attr-value = "0"
+-                no-error.
++                .
+         end.
+     end.
+ END PROCEDURE.
+@@ -471,7 +490,7 @@ PROCEDURE assign-role-to-user :
+     define input parameter p-role-code       as integer   no-undo.
+     define input parameter p-db-num          as integer   no-undo.
+     define input parameter p-action-head-code as integer   no-undo.
+-    
++    p-db-num = 0.
+     find first action-post-user-login exclusive-lock
+         where action-post-user-login.db-num           = p-db-num
+           and action-post-user-login.action-head-code = p-action-head-code

@@ -1,0 +1,137 @@
+# HG changeset patch
+# User EShklyar
+# Parent  5117b19a45aac9130170ea458ca3937306e100cf
+refs #DEVBO-788 Заявки по ЗИ "Контрольные процедуры СО" #BTS-2673
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-788
+https://msk-exp-jira.expertek.local/browse/BTS-2673
+
+diff --git a/gbl/d-askwShiftClose.w b/gbl/d-askwShiftClose.w
+--- a/gbl/d-askwShiftClose.w
++++ b/gbl/d-askwShiftClose.w
+@@ -530,8 +530,8 @@ do with frame {&frame-name}:
+     v-buttons = v-but .
+     p-buttons-description = v-desc-text .
+     p-buttons = v-but-text .
+-    p-cancel-button = v-buttons .
+-    p-default-button = p-cancel-button - 1 .
++/*    p-cancel-button = v-buttons .
++    p-default-button = p-cancel-button - 1 . */
+ 
+     define variable v-button-handle             as handle no-undo extent 5 .
+     define variable v-button-description-handle as handle no-undo extent 5 .
+@@ -550,49 +550,49 @@ do with frame {&frame-name}:
+ 
+     define variable v-handle             as handle no-undo .
+     define variable v-handle-description as handle no-undo .
+-
+-    if  p-default-button > 0
+-        and p-default-button <= v-buttons
+-        then 
+-    do:
+-        assign
+-            v-handle = v-button-handle[p-default-button]
+-            .
+-        assign
+-            v-handle :default                   = true
+-            frame {&frame-name} :default-button = v-handle
+-            .
+-    end.
+-    else 
+-    do:
+-        message
+-            vss-workfile vss-revision vss-description skip
+-            "Не задана кнопка по умолчанию" skip
+-            "p-default-button" p-default-button skip
+-            view-as alert-box .
+-        undo, return error .
+-    end.
+-
+-    if  p-cancel-button > 0
+-        and p-cancel-button <= v-buttons
+-        then 
+-    do:
+-        assign
+-            v-handle = v-button-handle[p-cancel-button]
+-            .
+-        assign
+-            frame {&frame-name} :cancel-button = v-handle
+-            .
+-    end.
+-    else 
+-    do:
+-        message
+-            vss-workfile vss-revision vss-description skip
+-            "Не задана кнопка выбираемая при нажатии Escape" skip
+-            "p-cancel-button" p-cancel-button skip
+-            view-as alert-box .
+-        undo, return error .
+-    end.
++/*                                                                 */
++/*    if  p-default-button > 0                                     */
++/*        and p-default-button <= v-buttons                        */
++/*        then                                                     */
++/*    do:                                                          */
++/*        assign                                                   */
++/*            v-handle = v-button-handle[p-default-button]         */
++/*            .                                                    */
++/*        assign                                                   */
++/*            v-handle :default                   = true           */
++/*            frame {&frame-name} :default-button = v-handle       */
++/*            .                                                    */
++/*    end.                                                         */
++/*    else                                                         */
++/*    do:                                                          */
++/*        message                                                  */
++/*            vss-workfile vss-revision vss-description skip       */
++/*            "Не задана кнопка по умолчанию" skip                 */
++/*            "p-default-button" p-default-button skip             */
++/*            view-as alert-box .                                  */
++/*        undo, return error .                                     */
++/*    end.                                                         */
++/*                                                                 */
++/*    if  p-cancel-button > 0                                      */
++/*        and p-cancel-button <= v-buttons                         */
++/*        then                                                     */
++/*    do:                                                          */
++/*        assign                                                   */
++/*            v-handle = v-button-handle[p-cancel-button]          */
++/*            .                                                    */
++/*        assign                                                   */
++/*            frame {&frame-name} :cancel-button = v-handle        */
++/*            .                                                    */
++/*    end.                                                         */
++/*    else                                                         */
++/*    do:                                                          */
++/*        message                                                  */
++/*            vss-workfile vss-revision vss-description skip       */
++/*            "Не задана кнопка выбираемая при нажатии Escape" skip*/
++/*            "p-cancel-button" p-cancel-button skip               */
++/*            view-as alert-box .                                  */
++/*        undo, return error .                                     */
++/*    end.                                                         */
+ 
+     if  v-buttons > 1
+         and p-cancel-button = p-default-button then 
+diff --git a/str/shiftClosCheckDiff.i b/str/shiftClosCheckDiff.i
+--- a/str/shiftClosCheckDiff.i
++++ b/str/shiftClosCheckDiff.i
+@@ -1064,7 +1064,9 @@ do:
+                     do:
+                         return error .
+                     end.            
+-                end.    
++                end.  
++                if errorCheck then 
++                do:  
+                 run str/susp-chk.w (
+                     input parparentproc,
+                     input {&update},
+@@ -1079,6 +1081,7 @@ do:
+                 do:
+                     return error.
+                 end.  
++                end.
+             end.
+         when "cancel" then 
+             do:

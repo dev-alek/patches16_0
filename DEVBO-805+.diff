@@ -1,0 +1,21 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  76d5c1f29b2eafc9a436cd238004539efd8a225e
+refs #DEVBO-805 Проверка марки при добавлении в интерфейс. Добавление символа. #BTS-2778
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-805
+https://msk-exp-jira.expertek.local/browse/BTS-2778
+
+diff --git a/utl/markBadSymbol.p b/utl/markBadSymbol.p
+--- a/utl/markBadSymbol.p
++++ b/utl/markBadSymbol.p
+@@ -28,7 +28,8 @@ define variable ii as integer no-undo .
+ define variable cChar as character no-undo .
+ define variable cAllowed as character no-undo .
+ 
+-cAllowed = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!"%&’()*+,-./_:;=<>?' .
++cAllowed = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!"%&()*+,-./_:;=<>?' .
++cAllowed = cAllowed + "'".
+ 
+ do ii = 1 to length(p-mark):
+   cChar = substring(p-mark, ii, 1).

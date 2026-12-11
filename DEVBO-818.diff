@@ -1,0 +1,277 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  82a7f8158ca68d70b5b266bbcfdfa7a415402dcf
+refs #DEVBO-818 Заявки по ЗИ "Контрольные процедуры СО" #BTS-2760 #ZI-475
+Цикл ошибок при создании документа автосверка, невозможность штатного выхода, документы не создаются
+
+Исправлен механих сохранения причин расхождений по чекам в случае отказа от закрытия смены.
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-818
+https://msk-exp-jira.expertek.local/browse/BTS-2760
+
+diff --git a/gbl/d-askwShiftClose.w b/gbl/d-askwShiftClose.w
+--- a/gbl/d-askwShiftClose.w
++++ b/gbl/d-askwShiftClose.w
+@@ -71,7 +71,6 @@ define variable vss-description as character no-undo init "Универсальный диалог для задания вопроса и выбора действия".
+ { cmp/library.i }
+ { rep/html-conv.i }
+ { gbl/prn-lib.i   }
+-{ str/temp_suspChk.i }
+ 
+ /*{ cmp/showinf.i  }*/
+ define variable mCodeMes as char no-undo.
+@@ -850,7 +849,6 @@ procedure diff-number:
+                     input p-shift-date,
+                     input p-shift-num,
+                     input p-shift-name,
+-                    output table tt-susp-chk,
+                     output v-ok) no-error .
+             end .
+     end.
+diff --git a/gbl/sht-clos.p b/gbl/sht-clos.p
+--- a/gbl/sht-clos.p
++++ b/gbl/sht-clos.p
+@@ -19,7 +19,6 @@ Creation date: 09/07/09
+ 
+ */
+ using ibs.th.str.*.
+-{ str/temp_suspChk.i }
+ define input parameter parparentproc as widget-handle no-undo .
+ define input parameter p-curr-obj-type like ub.clients.obj-type no-undo .
+ define input parameter p-curr-obj-code like ub.clients.obj-code no-undo .
+diff --git a/str/all-docs.w b/str/all-docs.w
+--- a/str/all-docs.w
++++ b/str/all-docs.w
+@@ -66,7 +66,6 @@ define variable vss-description as character no-undo initial "Список документов":U .
+ { str/invMulti.i }
+ { ref/gds-attr.i }
+ { gbl/color.i }
+-{ str/temp_suspChk.i NEW}
+ 
+ define variable v-sale             as   logical               no-undo.
+ define variable bcol                                as   handle                        extent no-undo.
+diff --git a/str/all-rvs.w b/str/all-rvs.w
+--- a/str/all-rvs.w
++++ b/str/all-rvs.w
+@@ -72,7 +72,7 @@ define variable vss-description as character no-undo initial "Список документов сверки":U .
+ { str/is-gas.i }
+ { str/placelib.i }
+ { cmp/trg-def.i  }
+-{ str/temp_suspChk.i NEW}
++{ str/temp_suspChk.i }
+ 
+ define buffer buf-inv_trn-doc for ub.trn-doc .
+ define buffer buf-spi_trn-doc for ub.trn-doc .
+@@ -1834,13 +1834,29 @@ DO:
+                 "Не выбрана сверка, из которой нужно сделать сменную."
+                 view-as alert-box.
+             return no-apply.
+-        end.
++        end.         
++        subscribe to "save_tt-susp-chk" anywhere.
++        empty temp-table tt-susp-chk.
+         run proc-copy in this-procedure
+-            no-error.
++            no-error.            
+         if error-status :error then 
+         do:
++            for each tt-susp-chk:
++                find first ub.susp-chk exclusive-lock where ub.susp-chk.doc-code = tt-susp-chk.doc-code no-error .
++                if not available (ub.susp-chk) then 
++                do:
++                    create ub.susp-chk .
++                    buffer-copy tt-susp-chk to ub.susp-chk .
++                end.
++                else do:
++                    ub.susp-chk.reason-name = tt-susp-chk.reason-name .
++                    ub.susp-chk.link-chk = tt-susp-chk.link-chk .
++                end.
++            end. 
++            unsubscribe to "save_tt-susp-chk" .
+             return no-apply.
+         end.
++        unsubscribe to "save_tt-susp-chk" .
+         run UI-on in this-procedure.
+     END.
+ 
+@@ -2028,8 +2044,7 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+   
+     assign
+         filter-point = "all-rvs":U
+-        . 
+-        
++        .         
+     run UI-on in this-procedure .
+     WAIT-FOR GO OF FRAME {&FRAME-NAME} focus {&browse-name}.
+     
+@@ -2522,11 +2537,11 @@ define variable v-str as character no-un
+         do:
+             message "Не выбрана сверка, из которой нужно сделать сменную." view-as alert-box.
+             return error.
+-        end.
++        end.       
+         run str/ctrc2sht.p
+             ( input parparentproc
+             ,input recid( r-doc )
+-            ) no-error.
++            ) no-error.        
+         if error-status :error then 
+         do:
+             assign 
+@@ -2540,22 +2555,11 @@ define variable v-str as character no-un
+             message
+                 "Ошибка создания сверки." skip
+                 v-str
+-                view-as alert-box error title " О Ш И Б К А ! ! ! ".
+-            for each tt-susp-chk:
+-                find first ub.susp-chk exclusive-lock where ub.susp-chk.doc-code = tt-susp-chk.doc-code no-error .
+-                if not available (ub.susp-chk) then 
+-                do:
+-                    create ub.susp-chk .
+-                    buffer-copy tt-susp-chk to ub.susp-chk .
+-                end.
+-                else do:
+-                    ub.susp-chk.reason-name = tt-susp-chk.reason-name .
+-                    ub.susp-chk.link-chk = tt-susp-chk.link-chk .
+-                end.
+-            end. 
++                view-as alert-box error title " О Ш И Б К А ! ! ! ".            
+             return error.
+         end.
+     end. /* on error */
++    
+ END PROCEDURE.
+ 
+ /* _UIB-CODE-BLOCK-END */
+@@ -2939,6 +2943,20 @@ END PROCEDURE.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE save_tt-susp-chk d-all-r-docs 
++PROCEDURE save_tt-susp-chk :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++define input parameter table for tt-susp-chk .
++               
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+ /* ************************  Function Implementations ***************** */
+ 
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION mark-string d-all-r-docs 
+diff --git a/str/ctrc2sht.p b/str/ctrc2sht.p
+--- a/str/ctrc2sht.p
++++ b/str/ctrc2sht.p
+@@ -15,7 +15,6 @@ Author: Dmitry Ukhanov
+ Creation date: 12/01/05
+ 
+ */
+-{ str/temp_suspChk.i }
+ define input parameter parparentproc as widget-handle no-undo .
+ define input parameter p-rvs-doc-rec as recid         no-undo .
+ 
+diff --git a/str/lib-rvs.p b/str/lib-rvs.p
+--- a/str/lib-rvs.p
++++ b/str/lib-rvs.p
+@@ -76,7 +76,6 @@ define variable vss-description as character no-undo initial "Библиотека процедур работы со сверками":U.
+ { gbl/objsrv.i }
+ { str/pokmi-dyn.i }
+ { str/calibrationbelt.i }
+-{ str/temp_suspChk.i }
+ 
+ define stream str-err.
+ define stream str-log.
+@@ -6086,10 +6085,6 @@ procedure lib-rvs_rvsclose : /* rvs-clos
+            ,input false /* без кассовых проверок т.к. они производятся при создании сверки */
+            ,input (if p-message-on = true then false else true )
+           ) no-error .
+-          for each tt-susp-chk:
+-
+-          end.
+-
+         if error-status :error then do:
+           undo tr, return error 'Ошибка при закрытии смены. ' + return-value .
+         end.
+diff --git a/str/shiftClosCheckDiff.i b/str/shiftClosCheckDiff.i
+--- a/str/shiftClosCheckDiff.i
++++ b/str/shiftClosCheckDiff.i
+@@ -1078,13 +1078,12 @@ do:
+                     input p-curr-obj-code,
+                     input v-shift-date,
+                     input v-shift-num,
+-                    input v-shift-name,
+-                    output table tt-susp-chk,
+-                    output v-ok) no-error .                 
++                    input v-shift-name,                    
++                    output v-ok) no-error .                                     
+                 if not v-ok then 
+-                do:
++                do:                    
+                     return error.
+-                end.  
++                end.                  
+                 end.
+             end.
+         when "cancel" then 
+diff --git a/str/susp-chk.w b/str/susp-chk.w
+--- a/str/susp-chk.w
++++ b/str/susp-chk.w
+@@ -8,9 +8,9 @@
+ 
+ 
+ /* Temp-Table and Buffer definitions                                    */
+-{ str/temp_suspChk.i NEW }
++{ str/temp_suspChk.i }
+ 
+-DEFINE BUFFER c-doc FOR susp-chk.
++DEFINE BUFFER c-doc FOR ub.susp-chk.
+ 
+ 
+ 
+@@ -44,7 +44,6 @@ define input parameter parobj-code like 
+ define input parameter parshift-date as date no-undo .
+ define input parameter parshift-num as integer no-undo .
+ define input parameter parshift-name as character no-undo .
+-define output parameter table for c-doc.
+ define output parameter p-ok as logical no-undo .
+ 
+ /* Local Variable Definitions ---                                       */
+@@ -295,7 +294,8 @@ ON CHOOSE OF b-quit IN FRAME Dialog-Frame /* Выход */
+                         ub.susp-chk.shift-name = parshift-name:
+                         create tt-susp-chk .
+                         buffer-copy ub.susp-chk to tt-susp-chk .
+-                    end.                    
++                    end.     
++                    publish "save_tt-susp-chk" (input table tt-susp-chk) .               
+                 end.
+             end.
+             else p-ok = true .
+diff --git a/str/temp_suspChk.i b/str/temp_suspChk.i
+--- a/str/temp_suspChk.i
++++ b/str/temp_suspChk.i
+@@ -12,6 +12,6 @@
+ /* ***************************  Main Block  *************************** */
+ 
+ 
+-define {1} shared temp-table tt-susp-chk no-undo like ub.susp-chk .
++define temp-table tt-susp-chk no-undo like ub.susp-chk .
+ 
+       
+diff --git a/trg/calc-apc.p b/trg/calc-apc.p
+--- a/trg/calc-apc.p
++++ b/trg/calc-apc.p
+@@ -298,8 +298,7 @@ on error undo main-block, return error
+       and ub.price-list.main-price = true
+   on error undo main-block, return error
+   :
+-if ub.price-list.doc-num = "51382-2280м" and ub.price-list.artic = "04631140033624"
+-and ub.price-list.prod-type = "орг" and ub.price-list.prod-code = 236092022 then run gbl/inidebug.p .
++
+     { gbl/gdsat.i
+       ub.price-list.artic
+       ub.price-list.prod-type

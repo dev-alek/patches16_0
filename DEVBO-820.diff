@@ -1,0 +1,176 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  b20826ce76d7ec1a457d67ded3ffdf89b027b555
+refs #DEVBO-820 Некорректный остаток на начало во 2 части СО по аи95. ТН 16.0 ЯмалНП #BTS-2743
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-820
+https://msk-exp-jira.expertek.local/browse/BTS-2743
+
+diff --git a/rep/r-shft2r.p b/rep/r-shft2r.p
+--- a/rep/r-shft2r.p
++++ b/rep/r-shft2r.p
+@@ -150,11 +150,11 @@ DO:
+ END.
+ ASSIGN 
+   p-base-code = ub.sysconf.base-code.
+-
++                                  
+ /* нам надо еще знать сверку за предыдущую смену */
+ /* предыдущая смена по объекту найдена в r-shftfo.i previous-shift-obj */
+ IF AVAILABLE previous-shift-obj THEN 
+-DO:
++DO:    
+   FIND FIRST previous-rvs-doc NO-LOCK WHERE
+     previous-rvs-doc.obj-type   = pobj-type                     AND
+     previous-rvs-doc.obj-code   = pobj-code                     AND
+@@ -193,7 +193,8 @@ for each  ub.rvs-doc NO-LOCK WHERE
+     ub.rvs-line.rvs-code = ub.rvs-doc.rvs-code AND
+     ub.rvs-line.obj-type = ub.rvs-doc.obj-type AND
+     ub.rvs-line.obj-code = ub.rvs-doc.obj-code
+-    BREAK BY ub.rvs-line.gds-code :
++    BREAK BY ub.rvs-line.gds-code by ub.rvs-line.pl-code:
++                     
+     FIND FIRST t-2 WHERE t-2.gds-code = ub.rvs-line.gds-code NO-ERROR.
+     IF NOT AVAILABLE t-2 THEN 
+     DO:
+@@ -222,17 +223,17 @@ for each  ub.rvs-doc NO-LOCK WHERE
+           t-2.prod-code     = ub.goods.prod-code
+           t-2.last-price    = vprice-sale
+           found-in-previous = NO
+-          .
++          .                
+       end.
+     end.
+ 
+     IF AVAILABLE previous-rvs-doc THEN 
+-    DO:
++    DO:       
+       FOR EACH previous-rvs-line NO-LOCK WHERE
+         previous-rvs-line.rvs-code = previous-rvs-doc.rvs-code AND
+         previous-rvs-line.pl-code  = ub.rvs-line.pl-code       AND
+         previous-rvs-line.gds-code = t-2.gds-code              :
+-
++                           
+         ASSIGN 
+           found-in-previous = YES .
+         if pshift-date = ub.rvs-doc.shift-date and pshift-num  = ub.rvs-doc.shift-num then 
+@@ -241,12 +242,27 @@ for each  ub.rvs-doc NO-LOCK WHERE
+             t-2.qnty1-before = t-2.qnty1-before + previous-rvs-line.system-qnty
+             t-2.qnty2-before = t-2.qnty2-before + previous-rvs-line.system-cli-qnty
+             .
+-          end.  
+-
++            
++        end.  
++          
+       END. /* FOR EACH previous-rvs-line */
+-    END. /* IF AVAILABLE previous-rvs-doc */
++    END. /* IF AVAILABLE previous-rvs-doc */       
++    
++    /* если в пред. сменной сверке есть этот резервуар, но там другой товар, то значит по этому товару в этом резервуаре было ноль, 
++    ** в него потом возможно перелили топливо */
++    IF found-in-previous = NO
++       AND AVAILABLE previous-rvs-doc
++       AND can-find (first previous-rvs-line NO-LOCK WHERE
++                           previous-rvs-line.rvs-code = previous-rvs-doc.rvs-code AND
++                           previous-rvs-line.pl-code  = ub.rvs-line.pl-code       AND
++                           previous-rvs-line.gds-code <> t-2.gds-code )
++    THEN found-in-previous = YES .                        
++        
++    /* если не нашли товар + резервуар в сменной сверке предыдущей смены, то берем из первой контрольной сверки этой смены 
++    ** только почему-то резервуар не учитываем, возможны ошибки */
+     IF found-in-previous = NO THEN 
+     DO:
++        
+       FOR EACH this-shift-rvs-doc  WHERE
+         this-shift-rvs-doc.obj-type   =  pobj-type    AND
+         this-shift-rvs-doc.obj-code   =  pobj-code    AND
+@@ -258,49 +274,48 @@ for each  ub.rvs-doc NO-LOCK WHERE
+         this-shift-rvs-line.rvs-code  =  this-shift-rvs-doc.rvs-code AND
+         this-shift-rvs-line.obj-type  =  this-shift-rvs-doc.obj-type AND
+         this-shift-rvs-line.obj-code  =  this-shift-rvs-doc.obj-code AND
+-        this-shift-rvs-line.gds-code  =  t-2.gds-code
++        this-shift-rvs-line.gds-code  =  t-2.gds-code /* резервуар тут не смотрим, почему? */
+         BY this-shift-rvs-doc.fact-order
+         :
+         ASSIGN
+           t-2.qnty1-before = this-shift-rvs-line.system-qnty
+           t-2.qnty2-before = this-shift-rvs-line.system-cli-qnty
+-          .
++          .          
++         
+         LEAVE.
+       END. /* FOR EACH this-shift-rvs-doc */
+     END. /* IF NOT found-in-previous */
+-/*if ub.rvs-line.gds-code = 107305 then run gbl/inidebug.p.*/
+ 
+     find first temp-rvs where temp-rvs.gds-code = ub.rvs-line.gds-code no-error .
+     if available temp-rvs then 
+-    do:
+-      if temp-rvs.shift-date < ub.rvs-doc.shift-date or temp-rvs.shift-date = ub.rvs-doc.shift-date and temp-rvs.shift-num  <= ub.rvs-doc.shift-num then 
+-      do:
+-        if temp-rvs.pl-code <> ub.rvs-line.pl-code then do:
+-        
+-        ASSIGN
+-          t-2.qnty1-after = t-2.qnty1-after + ub.rvs-line.system-qnty
+-          t-2.qnty2-after = t-2.qnty2-after + ub.rvs-line.system-cli-qnty
+-          .
+-          if temp-rvs.rvs-code <> ub.rvs-line.rvs-code then temp-rvs.pl-code = ub.rvs-line.pl-code .
+-/*          find first bf_temp-rvs no-lock where bf_temp-rvs.gds-code = temp-rvs.gds-code and*/
+-/*          bf_temp-rvs.pl-code = temp-rvs.pl-code and                                       */
+-/*          bf_temp-rvs.rvs-code = temp-rvs.rvs-code no-error .                              */
+-/*          if not available (bf_temp-rvs) then                                              */
+-/*          temp-rvs.pl-code = ub.rvs-line.pl-code                                           */
+-/*          .          .                                                                     */
+-          end.
+-          else do:
+-        ASSIGN
+-          t-2.qnty1-after = ub.rvs-line.system-qnty
+-          t-2.qnty2-after = ub.rvs-line.system-cli-qnty
+-          temp-rvs.rvs-code   = ub.rvs-line.rvs-code
+-          .            
+-          end.
+-      end.
++    do:         
++      if temp-rvs.shift-date < ub.rvs-doc.shift-date or (temp-rvs.shift-date = ub.rvs-doc.shift-date and temp-rvs.shift-num  <= ub.rvs-doc.shift-num) then 
++      do:        
++        /* складываем сумму из разных резервуаров только для одной и той же сменной сверки */                            
++        if temp-rvs.pl-code <> ub.rvs-line.pl-code and
++           temp-rvs.rvs-code = ub.rvs-line.rvs-code  then 
++        do:                                               
++            ASSIGN
++              t-2.qnty1-after = t-2.qnty1-after + ub.rvs-line.system-qnty
++              t-2.qnty2-after = t-2.qnty2-after + ub.rvs-line.system-cli-qnty
++              temp-rvs.pl-code = ub.rvs-line.pl-code .
++              .
++        end.
++        else do:                                                
++            ASSIGN
++              t-2.qnty1-after = ub.rvs-line.system-qnty
++              t-2.qnty2-after = ub.rvs-line.system-cli-qnty
++              temp-rvs.rvs-code   = ub.rvs-line.rvs-code
++              temp-rvs.shift-date = ub.rvs-doc.shift-date
++              temp-rvs.shift-num  = ub.rvs-doc.shift-num
++              temp-rvs.pl-code    = ub.rvs-line.pl-code
++              .      
++                                
++        end.
++      end.      
+     end.
+-    else 
+-    do:
+-      
++    else  
++    do:      
+       create temp-rvs .
+       assign
+         temp-rvs.gds-code   = ub.rvs-line.gds-code
+@@ -310,7 +325,7 @@ for each  ub.rvs-doc NO-LOCK WHERE
+         temp-rvs.rvs-code   = ub.rvs-line.rvs-code
+         t-2.qnty1-after     = ub.rvs-line.system-qnty
+         t-2.qnty2-after     = ub.rvs-line.system-cli-qnty 
+-        .
++        .          
+     end.
+     
+   END. /* FOR EACH ub.rvs-line */

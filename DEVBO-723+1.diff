@@ -1,0 +1,90 @@
+# HG changeset patch
+# User EShklyar
+# Parent  82cf25be1a32dbf3de2d6174270765ffdaf4e6fe
+refs #DEVBO-723 Сохранение СО на кассе и передача в TH
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-723
+
+diff --git a/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls b/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
+--- a/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
++++ b/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
+@@ -78,10 +78,14 @@ class ibs.th.bge.1crn.subjects.exp-chkSl
+         define buffer buf_chk-slip-head  for ub.chk-slip-head .
+         define buffer bf_chk-slip-head   for ub.chk-slip-head .
+         define buffer bf_chk-slip-string for ub.chk-slip-string .
+-        define variable report-txt as longchar no-undo .
+-        define variable report-json as longchar no-undo .
++        define variable report-txt    as longchar no-undo .
++        define variable report-json   as longchar no-undo .
++        define variable v-report-txt  as longchar no-undo .
++        define variable v-report-json as longchar no-undo .
+         define buffer buf_temp-ext-file-line for temp-ext-file-line .
+-
++        define variable vMemptr-txt  as memptr no-undo .
++        define variable vMemptr-json as memptr no-undo .
++        
+         find first buf_chk-slip-head no-lock where 
+             buf_chk-slip-head.obj-code  = int(oldbh:buffer-field( "obj-code":U  ):buffer-value )
+             and buf_chk-slip-head.db-num = int(oldbh:buffer-field( "db-num":U  ):buffer-value )
+@@ -94,8 +98,8 @@ class ibs.th.bge.1crn.subjects.exp-chkSl
+             bf_chk-slip-head.is-report = buf_chk-slip-head.is-report and
+             bf_chk-slip-head.slip-dt > buf_chk-slip-head.slip-dt:
+         
+-        report-json = "" .
+-        report-txt = "" .
++            report-json = "" .
++            report-txt = "" .
+             for each bf_chk-slip-string no-lock
+                 where bf_chk-slip-string.db-num = bf_chk-slip-head.db-num
+                 and bf_chk-slip-string.CheckID = bf_chk-slip-head.CheckID
+@@ -103,11 +107,17 @@ class ibs.th.bge.1crn.subjects.exp-chkSl
+                 and bf_chk-slip-string.RRN = bf_chk-slip-head.RRN
+                 and bf_chk-slip-string.type = 1
+                 by bf_chk-slip-string.str-num on error 
+-                    undo, return error return-value
+-                        :
++                undo, return error return-value
++                :
+                 report-txt = report-txt + {&new-line} + bf_chk-slip-string.str-value .
+             end.
++            if report-txt <> "" then 
++            do:
++                copy-lob from report-txt to vMemptr-txt .
+ 
++                v-report-txt = base64-encode(vMemptr-txt) .
++                              
++            end.
+             for each bf_chk-slip-string no-lock
+                 where bf_chk-slip-string.db-num = bf_chk-slip-head.db-num
+                 and bf_chk-slip-string.CheckID = bf_chk-slip-head.CheckID
+@@ -115,11 +125,17 @@ class ibs.th.bge.1crn.subjects.exp-chkSl
+                 and bf_chk-slip-string.RRN = bf_chk-slip-head.RRN
+                 and bf_chk-slip-string.type = 2
+                 by bf_chk-slip-string.str-num on error 
+-                    undo, return error return-value
+-                        :
++                undo, return error return-value
++                :
+                 report-json = report-json + {&new-line} + bf_chk-slip-string.str-value .
+             end.
++            if report-json <> "" then 
++            do:
++                copy-lob from report-json to vMemptr-json .
+ 
++                v-report-json = base64-encode(vMemptr-json) .
++                              
++            end.
+             insw:start-element ("kass-report") .    
+             insw:write-data-element (  "id":U,   string(bf_chk-slip-head.ID)    ).
+             insw:write-data-element (  "generation":U,   iso-date(bf_chk-slip-head.slip-dt) ).
+@@ -127,8 +143,8 @@ class ibs.th.bge.1crn.subjects.exp-chkSl
+             insw:write-data-element (  "shift-number":U,   string(bf_chk-slip-head.CashShiftNum)    ).
+             insw:write-data-element (  "kass-num":U,   string(bf_chk-slip-head.cash-num)    ).
+             insw:write-data-element (  "type":U,   string(bf_chk-slip-head.kind)    ).
+-            insw:write-data-element (  "report-txt":U,  report-txt ).
+-            insw:write-data-element (  "report-json":U,  report-json ).
++            insw:write-data-element (  "report-txt":U,  v-report-txt ).
++            insw:write-data-element (  "report-json":U,  v-report-json ).
+             insw:end-element ("kass-report") .
+         end.
+         finally:

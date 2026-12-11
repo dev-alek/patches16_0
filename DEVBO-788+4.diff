@@ -1,0 +1,22 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  ccf61e2571dd490e97d967b4fbbe562001e06948
+refs #DEVBO-788 Заявки по ЗИ "Контрольные процедуры СО" #BTS-2752 #ZI-475
+Некорректный расчет поля «Превышение допустимого отклонения на, л» в 9 части СО (Чек-лист)
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-788
+https://msk-exp-jira.expertek.local/browse/BTS-2752
+https://msk-exp-jira.expertek.local/browse/ZI-475
+
+diff --git a/rep/r-shiftClose.p b/rep/r-shiftClose.p
+--- a/rep/r-shiftClose.p
++++ b/rep/r-shiftClose.p
+@@ -412,7 +412,7 @@ for each buf_shiftParam no-lock
+     find first buf_goods no-lock where buf_goods.gds-code = buf_shiftParam.gds-code no-error .
+     if not available (buf_goods) then next .
+     v-error = absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) .
+-    if dev-paid-trans >= v-error then v-error = 0 .
++/*    if dev-paid-trans >= v-error then v-error = 0 .*/
+     put stream OutStr-html unformatted
+         '<TR>' skip
+         '<TD text_wrap="true">' + buf_goods.gds-name + '</TD>' skip

@@ -1,0 +1,70 @@
+# HG changeset patch
+# User EShklyar
+# Parent  d135e51c4b6622cd0371f6c62016b9e14ffd3cd5
+refs #DEVBO-756 ОТЧЕТ ПО АНАЛИЗУ ПАРАМЕТРОВ ГКС И СБОР ПАРАМЕТРОВ
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-756
+Список конфиденциальных параметров
+
+diff --git a/rep/cash-param.p b/rep/cash-param.p
+--- a/rep/cash-param.p
++++ b/rep/cash-param.p
+@@ -209,7 +209,36 @@ end function.
+                   /* tt-param.DeviceName   = mdevice:GetLabel(buf_cash-param-hist.device). */
+                   tt-param.DeviceName   = mdevice:GetLabel(int(cash-list.deviceCode)).
+                   tt-param.SectionName   = msection:GetLabel(int(buf_cash-param-hist.param_section)).
+-      
++                  if tt-param.SectionName = "Параметры" and buf_cash-param-hist.device = 4 then do:
++                    case tt-param.ParamGroup:
++                        when "GS1" then do:
++                            if tt-param.ParamName = "Proxy_IP" or 
++                               tt-param.ParamName = "Proxy_Login" or
++                               tt-param.ParamName = "Proxy_Pass" or 
++                               tt-param.ParamName = "MaxApiToken" or
++                               tt-param.ParamName = "MACC_IP" or
++                               tt-param.ParamName = "TspiotHostAddr" then do:
++                                   tt-param.flag = "etalon" .
++                                   tt-param.status_ = 2 .
++                            end.
++                        end.
++                        when "Dispatcher" then do:
++                            if tt-param.ParamName = "SambaPassword" or 
++                               tt-param.ParamName = "SambaShare" then do:
++                                   tt-param.flag = "etalon" .
++                                   tt-param.status_ = 2 .
++                            end.                            
++                        end.
++                        when "INTFACE" then do:
++                            if tt-param.ParamName = "DOMS_IP" or 
++                               tt-param.ParamName = "DOMSPASSWORD" or
++                               tt-param.ParamName = "IFSFIP" then do:
++                                   tt-param.flag = "etalon" .
++                                   tt-param.status_ = 2 .
++                            end.                               
++                        end.
++                    end. 
++                  end.
+                   find first clients no-lock where clients.obj-code = tt-param.obj-code and
+                     clients.obj-type = tt-param.obj-type no-error .
+                   if available (clients) then tt-param.obj-name = clients.obj-name .
+@@ -616,7 +645,7 @@ FUNCTION getColorText RETURNS CHARACTER
+     when "#FFDD71" then /*"orange" */ 
+       do:
+         return "Не настроен на кассе" .
+-      end.    
++      end.       
+     when "#FFB3B3" then /*"red" */ 
+       do:
+         return "Не соответствует эталону (РПД/ИА)" .
+diff --git a/str/send-all-work-cashp1.p b/str/send-all-work-cashp1.p
+--- a/str/send-all-work-cashp1.p
++++ b/str/send-all-work-cashp1.p
+@@ -34,7 +34,7 @@ function getValueConvert returns charact
+                                              iparam as char,
+                                              ivalue as char):
+    define variable v-param-empty as character no-undo.
+-   v-param-empty = "MACC_IP,MaxApiToken,Proxy_*,LmCHzLogin,LmCHzPass,TspiotHostAddr".
++   v-param-empty = "MACC_IP,MaxApiToken,Proxy_*,LmCHzLogin,LmCHzPass,TspiotHostAddr,Proxy_IP,Proxy_Login,Proxy_Pass".
+ 
+    if igroup eq "FUCO"
+    then do:

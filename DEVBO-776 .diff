@@ -1,0 +1,43 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  2a775bff79b9675790d0d571d1a7fb7cb8a4dd35
+refs #DEVBO-776 Отчет по анализу параметров АРМ кассира
+
+diff --git a/rep/e-cash-param.w b/rep/e-cash-param.w
+--- a/rep/e-cash-param.w
++++ b/rep/e-cash-param.w
+@@ -154,7 +154,7 @@ DEFINE FRAME F-Main
+   "Выбор по обязательности" VIEW-AS TEXT
+   SIZE 31.25 BY .79 AT ROW 1.42 COL 2.63
+   FGCOLOR 4 
+-  "Выбор признака исполнения касссы" VIEW-AS TEXT
++  "Выбор признака исполнения кассы" VIEW-AS TEXT
+   SIZE 32.88 BY .79 AT ROW 1.46 COL 39.88 WIDGET-ID 50
+   FGCOLOR 4
+   "Выбор источника" VIEW-AS TEXT
+@@ -599,7 +599,7 @@ end procedure.
+ PROCEDURE My-report :
+ define variable v-attr-value as character no-undo .
+   define variable v-attr-type  as character no-undo .
+-  define buffer buf_cash-desk-attr for ub.cash-desk-attr .
++  define buffer buf_cash-desk for ub.cash-desk .
+   define variable kk as integer no-undo .
+   empty temp-table cash-list .
+   for each tt-cash-list:
+@@ -613,6 +613,16 @@ define variable v-attr-value as characte
+ /*  if available buf_cash-desk-attr then                                                  */
+ /*       tt-cash-list.deviceCode = string(buf_cash-desk-attr.attr-value-integer) .        */
+ /*  else tt-cash-list.deviceCode = "0" .                                                  */
++
++    find first buf_cash-desk no-lock
++         where buf_cash-desk.obj-code = tt-cash-list.obj-code
++           and buf_cash-desk.cash-num = tt-cash-list.cash-num
++           no-error.
++      if available buf_cash-desk then
++         tt-cash-list.deviceCode = string(buf_cash-desk.device-kind).
++      else
++         tt-cash-list.deviceCode = "0".  
++
+     create cash-list .
+     buffer-copy tt-cash-list to cash-list .   
+   end.

@@ -1,0 +1,22 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  b03e1128ea59662ca548e2936704e50563091de4
+refs #DEVBO-776+1 Отчет по анализу параметров АРМ кассира
+
+diff --git a/str/send-all-work-cashp1.p b/str/send-all-work-cashp1.p
+--- a/str/send-all-work-cashp1.p
++++ b/str/send-all-work-cashp1.p
+@@ -73,7 +73,12 @@ function getValueConvert returns charact
+       then 
+          ivalue = "".
+    end.
+-   
++   else if igroup eq "Dispatcher"
++   then do:
++      if iparam eq "SambaPassword" or iparam eq "SambaShare"
++      then 
++         ivalue = "".
++   end.
+    return ivalue.
+ end.
+ 

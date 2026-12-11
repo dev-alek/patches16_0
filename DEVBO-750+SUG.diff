@@ -1,0 +1,1564 @@
+# HG changeset patch
+# User SSlivenko
+# Parent  9041d65505ad2c79bd5aa8df5ff262ee2ee85e88
+refs #DEVBO-750 !!!РАЗРАБОТКА!!! Переработка ЭФ линий по сверкам.
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-750
+
+diff --git a/str/rvs-lin-sug.w b/str/rvs-lin-sug.w
+--- a/str/rvs-lin-sug.w
++++ b/str/rvs-lin-sug.w
+@@ -14,11 +14,9 @@ field meas-calc-dens     AS DECIMAL FORM
+ field meas-cli-calc-qnty AS DECIMAL FORMAT "->>,>>>,>>9":U INITIAL 0
+ field izmer-density      AS DECIMAL FORMAT "9.9999":U INITIAL 0
+ field calc-add-mass      AS DECIMAL FORMAT "->>,>>>,>>9.9":U INITIAL 0
+-field calc-vol           AS DECIMAL FORMAT "->>,>>>,>>9":U INITIAL 0
+ field sum-mass           AS DECIMAL FORMAT "->>,>>>,>>9.9":U INITIAL 0
+ field sum-vol            AS DECIMAL FORMAT "->>,>>>,>>9":U INITIAL 0
+ field fact-calc-add-mass AS DECIMAL FORMAT "->>,>>>,>>9.9":U INITIAL 0
+-field fact-calc-vol      AS DECIMAL FORMAT "->>,>>>,>>9":U INITIAL 0
+ field fact-sum-mass      AS DECIMAL FORMAT "->>,>>>,>>9.9":U INITIAL 0
+ field fact-sum-vol       AS DECIMAL FORMAT "->>,>>>,>>9":U INITIAL 0 
+ field vol-pf-sug         AS DECIMAL FORMAT "->>,>>>,>>9":U INITIAL 0
+@@ -79,8 +77,6 @@ define variable vss-description as character no-undo initial "Экран работы со строкой сверки":U.
+ { gbl/getcntxt.i def }
+ { ref/gds-attr.i }
+ { str/placelib.i }
+-/*{ ref/sr-izm.i sr-izmerenia ds}*/
+-/*{ ref/sr-izm.i " " proc }*/
+ { gbl/ptrlprop.i def}
+ { gbl/cur-time.i }
+ { cmp/trg-def.i  }
+@@ -452,7 +448,7 @@ DEFINE FRAME Dialog-Frame
+      b-cancel AT ROW 1 COL 11
+      b-rez at row 1 col 21
+      b-help AT ROW 1 COL 21
+-     b-POkMI-result at row 1 col 87
++     b-POkMI-result at row 1 col 90
+      "Доп. средства измерения:" at row 5.25 col 11
+        view-as text
+        size 25 by .88
+@@ -500,10 +496,6 @@ DEFINE FRAME Dialog-Frame
+           LABEL "Факт ост. общ. ЖФ+ПФ (л)"
+           VIEW-AS FILL-IN 
+           SIZE 13 BY .88
+-/*     tt-rvs-line.meas-calc-qnty AT ROW 6.75 COL 34 COLON-ALIGNED WIDGET-ID 20*/
+-/*          LABEL "Остаток рассчит. по измер."                                 */
+-/*          VIEW-AS FILL-IN                                                    */
+-/*          SIZE 13 BY .88                                                     */
+      tt-rvs-line.measure-tc-qnty AT ROW 16.75 COL 35 COLON-ALIGNED
+           FORMAT "->>,>>>,>>9":U
+           LABEL "Измер. объем СУГ ЖФ (л)"
+@@ -532,14 +524,6 @@ DEFINE FRAME Dialog-Frame
+           SIZE 13 BY .88
+      b-calc AT ROW 23.75 COL 65 WIDGET-ID 6
+      b-sug-struct at row 20.25 col 104.8 
+-/*     tt-rvs-line.meas-calc-dens AT ROW 9.75 COL 34 COLON-ALIGNED WIDGET-ID 8*/
+-/*          LABEL "Плотность расчит. по измер."                               */
+-/*          VIEW-AS FILL-IN                                                   */
+-/*          SIZE 13 BY .88                                                    */
+-/*     tt-rvs-line.izmer-density AT ROW 9.75 COL 79 COLON-ALIGNED WIDGET-ID 4*/
+-/*          LABEL "Плотность измер. для ПО к МИ"                             */
+-/*          VIEW-AS FILL-IN                                                  */
+-/*          SIZE 13 BY .88                                                   */
+      tt-rvs-line.dens-pf-sug AT ROW 20.75 COL 35 COLON-ALIGNED FORMAT "9.9999"
+           LABEL "Измер. плотность ПФ (г/см3)"
+           VIEW-AS FILL-IN 
+@@ -577,21 +561,15 @@ DEFINE FRAME Dialog-Frame
+           LABEL "Факт объём (л)"
+           VIEW-AS FILL-IN 
+           SIZE 13 BY .88
+-/*     tt-rvs-line.brutto-tc-qnty AT ROW 13.75 COL 28.13 COLON-ALIGNED     */
+-/*          VIEW-AS FILL-IN                                                */
+-/*          SIZE 13 BY .88                                                 */
+-/*     tt-rvs-line.state-brutto-tc-qnty AT ROW 13.75 COL 73.5 COLON-ALIGNED*/
+-/*          VIEW-AS FILL-IN                                                */
+-/*          SIZE 13 BY .88                                                 */
+      varmeasure-water-qnty AT ROW 27.75 COL 35 COLON-ALIGNED
+      varstate-water-qnty AT ROW 27.75 COL 90 COLON-ALIGNED
+      varsum-vol AT ROW 28.75 COL 35 COLON-ALIGNED
+      varstate-sum-vol AT ROW 28.75 COL 90 COLON-ALIGNED
+-     tt-rvs-line.calc-vol AT ROW 16.75 COL 35 COLON-ALIGNED
++     tt-rvs-line.measure-qnty AT ROW 16.75 COL 35 COLON-ALIGNED
+           LABEL "Измер. объем СУГ ЖФ (л)"
+           VIEW-AS FILL-IN 
+           SIZE 13 BY .88
+-     tt-rvs-line.fact-calc-vol AT ROW 16.75 COL 90 COLON-ALIGNED
++     tt-rvs-line.state-measure-qnty AT ROW 16.75 COL 90 COLON-ALIGNED
+           LABEL "Объем СУГ ЖФ (л)"
+           VIEW-AS FILL-IN 
+           SIZE 13 BY .88
+@@ -611,10 +589,6 @@ DEFINE FRAME Dialog-Frame
+ 
+ /* DEFINE FRAME statement is approaching 4K Bytes.  Breaking it up   */
+ DEFINE FRAME Dialog-Frame
+-/*     tt-rvs-line.meas-cli-calc-qnty AT ROW 15.75 COL 34 COLON-ALIGNED WIDGET-ID 10*/
+-/*          LABEL "Вес расчит. по измер."                                           */
+-/*          VIEW-AS FILL-IN                                                         */
+-/*          SIZE 13 BY .88                                                          */
+      tt-rvs-line.brutto-cli-qnty AT ROW 17.75 COL 35 COLON-ALIGNED
+           FORMAT "->>,>>>,>>9.9":U
+           LABEL "Общая масса (кг)"
+@@ -703,27 +677,6 @@ DEFINE FRAME Dialog-Frame
+           LABEL "Температура продукта в рез. (°С)"
+           VIEW-AS FILL-IN 
+           SIZE 13 BY .88
+-/*     tt-rvs-line.temp-layer1 AT ROW 21.75 COL 8.5 COLON-ALIGNED        */
+-/*          LABEL "ИзмT1"                                                */
+-/*          VIEW-AS FILL-IN                                              */
+-/*          SIZE 8 BY .88                                                */
+-/*     tt-rvs-line.temp-layer2 AT ROW 21.75 COL 23.88 COLON-ALIGNED      */
+-/*          LABEL "ИзмT2"                                                */
+-/*          VIEW-AS FILL-IN                                              */
+-/*          SIZE 8 BY .88                                                */
+-/*     tt-rvs-line.temp-layer3 AT ROW 21.75 COL 39.25 COLON-ALIGNED      */
+-/*          LABEL "ИзмT3"                                                */
+-/*          VIEW-AS FILL-IN                                              */
+-/*          SIZE 8 BY .88                                                */
+-/*     tt-rvs-line.state-temp-layer1 AT ROW 21.75 COL 54.5 COLON-ALIGNED */
+-/*          VIEW-AS FILL-IN                                              */
+-/*          SIZE 8 BY .88                                                */
+-/*     tt-rvs-line.state-temp-layer2 AT ROW 21.75 COL 71.63 COLON-ALIGNED*/
+-/*          VIEW-AS FILL-IN                                              */
+-/*          SIZE 8 BY .88                                                */
+-/*     tt-rvs-line.state-temp-layer3 AT ROW 21.75 COL 87.13 COLON-ALIGNED*/
+-/*          VIEW-AS FILL-IN                                              */
+-/*          SIZE 8 BY .88                                                */
+      tt-rvs-line.meas-mh-qnty AT ROW 23.75 COL 29.13 COLON-ALIGNED
+           VIEW-AS FILL-IN 
+           SIZE 17 BY .88
+@@ -773,7 +726,7 @@ DEFINE FRAME Dialog-Frame
+      
+      RECT-2 AT ROW 6.5 COL 54
+      RECT-3 AT ROW 6.5 COL 2
+-     SPACE(58.61) SKIP(2.74)
++     SPACE(2) SKIP(1)
+     WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
+          SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
+          TITLE "Документ сверки"
+@@ -1022,7 +975,6 @@ do:
+       message ("Не найдено средтсво измерения с кодом " + v-mi-lvl:screen-value) view-as alert-box .
+       v-mi-lvl:screen-value = v-old-val .
+     end .
+-/*    apply "choose" to b-mi-lvl in frame {&frame-name}.*/
+     return .
+   end .
+   else do :
+@@ -1030,14 +982,12 @@ do:
+     then do :
+       message "Средство измерения является Измерительной Системой!" view-as alert-box .
+       v-mi-lvl:screen-value = v-old-val .
+-/*      apply "choose" to b-mi-lvl in frame {&frame-name}.*/
+       return .
+     end .
+     if not lvl_sr-izmerenia.sr-level
+     then do :
+       message "Средство измерения НЕ измеряет уровень!" view-as alert-box .
+       v-mi-lvl:screen-value = v-old-val .
+-/*      apply "choose" to b-mi-lvl in frame {&frame-name}.*/
+       return .
+     end .
+   end .
+@@ -1171,7 +1121,6 @@ do:
+       message ("Не найдено средство измерения с кодом " + v-mi-dnst:screen-value) view-as alert-box .
+       v-mi-dnst:screen-value = v-old-val .
+     end .
+-/*    apply "choose" to b-mi-dnst in frame {&frame-name}.*/
+     return .
+   end .
+   else do :
+@@ -1179,14 +1128,12 @@ do:
+     then do :
+       message "Средство измерения является Измерительной Системой!" view-as alert-box .
+       v-mi-dnst:screen-value = v-old-val .
+-/*      apply "choose" to b-mi-dnst in frame {&frame-name}.*/
+       return .
+     end .
+     if not dnst_sr-izmerenia.sr-density
+     then do :
+       message "Средство измерения НЕ измеряет плотность!" view-as alert-box .
+       v-mi-dnst:screen-value = v-old-val .
+-/*      apply "choose" to b-mi-dnst in frame {&frame-name}.*/
+       return .
+     end .
+   end .
+@@ -1378,7 +1325,6 @@ do:
+       message ("Не найдено средтсво измерения с кодом " + v-mi-tmp:screen-value) view-as alert-box .
+       v-mi-tmp:screen-value = v-old-val .
+     end .
+-/*    apply "choose" to b-mi-tmp in frame {&frame-name}.*/
+     return .
+   end .
+   else do :
+@@ -1386,14 +1332,12 @@ do:
+     then do :
+       message "Средство измерения является Измерительной Системой!" view-as alert-box .
+       v-mi-tmp:screen-value = v-old-val .
+-/*      apply "choose" to b-mi-tmp in frame {&frame-name}.*/
+       return .
+     end .
+     if not tmp_sr-izmerenia.sr-temperature
+     then do :
+       message "Средство измерения НЕ измеряет температуру!" view-as alert-box .
+       v-mi-tmp:screen-value = v-old-val .
+-/*      apply "choose" to b-mi-tmp in frame {&frame-name}.*/
+       return .
+     end .
+   end .
+@@ -1535,7 +1479,6 @@ define variable H_min             as dec
+ define variable A                 as decimal no-undo .
+ define variable B                 as decimal no-undo .
+ 
+-/*define buffer buf_clob-bind for ub.clob-bind.*/
+ define buffer buf_sr-izmerenia for ub.sr-izmerenia .
+ define buffer dens_sr-izmerenia for ub.sr-izmerenia .
+ define buffer temp_sr-izmerenia for ub.sr-izmerenia .
+@@ -1553,14 +1496,8 @@ define buffer bf_place for ub.place .
+ 
+   assign frame {&frame-name} tt-rvs-line.state-level-total   .
+   assign frame {&frame-name} tt-rvs-line.state-level-water   .
+-/*  assign frame {&frame-name} tt-rvs-line.state-temp-layer1   .*/
+-/*  assign frame {&frame-name} tt-rvs-line.state-temp-layer2   .*/
+-/*  assign frame {&frame-name} tt-rvs-line.state-temp-layer3   .*/
+   assign frame {&frame-name} tt-rvs-line.state-temperature   .
+-/*  assign frame {&frame-name} tt-rvs-line.izmer-density       .*/
+-/*  assign frame {&frame-name} mass-float-cov                  .*/
+   assign frame {&frame-name} CriticalDif .
+-/*  assign frame {&frame-name} delta-mass-qnty .*/
+   _trpomi :
+     do on error undo, return no-apply :
+       
+@@ -1636,38 +1573,14 @@ define buffer bf_place for ub.place .
+         when {&place-diameter} then do :
+           if v-ok then place-diameter = decimal(v-value) .
+         end.
+-/*        when {&place-ratio-error} then do :                  */
+-/*          if v-ok then place-ratio-error = decimal(v-value) .*/
+-/*        end.                                                 */
+         when {&place-dens-prov} then do :
+           if v-ok then dens-prov = decimal(v-value) .
+         end.
+-/*        when {&place-temp-coef} then do :              */
+-/*          if v-ok then A_Reservoir = decimal(v-value) .*/
+-/*        end.                                           */
+       end case.
+     end.
+     /*..........................................*/
+ 
+     /*градуировочная таблица резервуара для ПОкМИ*/
+-/*    for last pl-level no-lock                                                                                                */
+-/*        where pl-level.pl-code  = tt-rvs-line.pl-code                                                                        */
+-/*          and pl-level.obj-code = tt-rvs-line.obj-code                                                                       */
+-/*          and pl-level.obj-type = tt-rvs-line.obj-type by pl-level.pl-level                                                  */
+-/*          :                                                                                                                  */
+-/*          CalibTable = Substitute("&1=&2","1",(pl-level.pl-qnty / (pl-level.pl-level))) .                                    */
+-/*    end.                                                                                                                     */
+-/*    for each  pl-level no-lock                                                                                               */
+-/*        where pl-level.pl-code  = tt-rvs-line.pl-code                                                                        */
+-/*          and pl-level.obj-code = tt-rvs-line.obj-code                                                                       */
+-/*          and pl-level.obj-type = tt-rvs-line.obj-type by pl-level.pl-level                                                  */
+-/*          :                                                                                                                  */
+-/*          if CalibTable = "" then CalibTable = Substitute("&1=&2",(pl-level.pl-level ),pl-level.pl-qnty ) .                  */
+-/*                            else CalibTable = CalibTable + ";" + Substitute("&1=&2",(pl-level.pl-level ),pl-level.pl-qnty ) .*/
+-/*    end.                                                                                                                     */
+-/*                                                                                                                             */
+-/*    CalibTable = CalibTable + ";" + fill({&space-char},(2048 - length(CalibTable))).                                         */
+-/*                                                                                                                             */
+     find last sug1_pl-level no-lock
+         where sug1_pl-level.pl-code  = tt-rvs-line.pl-code
+           and sug1_pl-level.obj-code = tt-rvs-line.obj-code
+@@ -1815,8 +1728,6 @@ define buffer bf_place for ub.place .
+             DeltaOtn_R             = buf_sr-izmerenia.sr-relative-err-dens
+             Use_DeltaOtn_R_liquid_IN = buf_sr-izmerenia.sr-relative-err-dens-lgas-liquid <> ?
+             DeltaOtn_R_liquid_IN     = buf_sr-izmerenia.sr-relative-err-dens-lgas-liquid
+-/*            DeltaAbs_Tv            = buf_sr-izmerenia.sr-abs-err-temp-vol */
+-/*            DeltaAbs_Tr            = buf_sr-izmerenia.sr-abs-err-temp-dens*/
+             DeltaOtn_N             = 0.05
+             .
+         end.
+@@ -2072,32 +1983,25 @@ define buffer bf_place for ub.place .
+       
+       assign
+         tt-rvs-line.fact-calc-add-mass = tt-rvs-line.state-add-qnty * tt-rvs-line.state-density  
+-        tt-rvs-line.fact-calc-vol = tt-rvs-line.state-measure-qnty 
+-        tt-rvs-line.fact-sum-vol = tt-rvs-line.fact-calc-vol + tt-rvs-line.state-add-qnty 
++        tt-rvs-line.fact-sum-vol = tt-rvs-line.state-measure-qnty + tt-rvs-line.state-add-qnty 
+         tt-rvs-line.fact-sum-mass = tt-rvs-line.fact-calc-add-mass + tt-rvs-line.state-measure-cli-qnty 
+-        varstate-sum-vol = input frame {&frame-name} varstate-water-qnty + tt-rvs-line.fact-calc-vol 
++        varstate-sum-vol = input frame {&frame-name} varstate-water-qnty + tt-rvs-line.state-measure-qnty 
+       .
+       
+       abs-delta-mass-add-qnty = tt-rvs-line.fact-calc-add-mass * pl-error-mass / 100 .
+       
+-/*        if density = ? then density = tt-rvs-line.state-density .                   */
+-/*        tt-rvs-line.state-brutto-cli-qnty  = tt-rvs-line.state-brutto-qnty * density*/
+       tt-rvs-line.state-brutto-qnty = tt-rvs-line.fact-sum-vol .
+       tt-rvs-line.state-brutto-cli-qnty  = tt-rvs-line.state-brutto-qnty * tt-rvs-line.state-density .
+       
+-/*        if v-mm:DeltaOtn_M > 0.65 then delta-mass-qnty = 0.65. else delta-mass-qnty = v-mm:DeltaOtn_M  .*/
+       if  tt-rvs-line.state-measure-cli-qnty > 200000 then delta-mass-qnty = 0.5 . else delta-mass-qnty = 0.65. 
+       
+       abs-delta-mass-qnty = tt-rvs-line.state-measure-cli-qnty * delta-mass-qnty / 100 .
+       
+       display
+       delta-mass-qnty
+-/*        tt-rvs-line.state-brutto-qnty    */
+-/*        tt-rvs-line.state-brutto-cli-qnty*/
+-/*        tt-rvs-line.state-measure-qnty*/
+       tt-rvs-line.state-density
+       tt-rvs-line.state-measure-cli-qnty
+-      tt-rvs-line.fact-calc-vol
++      tt-rvs-line.state-measure-qnty
+       tt-rvs-line.fact-sum-vol
+       tt-rvs-line.fact-sum-mass
+       tt-rvs-line.fact-calc-add-mass
+@@ -2193,46 +2097,18 @@ define buffer bf_place for ub.place .
+       
+       run volume-water no-error.
+       if error-status :error then do :
+-/*                                 enable                             */
+-/*                                   tt-rvs-line.state-density        */
+-/*                                   tt-rvs-line.state-measure-qnty   */
+-/*                                   tt-rvs-line.state-add-qnty       */
+-/*                                  tt-rvs-line.state-brutto-qnty     */
+-/*                                   tt-rvs-line.state-brutto-cli-qnty*/
+-/*                                 with frame Dialog-Frame.           */
+-                               undo _trpomi, return .
+-                             end.
++        undo _trpomi, return .
++      end.
+       run chg-density no-error.
+       if error-status :error then do :
+-/*                                 enable                             */
+-/*                                   tt-rvs-line.state-density        */
+-/*                                   tt-rvs-line.state-measure-qnty   */
+-/*                                   tt-rvs-line.state-add-qnty       */
+-/*                                  tt-rvs-line.state-brutto-qnty     */
+-/*                                   tt-rvs-line.state-brutto-cli-qnty*/
+-/*                                 with frame Dialog-Frame.           */
+-                               undo _trpomi, return .
+-                             end.
++        undo _trpomi, return .
++      end.
+       run weath-water no-error.
+-      if error-status:error then do :
+-/*                                enable                             */
+-/*                                  tt-rvs-line.state-density        */
+-/*                                  tt-rvs-line.state-measure-qnty   */
+-/*                                  tt-rvs-line.state-add-qnty       */
+-/*                                 tt-rvs-line.state-brutto-qnty     */
+-/*                                  tt-rvs-line.state-brutto-cli-qnty*/
+-/*                                with frame Dialog-Frame.           */
+-                              undo _trpomi, return .
+-                            end.
++      if error-status :error then do :
++        undo _trpomi, return .
++      end.
+     end.
+   end.
+-/*  enable                             */
+-/*    tt-rvs-line.state-density        */
+-/*    tt-rvs-line.state-measure-qnty   */
+-/*    tt-rvs-line.state-add-qnty       */
+-/*    tt-rvs-line.state-brutto-qnty    */
+-/*    tt-rvs-line.state-brutto-cli-qnty*/
+-/*  with frame Dialog-Frame.           */
+   find first rvs-line-attr exclusive-lock
+        where rvs-line-attr.obj-code  = tt-rvs-line.obj-code
+          and rvs-line-attr.obj-type  = tt-rvs-line.obj-type
+@@ -2339,31 +2215,32 @@ DO:
+   define variable v-water     as decimal   no-undo .
+   define variable v-water-cli as decimal   no-undo .
+   define variable v-free-vol  as decimal   no-undo .
+-define variable v-vid-action        as integer no-undo .
+-define variable v-vid-param         as longchar no-undo .
++  define variable v-vid-action        as integer no-undo .
++  define variable v-vid-param         as longchar no-undo .
+   { gbl/stdbtn.i }
+-define variable v-shift-date like ub.shift-obj.shift-date no-undo .
+-define variable v-shift-num  like ub.shift-obj.shift-num no-undo .
+-define variable v-shift-name like ub.shift-obj.shift-name no-undo.
+-
+-define variable v-rvd-reason   as character no-undo .
+-define variable v-ITSM-num     as character no-undo .
+-define variable v-oper-fio     as character no-undo .
++  define variable v-shift-date like ub.shift-obj.shift-date no-undo .
++  define variable v-shift-num  like ub.shift-obj.shift-num no-undo .
++  define variable v-shift-name like ub.shift-obj.shift-name no-undo.
+   
+-define buffer olddens-rvs-line-attr for ub.rvs-line-attr .
+-define variable v-is-olddens as logical no-undo initial no .
+-
+-define buffer buf_doc-pl for ub.doc-pl .
+-define buffer buf_place for ub.place .
+-define buffer buf_doc-pl-attr for doc-pl-attr .    
+-{ gbl/curshift.i
+-        buf_rvs-doc.obj-type
+-        buf_rvs-doc.obj-code
+-        v-shift-date
+-        v-shift-num
+-        v-shift-name
+-        no-error
+-      }
++  define variable v-rvd-reason   as character no-undo .
++  define variable v-ITSM-num     as character no-undo .
++  define variable v-oper-fio     as character no-undo .
++    
++  define buffer olddens-rvs-line-attr for ub.rvs-line-attr .
++  define variable v-is-olddens as logical no-undo initial no .
++  
++  define buffer buf_doc-pl for ub.doc-pl .
++  define buffer buf_place for ub.place .
++  define buffer buf_doc-pl-attr for doc-pl-attr . 
++     
++  { gbl/curshift.i
++    buf_rvs-doc.obj-type
++    buf_rvs-doc.obj-code
++    v-shift-date
++    v-shift-num
++    v-shift-name
++    no-error
++  }
+   
+   if tt-rvs-line.state-measure-qnty > tt-rvs-line.state-brutto-qnty
+   then do:
+@@ -2446,7 +2323,7 @@ define buffer buf_doc-pl-attr for doc-pl
+     return no-apply.
+   end.
+ /*  run volume-water in this-procedure               no-error.*/
+-  if error-status :error then do: return no-apply. end.
++/*  if error-status :error then do: return no-apply. end.*/
+   run chg-density  in this-procedure               no-error.
+   if error-status :error then do: return no-apply. end.
+   run weath-water  in this-procedure               no-error.
+@@ -2838,8 +2715,6 @@ define buffer buf_doc-pl-attr for doc-pl
+         rvs-line-attr.attr-value = string( delta-mass-qnty)
+       .
+   end.
+-  
+-  
+ 
+   find first rvs-line-attr exclusive-lock
+        where rvs-line-attr.obj-code  = tt-rvs-line.obj-code
+@@ -3086,26 +2961,16 @@ define buffer buf_doc-pl-attr for doc-pl
+     tt-rvs-line.obj-code
+   }
+ 
+-
+-if buf_rvs-doc.rvs-type = {&rvs-before-doc}
+-then do :
+-  if ptrlprop-calc-free-vol-sug
+-  then do:
+-    find first buf_trn-doc no-lock where buf_trn-doc.doc-code = buf_rvs-doc.out-code no-error .
+-    if available buf_trn-doc
+-    and buf_trn-doc.reason-code = 99
+-    then do :
+-      is-main-tank = no .
+-      run placelib_get-attr  ( input {&place-com-tanks}
+-                              ,input tt-rvs-line.obj-code
+-                              ,input tt-rvs-line.obj-type
+-                              ,input tt-rvs-line.pl-code
+-                              ,output v-value
+-                              ,output v-ok      ) no-error.
+-      if v-ok
+-      and v-value > ""
++  if buf_rvs-doc.rvs-type = {&rvs-before-doc}
++  then do :
++    if ptrlprop-calc-free-vol-sug
++    then do:
++      find first buf_trn-doc no-lock where buf_trn-doc.doc-code = buf_rvs-doc.out-code no-error .
++      if available buf_trn-doc
++      and buf_trn-doc.reason-code = 99
+       then do :
+-        run placelib_get-attr  ( input {&place-is-main}
++        is-main-tank = no .
++        run placelib_get-attr  ( input {&place-com-tanks}
+                                 ,input tt-rvs-line.obj-code
+                                 ,input tt-rvs-line.obj-type
+                                 ,input tt-rvs-line.pl-code
+@@ -3113,179 +2978,184 @@ then do :
+                                 ,output v-ok      ) no-error.
+         if v-ok
+         and v-value > ""
+-        and logical(v-value)
+         then do :
+-          is-main-tank = yes .
+-        end .
+-      end .
+-      else do :
+-        is-main-tank = yes .
+-      end . 
+-      if is-main-tank
+-      then do :
+-        find first buf_doc-pl no-lock where buf_doc-pl.obj-type   = tt-rvs-line.obj-type
+-          and buf_doc-pl.obj-code   = tt-rvs-line.obj-code
+-          and buf_doc-pl.gds-code   = tt-rvs-line.gds-code
+-          and buf_doc-pl.pl-code    = tt-rvs-line.pl-code
+-          and buf_doc-pl.out-code   = buf_rvs-doc.out-code
+-          no-error .
+-        if not available buf_doc-pl
+-        then do :
+-          message "В накладной для товара " string(tt-rvs-line.gds-code) " нет распределения по местам хранения!" view-as alert-box .
+-          return no-apply .
+-        end .                                
+-        
+-        find first buf_place no-lock where buf_place.obj-code = tt-rvs-line.obj-code
+-          and buf_place.obj-type = tt-rvs-line.obj-type
+-          and buf_place.pl-code  = tt-rvs-line.pl-code
+-          no-error.
+-                 
+-        assign 
+-          v-free-vol = 0.85 * buf_place.max-qnty - tt-rvs-line.state-measure-qnty
+-        .
+-        
+-        if v-free-vol >= buf_doc-pl.fact-qnty
+-        then do :
+-          find first buf_doc-pl-attr exclusive-lock
+-            where buf_doc-pl-attr.obj-code  = buf_doc-pl.obj-code
+-            and buf_doc-pl-attr.obj-type  = buf_doc-pl.obj-type
+-            and buf_doc-pl-attr.gds-code  = buf_doc-pl.gds-code
+-            and buf_doc-pl-attr.pl-code   = buf_doc-pl.pl-code
+-            and buf_doc-pl-attr.out-code  = buf_doc-pl.out-code
+-            and buf_doc-pl-attr.attr-code = "free-vol-exceed" no-error.
+-          if available buf_doc-pl-attr
++          run placelib_get-attr  ( input {&place-is-main}
++                                  ,input tt-rvs-line.obj-code
++                                  ,input tt-rvs-line.obj-type
++                                  ,input tt-rvs-line.pl-code
++                                  ,output v-value
++                                  ,output v-ok      ) no-error.
++          if v-ok
++          and v-value > ""
++          and logical(v-value)
+           then do :
+-            buf_doc-pl-attr.attr-value = string(no)  .
+-          end.
+-          else do :
+-            create buf_doc-pl-attr.
+-            assign
+-              buf_doc-pl-attr.obj-code   = buf_doc-pl.obj-code
+-              buf_doc-pl-attr.obj-type   = buf_doc-pl.obj-type
+-              buf_doc-pl-attr.gds-code   = buf_doc-pl.gds-code
+-              buf_doc-pl-attr.pl-code    = buf_doc-pl.pl-code
+-              buf_doc-pl-attr.out-code   = buf_doc-pl.out-code
+-              buf_doc-pl-attr.attr-code  = "free-vol-exceed"
+-              buf_doc-pl-attr.attr-value = string(no)
+-              .
+-          end.
++            is-main-tank = yes .
++          end .
+         end .
+         else do :
+-          run ref/message_volue.w(input string(round(buf_doc-pl.fact-qnty, 0)) ,
+-            input buf_place.loc1,
+-            input string(round(v-free-vol, 0)),
+-            input false) no-error .
+-          find first buf_doc-pl-attr exclusive-lock
+-            where buf_doc-pl-attr.obj-code  = buf_doc-pl.obj-code
+-            and buf_doc-pl-attr.obj-type  = buf_doc-pl.obj-type
+-            and buf_doc-pl-attr.gds-code  = buf_doc-pl.gds-code
+-            and buf_doc-pl-attr.pl-code   = buf_doc-pl.pl-code
+-            and buf_doc-pl-attr.out-code  = buf_doc-pl.out-code
+-            and buf_doc-pl-attr.attr-code = "free-vol-exceed" no-error.
+-          if available buf_doc-pl-attr then
+-          do :
+-            buf_doc-pl-attr.attr-value = string(yes)  .
+-          end.
+-          else
+-          do :
+-            create buf_doc-pl-attr.
+-            assign
+-              buf_doc-pl-attr.obj-code   = buf_doc-pl.obj-code
+-              buf_doc-pl-attr.obj-type   = buf_doc-pl.obj-type
+-              buf_doc-pl-attr.gds-code   = buf_doc-pl.gds-code
+-              buf_doc-pl-attr.pl-code    = buf_doc-pl.pl-code
+-              buf_doc-pl-attr.out-code   = buf_doc-pl.out-code
+-              buf_doc-pl-attr.attr-code  = "free-vol-exceed"
+-              buf_doc-pl-attr.attr-value = string(yes)
+-              .
+-          end.       
++          is-main-tank = yes .
+         end . 
+-      end . /* is-main-tank */
+-    end .                               
+-  end .
+-end.
+-    if buf_rvs-doc.rvs-type = {&rvs-after-doc} then 
+-    do:
+-      /*Для сверки после*/
+-      find first buf_trn-doc no-lock where buf_trn-doc.doc-code = buf_rvs-doc.out-code no-error .
+-  
+-      find first buf_place no-lock where buf_place.obj-code = tt-rvs-line.obj-code
+-        and buf_place.obj-type = tt-rvs-line.obj-type
+-        and buf_place.pl-code  = tt-rvs-line.pl-code
+-        no-error.
+-           
+-      assign 
+-        v-free-vol = 0.85 * buf_place.max-qnty .
+-      
+-      if tt-rvs-line.fact-sum-vol > 0
+-        then 
+-      do :
+-        if v-free-vol >= tt-rvs-line.fact-sum-vol
+-          then 
+-        do :
+-          find first buf_doc-pl-attr exclusive-lock
+-            where buf_doc-pl-attr.obj-code  = tt-rvs-line.obj-code
+-            and buf_doc-pl-attr.obj-type  = tt-rvs-line.obj-type
+-            and buf_doc-pl-attr.gds-code  = tt-rvs-line.gds-code
+-            and buf_doc-pl-attr.pl-code   = tt-rvs-line.pl-code
+-            and buf_doc-pl-attr.out-code  = buf_rvs-doc.out-code
+-            and buf_doc-pl-attr.attr-code = "free-vol-exceed-after" no-error.
+-          if available buf_doc-pl-attr then
+-          do :
+-            buf_doc-pl-attr.attr-value = string(no)  .
+-          end.
+-          else
+-          do :
+-            create buf_doc-pl-attr.
+-            assign
+-              buf_doc-pl-attr.obj-code   = tt-rvs-line.obj-code
+-              buf_doc-pl-attr.obj-type   = tt-rvs-line.obj-type
+-              buf_doc-pl-attr.gds-code   = tt-rvs-line.gds-code
+-              buf_doc-pl-attr.pl-code    = tt-rvs-line.pl-code
+-              buf_doc-pl-attr.out-code   = buf_rvs-doc.out-code
+-              buf_doc-pl-attr.attr-code  = "free-vol-exceed-after"
+-              buf_doc-pl-attr.attr-value = string(no)
+-              .
+-          end.
+-        end .
+-        else 
+-        do :
++        if is-main-tank
++        then do :
++          find first buf_doc-pl no-lock where buf_doc-pl.obj-type   = tt-rvs-line.obj-type
++            and buf_doc-pl.obj-code   = tt-rvs-line.obj-code
++            and buf_doc-pl.gds-code   = tt-rvs-line.gds-code
++            and buf_doc-pl.pl-code    = tt-rvs-line.pl-code
++            and buf_doc-pl.out-code   = buf_rvs-doc.out-code
++            no-error .
++          if not available buf_doc-pl
++          then do :
++            message "В накладной для товара " string(tt-rvs-line.gds-code) " нет распределения по местам хранения!" view-as alert-box .
++            return no-apply .
++          end .                                
++          
++          find first buf_place no-lock where buf_place.obj-code = tt-rvs-line.obj-code
++            and buf_place.obj-type = tt-rvs-line.obj-type
++            and buf_place.pl-code  = tt-rvs-line.pl-code
++            no-error.
++                   
++          assign 
++            v-free-vol = 0.85 * buf_place.max-qnty - tt-rvs-line.state-measure-qnty
++          .
++          
++          if v-free-vol >= buf_doc-pl.fact-qnty
++          then do :
+             find first buf_doc-pl-attr exclusive-lock
+-              where buf_doc-pl-attr.obj-code  = tt-rvs-line.obj-code
+-              and buf_doc-pl-attr.obj-type  = tt-rvs-line.obj-type
+-              and buf_doc-pl-attr.gds-code  = tt-rvs-line.gds-code
+-              and buf_doc-pl-attr.pl-code   = tt-rvs-line.pl-code
+-              and buf_doc-pl-attr.out-code  = buf_rvs-doc.out-code
+-              and buf_doc-pl-attr.attr-code = "free-vol-exceed-after" no-error.      
+-            if available (buf_doc-pl-attr) then               
+-            buf_doc-pl-attr.attr-value = string(yes)  .
++              where buf_doc-pl-attr.obj-code  = buf_doc-pl.obj-code
++              and buf_doc-pl-attr.obj-type  = buf_doc-pl.obj-type
++              and buf_doc-pl-attr.gds-code  = buf_doc-pl.gds-code
++              and buf_doc-pl-attr.pl-code   = buf_doc-pl.pl-code
++              and buf_doc-pl-attr.out-code  = buf_doc-pl.out-code
++              and buf_doc-pl-attr.attr-code = "free-vol-exceed" no-error.
++            if available buf_doc-pl-attr
++            then do :
++              buf_doc-pl-attr.attr-value = string(no)  .
++            end.
++            else do :
++              create buf_doc-pl-attr.
++              assign
++                buf_doc-pl-attr.obj-code   = buf_doc-pl.obj-code
++                buf_doc-pl-attr.obj-type   = buf_doc-pl.obj-type
++                buf_doc-pl-attr.gds-code   = buf_doc-pl.gds-code
++                buf_doc-pl-attr.pl-code    = buf_doc-pl.pl-code
++                buf_doc-pl-attr.out-code   = buf_doc-pl.out-code
++                buf_doc-pl-attr.attr-code  = "free-vol-exceed"
++                buf_doc-pl-attr.attr-value = string(no)
++                .
++            end.
++          end .
++          else do :
++            run ref/message_volue.w(input string(round(buf_doc-pl.fact-qnty, 0)) ,
++              input buf_place.loc1,
++              input string(round(v-free-vol, 0)),
++              input false) no-error .
++            find first buf_doc-pl-attr exclusive-lock
++              where buf_doc-pl-attr.obj-code  = buf_doc-pl.obj-code
++              and buf_doc-pl-attr.obj-type  = buf_doc-pl.obj-type
++              and buf_doc-pl-attr.gds-code  = buf_doc-pl.gds-code
++              and buf_doc-pl-attr.pl-code   = buf_doc-pl.pl-code
++              and buf_doc-pl-attr.out-code  = buf_doc-pl.out-code
++              and buf_doc-pl-attr.attr-code = "free-vol-exceed" no-error.
++            if available buf_doc-pl-attr then
++            do :
++              buf_doc-pl-attr.attr-value = string(yes)  .
++            end.
+             else
+             do :
+               create buf_doc-pl-attr.
+               assign
+-                buf_doc-pl-attr.obj-code   = tt-rvs-line.obj-code
+-                buf_doc-pl-attr.obj-type   = tt-rvs-line.obj-type
+-                buf_doc-pl-attr.gds-code   = tt-rvs-line.gds-code
+-                buf_doc-pl-attr.pl-code    = tt-rvs-line.pl-code
+-                buf_doc-pl-attr.out-code   = buf_rvs-doc.out-code
+-                buf_doc-pl-attr.attr-code  = "free-vol-exceed-after"
++                buf_doc-pl-attr.obj-code   = buf_doc-pl.obj-code
++                buf_doc-pl-attr.obj-type   = buf_doc-pl.obj-type
++                buf_doc-pl-attr.gds-code   = buf_doc-pl.gds-code
++                buf_doc-pl-attr.pl-code    = buf_doc-pl.pl-code
++                buf_doc-pl-attr.out-code   = buf_doc-pl.out-code
++                buf_doc-pl-attr.attr-code  = "free-vol-exceed"
+                 buf_doc-pl-attr.attr-value = string(yes)
+-                .        
+-            end.
+-
+-          end.
++                .
++            end.       
++          end . 
++        end . /* is-main-tank */
++      end .                               
++    end .
++  end.
++  
++  if buf_rvs-doc.rvs-type = {&rvs-after-doc} then 
++  do:
++    /*Для сверки после*/
++    find first buf_trn-doc no-lock where buf_trn-doc.doc-code = buf_rvs-doc.out-code no-error .
++
++    find first buf_place no-lock where buf_place.obj-code = tt-rvs-line.obj-code
++      and buf_place.obj-type = tt-rvs-line.obj-type
++      and buf_place.pl-code  = tt-rvs-line.pl-code
++    no-error.
++         
++    assign v-free-vol = 0.85 * buf_place.max-qnty .
++    
++    if tt-rvs-line.fact-sum-vol > 0
++    then do :
++      if v-free-vol >= tt-rvs-line.fact-sum-vol
++      then do :
++        find first buf_doc-pl-attr exclusive-lock
++          where buf_doc-pl-attr.obj-code  = tt-rvs-line.obj-code
++          and buf_doc-pl-attr.obj-type  = tt-rvs-line.obj-type
++          and buf_doc-pl-attr.gds-code  = tt-rvs-line.gds-code
++          and buf_doc-pl-attr.pl-code   = tt-rvs-line.pl-code
++          and buf_doc-pl-attr.out-code  = buf_rvs-doc.out-code
++          and buf_doc-pl-attr.attr-code = "free-vol-exceed-after" no-error.
++        if available buf_doc-pl-attr
++        then do :
++          assign buf_doc-pl-attr.attr-value = string(no)  .
+         end.
+-      end.  
+-
+-
+-define variable v-mi-par-list      as character no-undo .
+-define variable v-mi-par-list-text as character no-undo .
+-define variable v-mi-old-val-list  as character no-undo .
+-define variable v-mi-new-val-list  as character no-undo .
+-  
+-v-mi-par-list = "" .
+-v-mi-old-val-list = "" .
+-v-mi-new-val-list = "" .
++        else do :
++          create buf_doc-pl-attr.
++          assign
++            buf_doc-pl-attr.obj-code   = tt-rvs-line.obj-code
++            buf_doc-pl-attr.obj-type   = tt-rvs-line.obj-type
++            buf_doc-pl-attr.gds-code   = tt-rvs-line.gds-code
++            buf_doc-pl-attr.pl-code    = tt-rvs-line.pl-code
++            buf_doc-pl-attr.out-code   = buf_rvs-doc.out-code
++            buf_doc-pl-attr.attr-code  = "free-vol-exceed-after"
++            buf_doc-pl-attr.attr-value = string(no)
++          .
++        end.
++      end .
++      else do :
++        find first buf_doc-pl-attr exclusive-lock
++          where buf_doc-pl-attr.obj-code  = tt-rvs-line.obj-code
++          and buf_doc-pl-attr.obj-type  = tt-rvs-line.obj-type
++          and buf_doc-pl-attr.gds-code  = tt-rvs-line.gds-code
++          and buf_doc-pl-attr.pl-code   = tt-rvs-line.pl-code
++          and buf_doc-pl-attr.out-code  = buf_rvs-doc.out-code
++          and buf_doc-pl-attr.attr-code = "free-vol-exceed-after" no-error.      
++        if available (buf_doc-pl-attr)
++        then do :
++          assign buf_doc-pl-attr.attr-value = string(yes) .
++        end .
++        else do :
++          create buf_doc-pl-attr.
++          assign
++            buf_doc-pl-attr.obj-code   = tt-rvs-line.obj-code
++            buf_doc-pl-attr.obj-type   = tt-rvs-line.obj-type
++            buf_doc-pl-attr.gds-code   = tt-rvs-line.gds-code
++            buf_doc-pl-attr.pl-code    = tt-rvs-line.pl-code
++            buf_doc-pl-attr.out-code   = buf_rvs-doc.out-code
++            buf_doc-pl-attr.attr-code  = "free-vol-exceed-after"
++            buf_doc-pl-attr.attr-value = string(yes)
++          .        
++        end.
++      end.
++    end.
++  end.  
++
++
++  define variable v-mi-par-list      as character no-undo .
++  define variable v-mi-par-list-text as character no-undo .
++  define variable v-mi-old-val-list  as character no-undo .
++  define variable v-mi-new-val-list  as character no-undo .
++    
++  v-mi-par-list = "" .
++  v-mi-old-val-list = "" .
++  v-mi-new-val-list = "" .
+   
+   if rdc-value = "pomi-rn"
+   then do :
+@@ -3443,15 +3313,14 @@ v-mi-new-val-list = "" .
+       , input v-vid-param
+       ) no-error.
+   if error-status :error
+-      then
+-  do:
+-           message substitute( "&2&1Ошибка при записи истории пользователя&1&3&1&4"
+-            , {&new-line}
+-            , vss-workfile
+-            , return-value
+-            , error-status :get-message ( 1 ) ) 
+-            view-as alert-box.
+-        return no-apply.
++  then do:
++    message substitute( "&2&1Ошибка при записи истории пользователя&1&3&1&4"
++        , {&new-line}
++        , vss-workfile
++        , return-value
++        , error-status :get-message ( 1 ) ) 
++    view-as alert-box.
++    return no-apply.
+   end.
+ 
+   
+@@ -3543,28 +3412,6 @@ END.
+ &ANALYZE-RESUME
+ 
+ 
+-/*&Scoped-define SELF-NAME tt-rvs-line.state-brutto-tc-qnty                               */
+-/*&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-brutto-tc-qnty Dialog-Frame */
+-/*ON LEAVE OF tt-rvs-line.state-brutto-tc-qnty IN FRAME Dialog-Frame /* Факт брутто(tc) */*/
+-/*DO:                                                                                     */
+-/*  assign frame {&frame-name} tt-rvs-line.state-brutto-tc-qnty.                          */
+-/*END.                                                                                    */
+-/*                                                                                        */
+-/*/* _UIB-CODE-BLOCK-END */                                                               */
+-/*&ANALYZE-RESUME                                                                         */
+-
+-
+-/*&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-brutto-tc-qnty Dialog-Frame  */
+-/*ON return OF tt-rvs-line.state-brutto-tc-qnty IN FRAME Dialog-Frame /* Факт брутто(tc) */*/
+-/*DO:                                                                                      */
+-/*  apply "entry" to tt-rvs-line.state-brutto-cli-qnty in frame {&frame-name}.             */
+-/*  return no-apply.                                                                       */
+-/*END.                                                                                     */
+-/*                                                                                         */
+-/*/* _UIB-CODE-BLOCK-END */                                                                */
+-/*&ANALYZE-RESUME                                                                          */
+-
+-
+ &Scoped-define SELF-NAME tt-rvs-line.state-density
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-density Dialog-Frame
+ ON LEAVE OF tt-rvs-line.state-density IN FRAME Dialog-Frame /* Плотность */
+@@ -3606,7 +3453,7 @@ END.
+ ON LEAVE OF varstate-water-qnty IN FRAME Dialog-Frame /* Плотность */
+ DO:
+   if input frame {&frame-name} {&self-name} <> {&self-name} then do:
+-     assign varstate-sum-vol = input frame {&frame-name} tt-rvs-line.fact-calc-vol + input frame {&frame-name} {&self-name} .
++     assign varstate-sum-vol = input frame {&frame-name} tt-rvs-line.state-measure-qnty + input frame {&frame-name} {&self-name} .
+      display varstate-sum-vol with frame {&frame-name}.
+   end.
+ 
+@@ -3615,12 +3462,12 @@ END.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+-&Scoped-define SELF-NAME tt-rvs-line.fact-calc-vol
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.fact-calc-vol Dialog-Frame
+-ON LEAVE OF tt-rvs-line.fact-calc-vol IN FRAME Dialog-Frame
++&Scoped-define SELF-NAME tt-rvs-line.state-measure-qnty
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-measure-qnty Dialog-Frame
++ON LEAVE OF tt-rvs-line.state-measure-qnty IN FRAME Dialog-Frame
+ DO:
+   if input frame {&frame-name} {&self-name} <> {&self-name} then do:
+-     tt-rvs-line.state-measure-qnty = input frame {&frame-name} {&self-name} .
++     assign tt-rvs-line.state-measure-qnty .
+      tt-rvs-line.fact-sum-vol = input frame {&frame-name} {&self-name} + input frame {&frame-name} tt-rvs-line.state-add-qnty .
+      varstate-sum-vol = input frame {&frame-name} {&self-name} + (if input frame {&frame-name} varstate-water-qnty = ? then 0 else input frame {&frame-name} varstate-water-qnty) .
+      display tt-rvs-line.fact-sum-vol varstate-sum-vol with frame {&frame-name}.
+@@ -3636,7 +3483,6 @@ DO:
+ /*     tt-rvs-line.fact-sum-mass = tt-rvs-line.fact-calc-add-mass + tt-rvs-line.state-measure-cli-qnty .*/
+      abs-delta-mass-add-qnty = tt-rvs-line.fact-calc-add-mass * pl-error-mass / 100 no-error .
+      display  abs-delta-mass-add-qnty with frame {&frame-name}.
+-     assign tt-rvs-line.fact-calc-vol .
+   end.
+ 
+ END.
+@@ -3655,49 +3501,6 @@ END.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+-/*&Scoped-define SELF-NAME tt-rvs-line.izmer-density                                             */
+-/*&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.izmer-density Dialog-Frame               */
+-/*ON LEAVE OF tt-rvs-line.izmer-density IN FRAME Dialog-Frame /* Плотность */                    */
+-/*DO:                                                                                            */
+-/*  if input frame {&frame-name} {&self-name} <> {&self-name} then do:                           */
+-/*    if input frame {&frame-name} tt-rvs-line.izmer-density = ?                                 */
+-/*      or ( buf_goods.unit-base <> buf_goods.unit-cli                                           */
+-/*          and ( input frame {&frame-name} tt-rvs-line.izmer-density < 0                        */
+-/*                or input frame {&frame-name} tt-rvs-line.izmer-density >= 1                    */
+-/*              )                                                                                */
+-/*        )                                                                                      */
+-/*      or ( buf_goods.unit-base = buf_goods.unit-cli                                            */
+-/*          and input frame {&frame-name} tt-rvs-line.izmer-density <> 1                         */
+-/*        )                                                                                      */
+-/*    then do:                                                                                   */
+-/*      message "Неверно определена плотность топлива измер. для ПОкМИ." view-as alert-box error.*/
+-/*      apply "entry" to tt-rvs-line.izmer-density .                                             */
+-/*      return no-apply.                                                                         */
+-/*    end.                                                                                       */
+-/*                                                                                               */
+-/*    assign frame {&frame-name} tt-rvs-line.izmer-density.                                      */
+-/*                                                                                               */
+-/*    assign v-hand-input = true .                                                               */
+-/*  end.                                                                                         */
+-/*                                                                                               */
+-/*END.                                                                                           */
+-/*                                                                                               */
+-/*/* _UIB-CODE-BLOCK-END */                                                                      */
+-/*&ANALYZE-RESUME                                                                                */
+-
+-/*&Scoped-define SELF-NAME tt-rvs-line.izmer-density                              */
+-/*&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.izmer-density Dialog-Frame*/
+-/*ON RETURN OF tt-rvs-line.izmer-density IN FRAME Dialog-Frame /* Плотность */    */
+-/*DO:                                                                             */
+-/*  apply "entry" to tt-rvs-line.state-level-petrol in frame {&frame-name}.       */
+-/*  return no-apply.                                                              */
+-/*END.                                                                            */
+-/*                                                                                */
+-/*/* _UIB-CODE-BLOCK-END */                                                       */
+-/*&ANALYZE-RESUME                                                                 */
+-
+-
+-
+ 
+ &Scoped-define SELF-NAME tt-rvs-line.state-level-water
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-level-water Dialog-Frame
+@@ -3835,18 +3638,6 @@ END.
+ &ANALYZE-RESUME
+ 
+ 
+-/*&Scoped-define SELF-NAME tt-rvs-line.state-measure-cli-qnty                              */
+-/*&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-measure-cli-qnty Dialog-Frame*/
+-/*ON return OF tt-rvs-line.state-measure-cli-qnty IN FRAME Dialog-Frame /* Факт вес */     */
+-/*DO:                                                                                      */
+-/*  apply "entry" to tt-rvs-line.state-brutto-cli-qnty in frame {&frame-name}.             */
+-/*  return no-apply.                                                                       */
+-/*END.                                                                                     */
+-/*                                                                                         */
+-/*/* _UIB-CODE-BLOCK-END */                                                                */
+-/*&ANALYZE-RESUME                                                                          */
+-
+-
+ &Scoped-define SELF-NAME tt-rvs-line.state-measure-qnty
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-measure-qnty Dialog-Frame
+ ON LEAVE OF tt-rvs-line.state-measure-qnty IN FRAME Dialog-Frame /* Факт остаток */
+@@ -3915,95 +3706,6 @@ END.
+ &ANALYZE-RESUME
+ 
+ 
+-/*
+-&Scoped-define SELF-NAME tt-rvs-line.state-temp-layer1
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-temp-layer1 Dialog-Frame
+-ON LEAVE OF tt-rvs-line.state-temp-layer1 IN FRAME Dialog-Frame /* T1 */
+-DO:
+-    assign frame {&frame-name} {&self-name}.
+-
+-END.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
+-
+-
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-temp-layer1 Dialog-Frame
+-ON return OF tt-rvs-line.state-temp-layer1 IN FRAME Dialog-Frame /* T1 */
+-DO:
+-  apply "entry" to tt-rvs-line.state-temp-layer2 in frame {&frame-name}.
+-  return no-apply.
+-END.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
+-
+-
+-&Scoped-define SELF-NAME tt-rvs-line.state-temp-layer2
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-temp-layer2 Dialog-Frame
+-ON LEAVE OF tt-rvs-line.state-temp-layer2 IN FRAME Dialog-Frame /* T2 */
+-DO:
+-    assign frame {&frame-name} {&self-name}.
+-
+-END.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
+-
+-
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-temp-layer2 Dialog-Frame
+-ON return OF tt-rvs-line.state-temp-layer2 IN FRAME Dialog-Frame /* T2 */
+-DO:
+-  apply "entry" to tt-rvs-line.state-temp-layer3 in frame {&frame-name}.
+-  return no-apply.
+-END.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
+-
+-
+-&Scoped-define SELF-NAME tt-rvs-line.state-temp-layer3
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-temp-layer3 Dialog-Frame
+-ON LEAVE OF tt-rvs-line.state-temp-layer3 IN FRAME Dialog-Frame /* T3 */
+-DO:
+-    assign frame {&frame-name} {&self-name}.
+-
+-END.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
+-
+-
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-temp-layer3 Dialog-Frame
+-ON return OF tt-rvs-line.state-temp-layer3 IN FRAME Dialog-Frame /* T3 */
+-DO:
+-  
+-/*    RUN gbl/conf-rd.p ("rdc-dnst", "", "", 0, "", "", "", NO, OUTPUT rdc-dnstvalue, OUTPUT rdc-dnsttype) NO-ERROR.*/
+-
+-    IF rdc-value = "pomi-rn" THEN do: 
+-/*    apply "entry" to mass-float-cov in frame {&frame-name}.*/
+-    return no-apply.
+-  end.
+-  else do :
+-  apply "entry" to b-save in frame {&frame-name}.
+-  return no-apply.
+-  end.
+-END.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
+-*/
+-/*&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL mass-float-cov Dialog-Frame            */
+-/*ON return OF mass-float-cov IN FRAME Dialog-Frame /* масса плавающего покрытия */*/
+-/*DO:                                                                              */
+-/*  apply "entry" to b-calc in frame {&frame-name}.                                */
+-/*  return no-apply.                                                               */
+-/*END.                                                                             */
+-/*                                                                                 */
+-/*/* _UIB-CODE-BLOCK-END */                                                        */
+-/*&ANALYZE-RESUME                                                                  */
+-
+-
+ &Scoped-define SELF-NAME tt-rvs-line.state-temperature
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL tt-rvs-line.state-temperature Dialog-Frame
+ ON LEAVE OF tt-rvs-line.state-temperature IN FRAME Dialog-Frame /* Температура */
+@@ -4507,177 +4209,119 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+            
+       run gbl/conf-rd.p ("tarir", "", "", 0, "", "", "", no, output tarir-value, output tarir-type) no-error.
+   hide
+-/*      tt-rvs-line.meas-calc-qnty*/
+-/*      tt-rvs-line.meas-calc-dens*/
+-/*      tt-rvs-line.meas-cli-calc-qnty*/
+       /* ДОРАБОТКИ ПО ЛНД */
+       tt-rvs-line.meas-am-qnty
+       tt-rvs-line.meas-cf-qnty
+       tt-rvs-line.meas-mh-qnty
+-/*      tt-rvs-line.level-petrol      */
+-/*      tt-rvs-line.state-level-petrol*/
+       tt-rvs-line.brutto-cli-qnty
+       tt-rvs-line.state-brutto-cli-qnty
+-/*      tt-rvs-line.meas-cli-calc-qnty*/
+       varmeasure-water-cli-qnty
+       varstate-water-cli-qnty
+-/*      tt-rvs-line.brutto-tc-qnty      */
+-/*      tt-rvs-line.state-brutto-tc-qnty*/
+       tt-rvs-line.brutto-qnty
+       tt-rvs-line.state-brutto-qnty
+-/*      tt-rvs-line.meas-calc-dens*/
+       tt-rvs-line.measure-tc-qnty
+       tt-rvs-line.state-measure-tc-qnty
+       tt-rvs-line.measure-qnty
+       tt-rvs-line.state-measure-qnty
+-/*      tt-rvs-line.meas-calc-qnty*/
+       tt-rvs-line.izmer-density
+-/*      b-calc                 */
+-/*      abs-delta-mass-add-qnty*/
+       in frame Dialog-Frame.
+-/*    rdc-value =  "pomi-rn"  .*/
+   if rdc-value <>  "pomi-rn" then do :
+     hide
+-/*      tt-rvs-line.meas-calc-qnty    */
+-/*      tt-rvs-line.meas-calc-dens    */
+-/*      tt-rvs-line.meas-cli-calc-qnty*/
+       tt-rvs-line.izmer-density
+-/*      mass-float-cov*/
+-/*      delta-mass-qnty    */
+-/*      abs-delta-mass-qnty*/
+       b-calc
+       in frame Dialog-Frame.
+-/*                                                               */
+-/*      find first rvs-line-attr no-lock                         */
+-/*          where rvs-line-attr.obj-code  = tt-rvs-line.obj-code */
+-/*          and rvs-line-attr.obj-type  = tt-rvs-line.obj-type   */
+-/*          and rvs-line-attr.gds-code  = tt-rvs-line.gds-code   */
+-/*          and rvs-line-attr.pl-code   = tt-rvs-line.pl-code    */
+-/*          and rvs-line-attr.rvs-code  = tt-rvs-line.rvs-code   */
+-/*          and rvs-line-attr.attr-code = "delta-mass-qnty"      */
+-/*          no-error.                                            */
+-/*      if available rvs-line-attr then                          */
+-/*      do:                                                      */
+-/*          delta-mass-qnty = decimal(rvs-line-attr.attr-value) .*/
+-/*      end.                                                     */
+-/*                                                               */
+-/*      display                                                  */
+-/*       delta-mass-qnty                                         */
+-/*    with frame {&frame-name}.                                  */
+       
+   end.
+-  else  do :
+-/*    view                               */
+-/*      tt-rvs-line.izmer-density        */
+-/*    in frame Dialog-Frame.             */
+-/*    enable                             */
+-/*      tt-rvs-line.izmer-density        */
+-/*    with frame Dialog-Frame.           */
+-/*    disable                            */
+-/*      tt-rvs-line.state-density        */
+-/*      tt-rvs-line.state-measure-qnty   */
+-/*      tt-rvs-line.state-add-qnty       */
+-/*      tt-rvs-line.state-brutto-qnty    */
+-/*      tt-rvs-line.state-brutto-cli-qnty*/
+-/*    with frame Dialog-Frame.           */
+-    end.
+-
+-    for each rvs-line-attr no-lock
++
++  for each rvs-line-attr no-lock
++     where rvs-line-attr.obj-code  = tt-rvs-line.obj-code
++       and rvs-line-attr.obj-type  = tt-rvs-line.obj-type
++       and rvs-line-attr.gds-code  = tt-rvs-line.gds-code
++       and rvs-line-attr.pl-code   = tt-rvs-line.pl-code
++       and rvs-line-attr.rvs-code  = tt-rvs-line.rvs-code
++  :
++    case rvs-line-attr.attr-code :
++      when "meas-calc-qnty" then do :
++        tt-rvs-line.meas-calc-qnty = decimal(rvs-line-attr.attr-value) .
++      end.
++      when "meas-calc-dens" then do :
++        tt-rvs-line.meas-calc-dens = decimal(rvs-line-attr.attr-value) .
++      end.
++      when "meas-cli-calc-qnty" then do :
++        tt-rvs-line.meas-cli-calc-qnty = decimal(rvs-line-attr.attr-value) .
++      end.
++      when "izmer-density" then do :
++        tt-rvs-line.izmer-density = decimal(rvs-line-attr.attr-value) .
++      end.
++/*            when "mass-float-cov" then do :                       */
++/*              mass-float-cov = decimal(rvs-line-attr.attr-value) .*/
++/*            end.                                                  */
++      when "delta-mass-qnty" then do :
++        delta-mass-qnty = decimal(rvs-line-attr.attr-value) .
++      end.
++      when "CriticalDif" then do :
++        CriticalDif = decimal(rvs-line-attr.attr-value) .
++      end.
++      when "vol-pf-sug" then do :
++        tt-rvs-line.vol-pf-sug = decimal(rvs-line-attr.attr-value) .
++      end.
++      when "state-vol-pf-sug" then do :
++        tt-rvs-line.state-vol-pf-sug = decimal(rvs-line-attr.attr-value) .
++      end.
++      when "dens-pf-sug" then do :
++        tt-rvs-line.dens-pf-sug = decimal(rvs-line-attr.attr-value) .
++      end.
++      when "state-dens-pf-sug" then do :
++        tt-rvs-line.state-dens-pf-sug = decimal(rvs-line-attr.attr-value) .
++      end.
++      when "pressure-sug" then do :
++        tt-rvs-line.pressure-sug = decimal(rvs-line-attr.attr-value) .
++      end.
++      when "state-pressure-sug" then do :
++        tt-rvs-line.state-pressure-sug = decimal(rvs-line-attr.attr-value) .
++      end.
++      when "sug-water-qnty" then do :
++        varmeasure-water-qnty = decimal(rvs-line-attr.attr-value) .
++        varstate-water-qnty = varmeasure-water-qnty .
++      end.
++    end case.
++  end.
++  release rvs-line-attr no-error .
++  display
++    CriticalDif
++  with frame {&frame-name}.
++  
++  find first rvs-line-attr no-lock
+        where rvs-line-attr.obj-code  = tt-rvs-line.obj-code
+          and rvs-line-attr.obj-type  = tt-rvs-line.obj-type
+          and rvs-line-attr.gds-code  = tt-rvs-line.gds-code
+          and rvs-line-attr.pl-code   = tt-rvs-line.pl-code
+          and rvs-line-attr.rvs-code  = tt-rvs-line.rvs-code
+-         :
+-          case rvs-line-attr.attr-code :
+-            when "meas-calc-qnty" then do :
+-              tt-rvs-line.meas-calc-qnty = decimal(rvs-line-attr.attr-value) .
+-            end.
+-            when "meas-calc-dens" then do :
+-              tt-rvs-line.meas-calc-dens = decimal(rvs-line-attr.attr-value) .
+-            end.
+-            when "meas-cli-calc-qnty" then do :
+-              tt-rvs-line.meas-cli-calc-qnty = decimal(rvs-line-attr.attr-value) .
+-            end.
+-            when "izmer-density" then do :
+-              tt-rvs-line.izmer-density = decimal(rvs-line-attr.attr-value) .
+-            end.
+-/*            when "mass-float-cov" then do :                       */
+-/*              mass-float-cov = decimal(rvs-line-attr.attr-value) .*/
+-/*            end.                                                  */
+-            when "delta-mass-qnty" then do :
+-              delta-mass-qnty = decimal(rvs-line-attr.attr-value) .
+-            end.
+-            when "CriticalDif" then do :
+-              CriticalDif = decimal(rvs-line-attr.attr-value) .
+-            end.
+-            when "vol-pf-sug" then do :
+-              tt-rvs-line.vol-pf-sug = decimal(rvs-line-attr.attr-value) .
+-            end.
+-            when "state-vol-pf-sug" then do :
+-              tt-rvs-line.state-vol-pf-sug = decimal(rvs-line-attr.attr-value) .
+-            end.
+-            when "dens-pf-sug" then do :
+-              tt-rvs-line.dens-pf-sug = decimal(rvs-line-attr.attr-value) .
+-            end.
+-            when "state-dens-pf-sug" then do :
+-              tt-rvs-line.state-dens-pf-sug = decimal(rvs-line-attr.attr-value) .
+-            end.
+-            when "pressure-sug" then do :
+-              tt-rvs-line.pressure-sug = decimal(rvs-line-attr.attr-value) .
+-            end.
+-            when "state-pressure-sug" then do :
+-              tt-rvs-line.state-pressure-sug = decimal(rvs-line-attr.attr-value) .
+-            end.
+-            when "sug-water-qnty" then do :
+-              varmeasure-water-qnty = decimal(rvs-line-attr.attr-value) .
+-              varstate-water-qnty = varmeasure-water-qnty .
+-            end.
+-          end case.
+-    end.
+-    release rvs-line-attr no-error .
+-/*    if rdc-value =  "pomi-rn" then do :*/
+-/*    display                            */
+-/*      tt-rvs-line.izmer-density        */
+-/*      delta-mass-qnty                  */
+-/*    with frame {&frame-name}.          */
+-/*    end.                               */
+-    display
+-      CriticalDif
+-
+-    with frame {&frame-name}.
+-    
+-    find first rvs-line-attr no-lock
+-         where rvs-line-attr.obj-code  = tt-rvs-line.obj-code
+-           and rvs-line-attr.obj-type  = tt-rvs-line.obj-type
+-           and rvs-line-attr.gds-code  = tt-rvs-line.gds-code
+-           and rvs-line-attr.pl-code   = tt-rvs-line.pl-code
+-           and rvs-line-attr.rvs-code  = tt-rvs-line.rvs-code
+-           and rvs-line-attr.attr-code = "first-enter" no-error.
+-    if available rvs-line-attr
+-    then do :
+-      v-first-enter = logical(rvs-line-attr.attr-value) .
+-    end .
+-    else do :
+-      v-first-enter = yes .
+-    end .
+-    
+-    find first bf_place no-lock where bf_place.obj-type = tt-rvs-line.obj-type
+-                                 and bf_place.obj-code = tt-rvs-line.obj-code
+-                                 and bf_place.pl-code  = tt-rvs-line.pl-code
+-                                 .
+-    run placelib_get-attr  ( input {&place-type}
+-                            ,input tt-rvs-line.obj-code
+-                            ,input tt-rvs-line.obj-type
+-                            ,input tt-rvs-line.pl-code
+-                            ,output v-value
+-                            ,output v-ok      ) no-error.
+-/*    if v-ok then do :              */
+-/*      if integer(v-value) <> 1 then*/
+-/*      hide                         */
+-/*        mass-float-cov             */
+-/*      in frame {&frame-name}.      */
+-/*    end.                           */
++         and rvs-line-attr.attr-code = "first-enter" no-error.
++  if available rvs-line-attr
++  then do :
++    v-first-enter = logical(rvs-line-attr.attr-value) .
++  end .
++  else do :
++    v-first-enter = yes .
++  end .
++  
++  find first bf_place no-lock where bf_place.obj-type = tt-rvs-line.obj-type
++                               and bf_place.obj-code = tt-rvs-line.obj-code
++                               and bf_place.pl-code  = tt-rvs-line.pl-code
++                               .
++/*  run placelib_get-attr  ( input {&place-type}         */
++/*                          ,input tt-rvs-line.obj-code  */
++/*                          ,input tt-rvs-line.obj-type  */
++/*                          ,input tt-rvs-line.pl-code   */
++/*                          ,output v-value              */
++/*                          ,output v-ok      ) no-error.*/
++/*  if v-ok then do :                                    */
++/*    if integer(v-value) <> 1 then                      */
++/*    hide                                               */
++/*      mass-float-cov                                   */
++/*    in frame {&frame-name}.                            */
++/*  end.                                                 */
+   
+   run placelib_get-attr  ( input {&place-asi-sertif}
+                             ,input tt-rvs-line.obj-code
+@@ -4787,18 +4431,16 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+   else pl-error-mass = decimal(v-value) .
+   
+   assign tt-rvs-line.calc-add-mass = tt-rvs-line.add-qnty * input frame {&frame-name} tt-rvs-line.density .
+-  assign tt-rvs-line.calc-vol = tt-rvs-line.measure-qnty .
+-  assign tt-rvs-line.sum-vol = tt-rvs-line.calc-vol + tt-rvs-line.add-qnty .
++  assign tt-rvs-line.sum-vol = tt-rvs-line.measure-qnty + tt-rvs-line.add-qnty .
+   assign tt-rvs-line.sum-mass = tt-rvs-line.calc-add-mass + tt-rvs-line.measure-cli-qnty .
+-  assign varsum-vol = input frame {&frame-name} varmeasure-water-qnty + tt-rvs-line.calc-vol .
++  assign varsum-vol = input frame {&frame-name} varmeasure-water-qnty + tt-rvs-line.measure-qnty .
+   
+   assign
+     tt-rvs-line.fact-calc-add-mass = tt-rvs-line.state-add-qnty * input frame {&frame-name} tt-rvs-line.state-density 
+-    tt-rvs-line.fact-calc-vol = tt-rvs-line.state-measure-qnty 
+-    tt-rvs-line.fact-sum-vol = tt-rvs-line.fact-calc-vol + tt-rvs-line.state-add-qnty 
++    tt-rvs-line.fact-sum-vol = tt-rvs-line.state-measure-qnty + tt-rvs-line.state-add-qnty 
+     tt-rvs-line.fact-sum-mass = tt-rvs-line.fact-calc-add-mass + tt-rvs-line.state-measure-cli-qnty 
+     tt-rvs-line.state-brutto-qnty = tt-rvs-line.fact-sum-vol
+-    varstate-sum-vol = input frame {&frame-name} varstate-water-qnty + tt-rvs-line.fact-calc-vol 
++    varstate-sum-vol = input frame {&frame-name} varstate-water-qnty + tt-rvs-line.state-measure-qnty 
+   .
+   
+   abs-delta-mass-add-qnty = tt-rvs-line.fact-calc-add-mass * pl-error-mass / 100 .
+@@ -4815,18 +4457,6 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+     tt-rvs-line.state-level-total = tt-rvs-line.level-total .                         
+   end.
+   
+-  if tt-rvs-line.calc-vol = ?
+-  or tt-rvs-line.calc-vol = 0
+-  then do :
+-    tt-rvs-line.calc-vol = tt-rvs-line.measure-qnty .
+-  end.
+-  
+-  if tt-rvs-line.fact-calc-vol = ?
+-  or tt-rvs-line.fact-calc-vol = 0
+-  then do :
+-    tt-rvs-line.fact-calc-vol = tt-rvs-line.state-measure-qnty .
+-  end.
+-  
+   if tt-rvs-line.state-dens-pf-sug = ?
+   or tt-rvs-line.state-dens-pf-sug = 0
+   then do :
+@@ -4839,7 +4469,7 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+     tt-rvs-line.state-pressure-sug = tt-rvs-line.pressure-sug .
+   end.
+   
+-  if tt-rvs-line.fact-calc-vol = tt-rvs-line.fact-sum-vol
++  if tt-rvs-line.state-measure-qnty = tt-rvs-line.fact-sum-vol
+   then do :
+     tt-rvs-line.fact-sum-vol = tt-rvs-line.fact-sum-vol + tt-rvs-line.state-add-qnty .
+   end.
+@@ -4849,7 +4479,7 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+     tt-rvs-line.state-brutto-cli-qnty = tt-rvs-line.state-brutto-cli-qnty + (tt-rvs-line.state-add-qnty * tt-rvs-line.state-density) .
+   end.
+   
+-  if tt-rvs-line.calc-vol = tt-rvs-line.sum-vol
++  if tt-rvs-line.measure-qnty = tt-rvs-line.sum-vol
+   then do :
+     tt-rvs-line.sum-vol = tt-rvs-line.sum-vol + tt-rvs-line.add-qnty .
+   end.
+@@ -4863,25 +4493,20 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+ 
+   display
+     tt-rvs-line.calc-add-mass
+-    tt-rvs-line.calc-vol
++    tt-rvs-line.measure-qnty
+     tt-rvs-line.sum-vol
+     tt-rvs-line.sum-mass
+     varsum-vol
+     
+     tt-rvs-line.fact-calc-add-mass
+-    tt-rvs-line.fact-calc-vol
++    tt-rvs-line.state-measure-qnty
+     tt-rvs-line.fact-sum-vol
+     tt-rvs-line.fact-sum-mass
+     varstate-sum-vol
+     
+-/*    tt-rvs-line.state-level-total*/
+-/*    tt-rvs-line.level-total      */
+-    
+     abs-delta-mass-add-qnty
+     abs-delta-mass-qnty
+     delta-mass-qnty
+-/*    tt-rvs-line.measure-tc-qnty      */
+-/*    tt-rvs-line.state-measure-tc-qnty*/
+     tt-rvs-line.vol-pf-sug
+     tt-rvs-line.state-vol-pf-sug
+     tt-rvs-line.dens-pf-sug
+@@ -4890,10 +4515,6 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+     tt-rvs-line.state-pressure-sug
+     varmeasure-water-qnty
+     varstate-water-qnty
+-/*    tt-rvs-line.state-brutto-qnty*/
+-/*    tt-rvs-line.state-brutto-cli-qnty*/
+-/*    tt-rvs-line.brutto-qnty*/
+-/*    tt-rvs-line.brutto-cli-qnty*/
+     level-prc
+   with frame {&frame-name}.
+   
+@@ -4964,7 +4585,7 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+   if tt-rvs-line.density = ? and parmode = {&update} and tarir-value <> "yes"
+   then do :
+     enable
+-      tt-rvs-line.fact-calc-vol
++      tt-rvs-line.state-measure-qnty
+       varstate-water-qnty
+     with frame Dialog-Frame.
+   end.
+@@ -5004,13 +4625,13 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+     with frame {&frame-name}.
+     
+     enable
+-      tt-rvs-line.fact-calc-vol
++      tt-rvs-line.state-measure-qnty
+     with frame {&frame-name}.
+     
+     if bf_place.is-meas
+     then do :
+       disable
+-        tt-rvs-line.fact-calc-vol
++        tt-rvs-line.state-measure-qnty
+         tt-rvs-line.state-density
+         tt-rvs-line.state-measure-cli-qnty
+       with frame {&frame-name}.
+@@ -5094,7 +4715,7 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+     else do :
+       enable
+         tt-rvs-line.state-temperature
+-        tt-rvs-line.fact-calc-vol
++        tt-rvs-line.state-measure-qnty
+         tt-rvs-line.state-density
+         tt-rvs-line.state-measure-cli-qnty
+       with frame {&frame-name}.
+@@ -5521,7 +5142,7 @@ if vartarirvalue = "yes" then do:
+       display
+ /*        bf_pl-level.pl-qnty @ tt-rvs-line.state-brutto-qnty */
+ /*        bf_pl-level.pl-qnty @ tt-rvs-line.state-measure-qnty*/
+-        bf_pl-level.pl-qnty @ tt-rvs-line.fact-calc-vol
++        bf_pl-level.pl-qnty @ tt-rvs-line.state-measure-qnty
+         bf_pl-level.pl-qnty + tt-rvs-line.state-add-qnty @ tt-rvs-line.fact-sum-vol
+         with frame {&frame-name}.
+     end.
+@@ -5542,7 +5163,7 @@ if vartarirvalue = "yes" then do:
+         display
+ /*          bf_pl-level.pl-qnty + (buf-nxt_pl-level.pl-qnty - bf_pl-level.pl-qnty) * (varlevel-sm-q - trunc(varlevel-sm-q, 0)) @ tt-rvs-line.state-brutto-qnty */
+ /*          bf_pl-level.pl-qnty + (buf-nxt_pl-level.pl-qnty - bf_pl-level.pl-qnty) * (varlevel-sm-q - trunc(varlevel-sm-q, 0)) @ tt-rvs-line.state-measure-qnty*/
+-          bf_pl-level.pl-qnty + (buf-nxt_pl-level.pl-qnty - bf_pl-level.pl-qnty) * (varlevel-sm-q - trunc(varlevel-sm-q, 0)) @ tt-rvs-line.fact-calc-vol
++          bf_pl-level.pl-qnty + (buf-nxt_pl-level.pl-qnty - bf_pl-level.pl-qnty) * (varlevel-sm-q - trunc(varlevel-sm-q, 0)) @ tt-rvs-line.state-measure-qnty
+           bf_pl-level.pl-qnty + (buf-nxt_pl-level.pl-qnty - bf_pl-level.pl-qnty) * (varlevel-sm-q - trunc(varlevel-sm-q, 0)) + tt-rvs-line.state-add-qnty @ tt-rvs-line.fact-sum-vol
+           with frame {&frame-name}.
+       end.
+@@ -5575,7 +5196,7 @@ if vartarirvalue = "yes" then do:
+                   display  varstate-water-qnty with frame {&frame-name}.
+ /*                  display tt-rvs-line.state-brutto-qnty +  varstate-water-qnty  @ tt-rvs-line.state-brutto-qnty*/
+ /*                      with frame {&frame-name}.                                                                */
+-                  display tt-rvs-line.fact-calc-vol + tt-rvs-line.state-add-qnty + varstate-water-qnty  @ varstate-sum-vol
++                  display tt-rvs-line.state-measure-qnty + tt-rvs-line.state-add-qnty + varstate-water-qnty  @ varstate-sum-vol
+                       with frame {&frame-name}.
+           end.
+           else
+@@ -5585,7 +5206,7 @@ if vartarirvalue = "yes" then do:
+               display  varstate-water-qnty with frame {&frame-name}.
+ /*              display tt-rvs-line.state-brutto-qnty +  varstate-water-qnty  @ tt-rvs-line.state-brutto-qnty*/
+ /*              with frame {&frame-name}.                                                                    */
+-              display tt-rvs-line.fact-calc-vol + tt-rvs-line.state-add-qnty + varstate-water-qnty  @ varstate-sum-vol
++              display tt-rvs-line.state-measure-qnty + tt-rvs-line.state-add-qnty + varstate-water-qnty  @ varstate-sum-vol
+                       with frame {&frame-name}.
+ /*              DISPLAY tt-rvs-line.state-measure-qnty with frame {&frame-name} .*/
+           end.
+@@ -5595,7 +5216,7 @@ if vartarirvalue = "yes" then do:
+                   varstate-water-qnty = 0  .
+               display  varstate-water-qnty with frame {&frame-name}.
+                 
+-              display tt-rvs-line.fact-calc-vol + tt-rvs-line.state-add-qnty @ varstate-sum-vol
++              display tt-rvs-line.state-measure-qnty + tt-rvs-line.state-add-qnty @ varstate-sum-vol
+               with frame {&frame-name}.
+ /*              DISPLAY tt-rvs-line.state-measure-qnty with frame {&frame-name} .*/
+ 
+@@ -5656,11 +5277,11 @@ if vartarirvalue = "yes" then do:
+     
+     if tt-rvs-line.state-measure-cli-qnty = ?
+     then do :
+-       tt-rvs-line.state-measure-cli-qnty = input frame {&frame-name} tt-rvs-line.fact-calc-vol * tt-rvs-line.state-density .
++       tt-rvs-line.state-measure-cli-qnty = input frame {&frame-name} tt-rvs-line.state-measure-qnty * tt-rvs-line.state-density .
+        tt-rvs-line.fact-sum-mass = tt-rvs-line.state-measure-cli-qnty + tt-rvs-line.fact-calc-add-mass .
+     end.
+     
+-    varstate-sum-vol = input frame {&frame-name} tt-rvs-line.fact-calc-vol + varstate-water-qnty .
++    varstate-sum-vol = input frame {&frame-name} tt-rvs-line.state-measure-qnty + varstate-water-qnty .
+     
+     display  abs-delta-mass-add-qnty  tt-rvs-line.state-measure-cli-qnty tt-rvs-line.fact-sum-mass varstate-sum-vol with frame {&frame-name}.
+ 
+@@ -5682,7 +5303,7 @@ PROCEDURE volume-measure-water :
+   Notes:
+ ------------------------------------------------------------------------------*/
+ display input frame {&frame-name} tt-rvs-line.sum-vol -
+-        input frame {&frame-name} tt-rvs-line.calc-vol -
++        input frame {&frame-name} tt-rvs-line.measure-qnty -
+         input frame {&frame-name} tt-rvs-line.add-qnty @
+         varmeasure-water-qnty with frame {&frame-name}.
+ END PROCEDURE.
+@@ -5698,19 +5319,19 @@ PROCEDURE volume-water :
+   Notes:
+ ------------------------------------------------------------------------------*/
+ if input frame {&frame-name} tt-rvs-line.fact-sum-vol -
+-   input frame {&frame-name} tt-rvs-line.fact-calc-vol -
++   input frame {&frame-name} tt-rvs-line.state-measure-qnty -
+    input frame {&frame-name} tt-rvs-line.state-add-qnty <> ?
+ then
+ display input frame {&frame-name} tt-rvs-line.fact-sum-vol -
+-        input frame {&frame-name} tt-rvs-line.fact-calc-vol -
++        input frame {&frame-name} tt-rvs-line.state-measure-qnty -
+         input frame {&frame-name} tt-rvs-line.state-add-qnty @
+         varstate-water-qnty with frame {&frame-name}.
+ else
+ if tt-rvs-line.fact-sum-vol -
+-   tt-rvs-line.fact-calc-vol -
++   tt-rvs-line.state-measure-qnty -
+    tt-rvs-line.state-add-qnty <> ?
+ then
+-display tt-rvs-line.fact-sum-vol - tt-rvs-line.fact-calc-vol - tt-rvs-line.state-add-qnty @
++display tt-rvs-line.fact-sum-vol - tt-rvs-line.state-measure-qnty - tt-rvs-line.state-add-qnty @
+         varstate-water-qnty with frame {&frame-name}.        
+ /*        assign frame {&frame-name} tt-rvs-line.state-brutto-qnty  */
+ /*                                   tt-rvs-line.state-measure-qnty.*/

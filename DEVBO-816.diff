@@ -1,0 +1,764 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  d993466670b7ecb26105a76cf0b5c16d96443e82
+refs #DEVBO-816 Синхронизация ТН и 1С по заказам после восстановления БД
+
+diff --git a/bge/pack-err.w b/bge/pack-err.w
+new file mode 100644
+--- /dev/null
++++ b/bge/pack-err.w
+@@ -0,0 +1,280 @@
++&ANALYZE-SUSPEND _VERSION-NUMBER AB_v10r12 GUI
++&ANALYZE-RESUME
++/* Connected Databases 
++          ub               PROGRESS
++*/
++&Scoped-define WINDOW-NAME CURRENT-WINDOW
++&Scoped-define FRAME-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
++/*
++
++$Revision$
++$Author$
++$Date$
++$Workfile$
++$Archive$
++
++Просмотр ошибок по пакету
++
++Автор: Белова Марина
++Дата создания: 16/11/2026
++Author: Marina Belova
++Creation date: 16/11/2026
++
++*/
++/*          This .W file was created with the Progress UIB.             */
++/*----------------------------------------------------------------------*/
++/* ***************************  Definitions  ************************** */
++
++/* Parameters Definitions ---                                           */
++/*define input  parameter parparentproc as widget-handle  no-undo.      */
++/*define input  parameter p-log-handle as handle  no-undo.              */
++define input parameter iEsysId   like ub.esys-pck-rcvd-err.esys-id no-undo.
++define input parameter iDbNum    like ub.esys-pck-rcvd-err.db-num no-undo.
++define input parameter iTargetDb like ub.esys-pck-rcvd-err.espr-cr-db-num no-undo.
++define input parameter iPackNum  like ub.esys-pck-rcvd-err.espr-pack-num no-undo.
++
++/* Local Variable Definitions ---                                       */
++
++
++define variable vss-revision    as character no-undo init "$Revision$":U .
++define variable vss-author      as character no-undo init "$Author$":U .
++define variable vss-date        as character no-undo init "$Date$":U .
++define variable vss-workfile    as character no-undo init "$Workfile$":U .
++define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-description as character no-undo init "Просмотр ошибок по пакету".
++{ cmp/vssrevis.i }
++{ cmp/trg-def.i }
++{ cmp/showinf.i  }
++{ bge/oxml-def.i }
++{ gbl/prn-lib.i }
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&ANALYZE-SUSPEND _UIB-PREPROCESSOR-BLOCK 
++
++/* ********************  Preprocessor Definitions  ******************** */
++
++&Scoped-define PROCEDURE-TYPE Dialog-Box
++&Scoped-define DB-AWARE no
++
++/* Name of designated FRAME-NAME and/or first browse and/or first query */
++&Scoped-define FRAME-NAME Dialog-Frame
++&Scoped-define BROWSE-NAME BROWSE-esys-pck-rcvd-err
++
++/* Internal Tables (found by Frame, Query & Browse Queries)             */
++&Scoped-define INTERNAL-TABLES esys-pck-rcvd-err
++
++/* Definitions for BROWSE BROWSE-esys-pck-rcvd-err                      */
++&Scoped-define FIELDS-IN-QUERY-BROWSE-esys-pck-rcvd-err ~
++esys-pck-rcvd-err.section esys-pck-rcvd-err.error 
++&Scoped-define ENABLED-FIELDS-IN-QUERY-BROWSE-esys-pck-rcvd-err 
++&Scoped-define QUERY-STRING-BROWSE-esys-pck-rcvd-err FOR EACH esys-pck-rcvd-err ~
++      WHERE esys-pck-rcvd-err.esys-id = iEsysId and  ~
++esys-pck-rcvd-err.db-num  = iDbNum and  ~
++esys-pck-rcvd-err.espr-cr-db-num = iTargetDb and ~
++esys-pck-rcvd-err.espr-pack-num = iPackNum NO-LOCK INDEXED-REPOSITION
++&Scoped-define OPEN-QUERY-BROWSE-esys-pck-rcvd-err OPEN QUERY BROWSE-esys-pck-rcvd-err FOR EACH esys-pck-rcvd-err ~
++      WHERE esys-pck-rcvd-err.esys-id = iEsysId and  ~
++esys-pck-rcvd-err.db-num  = iDbNum and  ~
++esys-pck-rcvd-err.espr-cr-db-num = iTargetDb and ~
++esys-pck-rcvd-err.espr-pack-num = iPackNum NO-LOCK INDEXED-REPOSITION.
++&Scoped-define TABLES-IN-QUERY-BROWSE-esys-pck-rcvd-err esys-pck-rcvd-err
++&Scoped-define FIRST-TABLE-IN-QUERY-BROWSE-esys-pck-rcvd-err esys-pck-rcvd-err
++
++
++/* Definitions for DIALOG-BOX Dialog-Frame                              */
++&Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame ~
++    ~{&OPEN-QUERY-BROWSE-esys-pck-rcvd-err}
++
++/* Standard List Definitions                                            */
++&Scoped-Define ENABLED-OBJECTS b-exit BROWSE-esys-pck-rcvd-err 
++
++/* Custom List Definitions                                              */
++/* List-1,List-2,List-3,List-4,List-5,List-6                            */
++
++/* _UIB-PREPROCESSOR-BLOCK-END */
++&ANALYZE-RESUME
++
++
++
++/* ***********************  Control Definitions  ********************** */
++
++/* Define a dialog box                                                  */
++
++/* Definitions of the field level widgets                               */
++DEFINE BUTTON b-exit AUTO-END-KEY DEFAULT 
++     LABEL "&Выход" 
++     SIZE 10 BY 1
++     BGCOLOR 8 .
++
++/* Query definitions                                                    */
++&ANALYZE-SUSPEND
++DEFINE QUERY BROWSE-esys-pck-rcvd-err FOR 
++      esys-pck-rcvd-err SCROLLING.
++&ANALYZE-RESUME
++
++/* Browse definitions                                                   */
++DEFINE BROWSE BROWSE-esys-pck-rcvd-err
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS BROWSE-esys-pck-rcvd-err Dialog-Frame _STRUCTURED
++  QUERY BROWSE-esys-pck-rcvd-err NO-LOCK DISPLAY
++      esys-pck-rcvd-err.section FORMAT "x(255)":U WIDTH 30
++      esys-pck-rcvd-err.error FORMAT "x(255)":U WIDTH 81.6
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++    WITH NO-ROW-MARKERS SEPARATORS SIZE 117 BY 16.43 FIT-LAST-COLUMN.
++
++
++/* ************************  Frame Definitions  *********************** */
++
++DEFINE FRAME Dialog-Frame
++     b-exit AT ROW 1 COL 1 WIDGET-ID 2
++     BROWSE-esys-pck-rcvd-err AT ROW 2.19 COL 1 WIDGET-ID 200
++     SPACE(0.39) SKIP(0.08)
++    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
++         SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
++         TITLE "Список ошибок" WIDGET-ID 100.
++
++
++/* *********************** Procedure Settings ************************ */
++
++&ANALYZE-SUSPEND _PROCEDURE-SETTINGS
++/* Settings for THIS-PROCEDURE
++   Type: Dialog-Box
++   Allow: Basic,Browse,DB-Fields,Query
++ */
++&ANALYZE-RESUME _END-PROCEDURE-SETTINGS
++
++
++
++/* ***********  Runtime Attributes and AppBuilder Settings  *********** */
++
++&ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
++/* SETTINGS FOR DIALOG-BOX Dialog-Frame
++   FRAME-NAME                                                           */
++/* BROWSE-TAB BROWSE-esys-pck-rcvd-err b-exit Dialog-Frame */
++ASSIGN 
++       FRAME Dialog-Frame:SCROLLABLE       = FALSE
++       FRAME Dialog-Frame:HIDDEN           = TRUE.
++
++/* _RUN-TIME-ATTRIBUTES-END */
++&ANALYZE-RESUME
++
++
++/* Setting information for Queries and Browse Widgets fields            */
++
++&ANALYZE-SUSPEND _QUERY-BLOCK BROWSE BROWSE-esys-pck-rcvd-err
++/* Query rebuild information for BROWSE BROWSE-esys-pck-rcvd-err
++     _TblList          = "ub.esys-pck-rcvd-err"
++     _Options          = "NO-LOCK INDEXED-REPOSITION"
++     _Where[1]         = "esys-pck-rcvd-err.esys-id = iEsysId and 
++esys-pck-rcvd-err.db-num  = iDbNum and 
++esys-pck-rcvd-err.espr-cr-db-num = iTargetDb and
++esys-pck-rcvd-err.espr-pack-num = iPackNum"
++     _FldNameList[1]   > ub.esys-pck-rcvd-err.section
++"section" ? ? "character" ? ? ? ? ? ? no ? no no "30" yes no no "U" "" "" "" "" "" "" 0 no 0 no no
++     _FldNameList[2]   > ub.esys-pck-rcvd-err.error
++"error" ? ? "character" ? ? ? ? ? ? no ? no no "81.6" yes no no "U" "" "" "" "" "" "" 0 no 0 no no
++     _Query            is OPENED
++*/  /* BROWSE BROWSE-esys-pck-rcvd-err */
++&ANALYZE-RESUME
++
++ 
++
++
++
++/* ************************  Control Triggers  ************************ */
++
++&Scoped-define SELF-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL Dialog-Frame Dialog-Frame
++ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Список ошибок */
++DO:
++  APPLY "END-ERROR":U TO SELF.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define BROWSE-NAME BROWSE-esys-pck-rcvd-err
++&UNDEFINE SELF-NAME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame 
++
++
++/* ***************************  Main Block  *************************** */
++
++/* Parent the dialog-box to the ACTIVE-WINDOW, if there is no parent.   */
++IF VALID-HANDLE(ACTIVE-WINDOW) AND FRAME {&FRAME-NAME}:PARENT eq ?
++THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
++
++
++/* Now enable the interface and wait for the exit condition.            */
++/* (NOTE: handle ERROR and END-KEY so cleanup code will always fire.    */
++MAIN-BLOCK:
++DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
++   ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
++  RUN enable_UI.
++  WAIT-FOR GO OF FRAME {&FRAME-NAME}.
++END.
++RUN disable_UI.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* **********************  Internal Procedures  *********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE deleteFiles Dialog-Frame 
++PROCEDURE deleteFiles :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++
++
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
++PROCEDURE disable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     DISABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we clean-up the user-interface by deleting
++               dynamic widgets we have created and/or hide 
++               frames.  This procedure is usually called when
++               we are ready to "clean-up" after running.
++------------------------------------------------------------------------------*/
++  /* Hide all frames. */
++  HIDE FRAME Dialog-Frame.
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE enable_UI Dialog-Frame  _DEFAULT-ENABLE
++PROCEDURE enable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     ENABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we display/view/enable the widgets in the
++               user-interface.  In addition, OPEN all queries
++               associated with each FRAME and BROWSE.
++               These statements here are based on the "Other 
++               Settings" section of the widget Property Sheets.
++------------------------------------------------------------------------------*/
++  ENABLE b-exit BROWSE-esys-pck-rcvd-err 
++      WITH FRAME Dialog-Frame.
++  VIEW FRAME Dialog-Frame.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+diff --git a/ibs/th/bge/1crn/import/impordansw.cls b/ibs/th/bge/1crn/import/impordansw.cls
+--- a/ibs/th/bge/1crn/import/impordansw.cls
++++ b/ibs/th/bge/1crn/import/impordansw.cls
+@@ -26,22 +26,37 @@ class ibs.th.bge.1crn.import.impordansw 
+   { cmp/str-glbl.i class }
+   
+   define private variable parparentproc   as handle no-undo .
++  define private variable p-parent-handle as handle no-undo .
++  define private variable p-log-handle    as handle no-undo .
++  
+   define variable orderStatus  as class ibs.th.str.order.sts.order no-undo .
+   
+   define variable DbNum        as integer no-undo .
+-    
++      
+   define property Msg as character no-undo
+     get. 
+     set.
+ 
+   define property Notification as character no-undo
+     get. 
+-    set.
++    set.        
+ 
+   constructor public impordansw():
+     find first sys-ctrl no-lock .   
+     DbNum = sys-ctrl.db-num.  
+-  end constructor.
++  end constructor.  
++  
++  method public void setParent (
++  input parparentproc   as handle
++, input p-parent-handle as handle
++, input p-log-handle    as handle
++  ) :
++    assign
++      this-object:parparentproc   = parparentproc
++      this-object:p-parent-handle = p-parent-handle
++      this-object:p-log-handle    = p-log-handle
++    .        
++  end method .
+   
+   method public logical Excute( subjectObj as class ibs.th.bge.1crn.subjects.isubject ):
+ 		
+@@ -60,40 +75,47 @@ class ibs.th.bge.1crn.import.impordansw 
+     find first buf_order-doc exclusive-lock where 
+                buf_order-doc.db-num   = DbNum
+            and buf_order-doc.doc-code = vOrdansw:order-item no-error no-wait.
+-    if not avail buf_order-doc then 
+-    do:
+-      Msg = if locked(buf_order-doc) 
+-            then substitute("Заказ &1 занят другим пользователем.", vOrdansw:order-item)
+-            else substitute("Заказ &1 не найден.", vOrdansw:order-item).
+-      return error.
++    if locked(buf_order-doc) then 
++    do:             
++      Msg = substitute("Заказ &1 занят другим пользователем.", vOrdansw:order-item).        
++      return error Msg.
+     end.
+-
+-    assign
+-      buf_order-doc.order-item = if vOrdansw:order-item-ext <> ? 
+-                                 then vOrdansw:order-item-ext 
+-                                 else buf_order-doc.order-item
+-      buf_order-doc.info       = if vOrdansw:mess <> "" then vOrdansw:mess else buf_order-doc.info
+-    .
+-
+-    vNewSts = statusMapping(vOrdansw:sts).
+-    if ( vNewSts = orderStatus:Corrected:KeyIntDB and buf_order-doc.sts <> orderStatus:Corrected:KeyIntDB )
+-    or ( vNewSts = orderStatus:Cancelled:KeyIntDB and buf_order-doc.sts <> orderStatus:Cancelled:KeyIntDB ) then
+-    do:
+-      Notification = substitute("&1Заказ № &2 &3 - &4.&5", Notification, 
+-                                if buf_order-doc.order-item <> "" then buf_order-doc.order-item else (string(buf_order-doc.doc-code) + " в TH"), 
+-                                buf_order-doc.cli-name, orderStatus:GetLabel(vNewSts),
+-                                "~n").
+-    end.
+-    buf_order-doc.sts        = if vOrdansw:sts <> 6 then statusMapping(vOrdansw:sts) else buf_order-doc.sts.
+-
+-    if buf_order-doc.sts = orderStatus:Cancelled:KeyIntDB then
+-    do: /* при отклонении заказа обнуляем фактическое кол-во */
+-      for each buf_order-line exclusive-lock where
+-               buf_order-line.db-num   = buf_order-doc.db-num
+-           and buf_order-line.doc-code = buf_order-doc.doc-code
+-      :
+-          buf_order-line.fact-qnty = 0.        
+-      end.
++    else if not avail buf_order-doc then
++    do:   
++        Msg = substitute("Изменения по заказу &1 не применены, так как заказ отсутствует в БД ТН.", vOrdansw:order-item).     
++        run write-log in p-log-handle (
++          input 2
++        , input Msg).
++        ibs.th.bge.1crn.import.impmsgs:writeMsg("Пропущена загрузка ordansw",Msg).
++    end.    
++    else do:         
++        assign
++          buf_order-doc.order-item = if vOrdansw:order-item-ext <> ? 
++                                     then vOrdansw:order-item-ext 
++                                     else buf_order-doc.order-item
++          buf_order-doc.info       = if vOrdansw:mess <> "" then vOrdansw:mess else buf_order-doc.info
++        .
++    
++        vNewSts = statusMapping(vOrdansw:sts).
++        if ( vNewSts = orderStatus:Corrected:KeyIntDB and buf_order-doc.sts <> orderStatus:Corrected:KeyIntDB )
++        or ( vNewSts = orderStatus:Cancelled:KeyIntDB and buf_order-doc.sts <> orderStatus:Cancelled:KeyIntDB ) then
++        do:
++          Notification = substitute("&1Заказ № &2 &3 - &4.&5", Notification, 
++                                    if buf_order-doc.order-item <> "" then buf_order-doc.order-item else (string(buf_order-doc.doc-code) + " в TH"), 
++                                    buf_order-doc.cli-name, orderStatus:GetLabel(vNewSts),
++                                    "~n").
++        end.
++        buf_order-doc.sts        = if vOrdansw:sts <> 6 then statusMapping(vOrdansw:sts) else buf_order-doc.sts.
++    
++        if buf_order-doc.sts = orderStatus:Cancelled:KeyIntDB then
++        do: /* при отклонении заказа обнуляем фактическое кол-во */
++          for each buf_order-line exclusive-lock where
++                   buf_order-line.db-num   = buf_order-doc.db-num
++               and buf_order-line.doc-code = buf_order-doc.doc-code
++          :
++              buf_order-line.fact-qnty = 0.        
++          end.
++        end.
+     end.
+     vResult = true.
+     
+diff --git a/ibs/th/bge/1crn/import/impordrsp.cls b/ibs/th/bge/1crn/import/impordrsp.cls
+--- a/ibs/th/bge/1crn/import/impordrsp.cls
++++ b/ibs/th/bge/1crn/import/impordrsp.cls
+@@ -29,12 +29,27 @@ class ibs.th.bge.1crn.import.impordrsp i
+   define buffer buf_db for ub.db.
+   define buffer buf_clients for ub.clients.
+   
++  define private variable parparentproc   as handle no-undo .
++  define private variable p-parent-handle as handle no-undo .
++  define private variable p-log-handle    as handle no-undo .
++  
+   define variable orderStatus  as class ibs.th.str.order.sts.order no-undo .
+     
+   define property Msg as character no-undo
+     get. 
+     set.
+-
++  
++  method public void setParent (
++  input parparentproc   as handle
++, input p-parent-handle as handle
++, input p-log-handle    as handle
++  ) :
++    assign
++      this-object:parparentproc   = parparentproc
++      this-object:p-parent-handle = p-parent-handle
++      this-object:p-log-handle    = p-log-handle
++    .        
++  end method . 
+   /*------------------------------------------------------------------------------
+    Purpose:
+    Notes:
+@@ -64,54 +79,62 @@ class ibs.th.bge.1crn.import.impordrsp i
+     find first buf_order-doc exclusive-lock where 
+                buf_order-doc.db-num   = sys-ctrl.db-num
+            and buf_order-doc.doc-code = int(vOrdrsp:order-item) no-error no-wait.
+-    if not avail buf_order-doc then 
++    if locked(buf_order-doc) then 
+     do:
+-      Msg = if locked(buf_order-doc) 
+-            then substitute("Заказ &1 занят другим пользователем.", vOrdrsp:order-item)
+-            else substitute("Заказ &1 не найден.", vOrdrsp:order-item).
+-      return error.
++      Msg = substitute("Заказ &1 занят другим пользователем.", vOrdrsp:order-item).
++      return error Msg.    
+     end.
+-
+-    do vCount = 1 to vOrderGoods:Get(vCount):
+-        vOrderGood = cast(vOrderGoods:SubjectObjCurr, order-good) .
+-        
+-        find first buf_order-line exclusive-lock where
+-                   buf_order-line.db-num   = buf_order-doc.db-num
+-               and buf_order-line.doc-code = buf_order-doc.doc-code
+-               and buf_order-line.gds-code = vOrderGood:gd-code no-error.
+-        if not avail buf_order-line then
+-        do:
+-          find first buf_goods where
+-                     buf_goods.gds-code = vOrderGood:gd-code no-lock no-error.
+-          if not avail buf_goods then
+-          do:
+-            Msg = substitute("Товар &1 не может быть добавлен в заказ. Товар с таким кодом не найден.", 
+-                             vOrderGood:gd-code).
+-            return error.
+-          end. 
++    else if not avail buf_order-doc then
++    do:  
++         Msg = substitute("Изменения по заказу &1 не применены, так как заказ отсутствует в БД ТН.", vOrdrsp:order-item).
++         run write-log in p-log-handle (
++          input 2
++        , input Msg).    
++        ibs.th.bge.1crn.import.impmsgs:writeMsg("Пропущена загрузка ordrsp",Msg).     
++    end.   
++    else do: 
++        do vCount = 1 to vOrderGoods:Get(vCount):
++            vOrderGood = cast(vOrderGoods:SubjectObjCurr, order-good) .
+             
+-          create buf_order-line.
+-          assign
+-            buf_order-line.db-num    = buf_order-doc.db-num
+-            buf_order-line.doc-code  = buf_order-doc.doc-code
+-            buf_order-line.gds-code  = vOrderGood:gd-code
+-            buf_order-line.artic     = buf_goods.artic
+-            buf_order-line.prod-type = buf_goods.prod-type
+-            buf_order-line.prod-code = buf_goods.prod-code
+-          .
+-        end.
++            find first buf_order-line exclusive-lock where
++                       buf_order-line.db-num   = buf_order-doc.db-num
++                   and buf_order-line.doc-code = buf_order-doc.doc-code
++                   and buf_order-line.gds-code = vOrderGood:gd-code no-error.
++            if not avail buf_order-line then
++            do:
++              find first buf_goods where
++                         buf_goods.gds-code = vOrderGood:gd-code no-lock no-error.
++              if not avail buf_goods then
++              do:
++                Msg = substitute("Товар &1 не может быть добавлен в заказ. Товар с таким кодом не найден.", 
++                                 vOrderGood:gd-code).
++                return error Msg.
++              end. 
++                
++              create buf_order-line.
++              assign
++                buf_order-line.db-num    = buf_order-doc.db-num
++                buf_order-line.doc-code  = buf_order-doc.doc-code
++                buf_order-line.gds-code  = vOrderGood:gd-code
++                buf_order-line.artic     = buf_goods.artic
++                buf_order-line.prod-type = buf_goods.prod-type
++                buf_order-line.prod-code = buf_goods.prod-code
++              .
++            end.
++            assign
++    /*          vIsChange                = vIsChange or (buf_order-line.fact-qnty <> vOrderGood:amount)*/
++              buf_order-line.fact-qnty = vOrderGood:amount        
++            .
++        end. 
++    
+         assign
+-/*          vIsChange                = vIsChange or (buf_order-line.fact-qnty <> vOrderGood:amount)*/
+-          buf_order-line.fact-qnty = vOrderGood:amount        
+-        .
+-    end. 
+-
+-    assign
+-      buf_order-doc.order-date = vOrdrsp:order-date
+-/*      buf_order-doc.sts        = if not vIsChange                   */
+-/*                                 then orderStatus:Shipment:KeyIntDB */
+-/*                                 else orderStatus:Corrected:KeyIntDB*/
+-    . 
++          buf_order-doc.order-date = vOrdrsp:order-date
++    /*      buf_order-doc.sts        = if not vIsChange                   */
++    /*                                 then orderStatus:Shipment:KeyIntDB */
++    /*                                 else orderStatus:Corrected:KeyIntDB*/
++        . 
++    end.
++    
+     vResult = true.
+     
+     catch exAppErrors as class Progress.Lang.AppError :
+@@ -132,6 +155,7 @@ class ibs.th.bge.1crn.import.impordrsp i
+     end.
+     
+   end method.
++  
+ 	
+ 
+ end class.
+diff --git a/ibs/th/bge/1crn/import/parsesub.cls b/ibs/th/bge/1crn/import/parsesub.cls
+--- a/ibs/th/bge/1crn/import/parsesub.cls
++++ b/ibs/th/bge/1crn/import/parsesub.cls
+@@ -776,17 +776,19 @@ class ibs.th.bge.1crn.import.parsesub:
+           if not valid-object(impordrspEventHndlrObj) then do :
+             impordrspEventHndlrObj = new impordrsp ().
+           end .
++          impordrspEventHndlrObj:setParent (parparentproc, p-parent-handle, p-log-handle) .
+           v-iSubject = ordrspSubjectObj .
+           v-iImpSub  = impordrspEventHndlrObj .
+           // внести new внутрь остальных case, и потом вынести GetChildrenSub и ReceivedSubjectPublish вниз под case
+           GetChildrenSub (hNoderef, (level + 1), v-iSubject).
+           ReceivedSubjectPublish(v-iSubject, v-iImpSub).
+         end.
+-        when "ordansw" then do:
++        when "ordansw" then do:        
+           if not valid-object(ordanswSubjectObj) then ordanswSubjectObj = new ordansw ().
+           if not valid-object(impordanswEventHndlrObj) then do :
+-            impordanswEventHndlrObj = new impordansw ().
++            impordanswEventHndlrObj = new impordansw ().                                    
+           end .
++          impordanswEventHndlrObj:setParent (parparentproc, p-parent-handle, p-log-handle) .              
+           v-iSubject = ordanswSubjectObj .
+           v-iImpSub  = impordanswEventHndlrObj .
+           // внести new внутрь остальных case, и потом вынести GetChildrenSub и ReceivedSubjectPublish вниз под case
+diff --git a/utl/seq-sync.w b/utl/seq-sync.w
+--- a/utl/seq-sync.w
++++ b/utl/seq-sync.w
+@@ -28,6 +28,17 @@
+ 
+ define input  parameter parparentproc as handle    no-undo .
+ 
++define variable vss-revision    as character no-undo init "$Revision$":U .
++define variable vss-author      as character no-undo init "$Author$":U .
++define variable vss-date        as character no-undo init "$Date$":U .
++define variable vss-workfile    as character no-undo init "$Workfile$":U .
++define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-description as character no-undo init "Синхронизация счетчиков документов".
++{ cmp/vssrevis.i }
++{ cmp/str-glbl.i  }
++{ gbl/getcntxt.i def }
++{ gbl/getcntxt.i get }
++
+ /* Local Variable Definitions ---                                       */
+ 
+ /* _UIB-CODE-BLOCK-END */
+@@ -45,10 +56,11 @@ define input  parameter parparentproc as
+ &Scoped-define FRAME-NAME Dialog-Frame
+ 
+ /* Standard List Definitions                                            */
+-&Scoped-Define ENABLED-OBJECTS b-ok b-cancel f-trn-doc ~
+-f-chk-doc f-fin-doc 
+-&Scoped-Define DISPLAYED-OBJECTS f-trn-doc f-trn-doc-cur ~
+-f-chk-doc-cur f-chk-doc f-fin-doc f-fin-doc-cur 
++&Scoped-Define ENABLED-OBJECTS b-ok b-cancel f-trn-doc f-trn-doc-cur ~
++f-chk-doc f-chk-doc-cur f-fin-doc f-fin-doc-cur f-order-code ~
++f-order-code-cur 
++&Scoped-Define DISPLAYED-OBJECTS f-trn-doc f-trn-doc-cur f-chk-doc ~
++f-chk-doc-cur f-fin-doc f-fin-doc-cur f-order-code f-order-code-cur 
+ 
+ /* Custom List Definitions                                              */
+ /* List-1,List-2,List-3,List-4,List-5,List-6                            */
+@@ -73,32 +85,42 @@ DEFINE BUTTON b-ok AUTO-GO
+      SIZE 15 BY 1.14
+      BGCOLOR 8 .
+ 
+-DEFINE VARIABLE f-chk-doc AS integer FORMAT ">>>>>>>>>9":U 
++DEFINE VARIABLE f-chk-doc AS INTEGER FORMAT ">>>>>>>>>9":U INITIAL 0 
+      LABEL "Чеки" 
+      VIEW-AS FILL-IN 
+      SIZE 14 BY 1 NO-UNDO.
+ 
+-DEFINE VARIABLE f-chk-doc-cur AS integer FORMAT ">>>>>>>>>9":U  
++DEFINE VARIABLE f-chk-doc-cur AS INTEGER FORMAT ">>>>>>>>>9":U INITIAL 0 
+      LABEL "(Текущее значение" 
+      VIEW-AS FILL-IN 
+      SIZE 14 BY 1 NO-UNDO.
+ 
+-DEFINE VARIABLE f-fin-doc AS integer FORMAT ">>>>>>>>>9":U  
++DEFINE VARIABLE f-fin-doc AS INTEGER FORMAT ">>>>>>>>>9":U INITIAL 0 
+      LABEL "Кассовые ордера" 
+      VIEW-AS FILL-IN 
+      SIZE 14 BY 1 NO-UNDO.
+ 
+-DEFINE VARIABLE f-fin-doc-cur AS integer FORMAT ">>>>>>>>>9":U  
++DEFINE VARIABLE f-fin-doc-cur AS INTEGER FORMAT ">>>>>>>>>9":U INITIAL 0 
+      LABEL "(Текущее значение" 
+      VIEW-AS FILL-IN 
+      SIZE 14 BY 1 NO-UNDO.
+ 
+-DEFINE VARIABLE f-trn-doc AS integer FORMAT ">>>>>>>>>9":U  
++DEFINE VARIABLE f-order-code AS INTEGER FORMAT ">>>>>>>>>9":U INITIAL 0 
++     LABEL "Заказы" 
++     VIEW-AS FILL-IN 
++     SIZE 14 BY 1 NO-UNDO.
++
++DEFINE VARIABLE f-order-code-cur AS INTEGER FORMAT ">>>>>>>>>9":U INITIAL 0 
++     LABEL "(Текущее значение" 
++     VIEW-AS FILL-IN 
++     SIZE 14 BY 1 NO-UNDO.
++
++DEFINE VARIABLE f-trn-doc AS INTEGER FORMAT ">>>>>>>>>9":U INITIAL 0 
+      LABEL "Складские док-ты/Сверки" 
+      VIEW-AS FILL-IN 
+      SIZE 14 BY 1 NO-UNDO.
+ 
+-DEFINE VARIABLE f-trn-doc-cur AS integer FORMAT ">>>>>>>>>9":U  
++DEFINE VARIABLE f-trn-doc-cur AS INTEGER FORMAT ">>>>>>>>>9":U INITIAL 0 
+      LABEL "(Текущее значение" 
+      VIEW-AS FILL-IN 
+      SIZE 14 BY 1 NO-UNDO.
+@@ -111,17 +133,21 @@ DEFINE FRAME Dialog-Frame
+      b-cancel AT ROW 1.24 COL 17
+      f-trn-doc AT ROW 3 COL 27 COLON-ALIGNED WIDGET-ID 2
+      f-trn-doc-cur AT ROW 3 COL 64 COLON-ALIGNED WIDGET-ID 12
+-     f-chk-doc-cur AT ROW 4.5 COL 64 COLON-ALIGNED WIDGET-ID 16
+-     f-chk-doc AT ROW 4.5 COL 27 COLON-ALIGNED WIDGET-ID 6
++     f-chk-doc AT ROW 4.52 COL 27 COLON-ALIGNED WIDGET-ID 6
++     f-chk-doc-cur AT ROW 4.52 COL 64 COLON-ALIGNED WIDGET-ID 16
+      f-fin-doc AT ROW 6 COL 27 COLON-ALIGNED WIDGET-ID 8
+      f-fin-doc-cur AT ROW 6 COL 64 COLON-ALIGNED WIDGET-ID 18
++     f-order-code AT ROW 7.43 COL 27 COLON-ALIGNED WIDGET-ID 32
++     f-order-code-cur AT ROW 7.43 COL 64 COLON-ALIGNED WIDGET-ID 34
+      ")" VIEW-AS TEXT
+           SIZE 2.6 BY .62 AT ROW 6 COL 80 WIDGET-ID 30
+      ")" VIEW-AS TEXT
+-          SIZE 2.6 BY .62 AT ROW 4.5 COL 80 WIDGET-ID 28
++          SIZE 2.6 BY .62 AT ROW 4.52 COL 80 WIDGET-ID 28
+      ")" VIEW-AS TEXT
+           SIZE 2.6 BY .62 AT ROW 3 COL 80 WIDGET-ID 26
+-     SPACE(1) SKIP(1)
++     ")" VIEW-AS TEXT
++          SIZE 2.6 BY .62 AT ROW 7.43 COL 80 WIDGET-ID 36
++     SPACE(0.99) SKIP(1.04)
+     WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
+          SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
+          TITLE "Синхронизация счетчиков документов"
+@@ -168,20 +194,36 @@ END.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+-&Scoped-define SELF-NAME B-OK
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL B-OK Dialog-Frame
+-ON CHOOSE OF B-OK IN FRAME Dialog-Frame /* ВВОД */
++
++&Scoped-define SELF-NAME b-ok
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-ok Dialog-Frame
++ON CHOOSE OF b-ok IN FRAME Dialog-Frame /* Ввод */
+ DO:
++  define buffer bf_order for ub.order-doc.
+   assign
+     f-trn-doc
+     f-chk-doc
+     f-fin-doc
++    f-order-code
+   .
+   
+   if f-trn-doc > 0 then current-value(s-trn-doc)  = f-trn-doc .
+   if f-chk-doc > 0 then current-value(s-chk)      = f-chk-doc .
+   if f-fin-doc > 0 then current-value(s-fin-doc)  = f-fin-doc .
+-
++  if f-order-code > 0 then do:
++     find first bf_order where
++                bf_order.doc-code >= f-order-code
++            and bf_order.db-num  = v-cntxt-db-num
++        no-lock no-error.
++     if not available bf_order 
++     then
++        current-value(s-order-code, {&db-name_schema})  = f-order-code .
++     else do:
++        MESSAGE "Введено некорректное значение"
++          VIEW-AS ALERT-BOX.
++        return no-apply.
++     end.           
++  end.     
+ END.
+ 
+ /* _UIB-CODE-BLOCK-END */
+@@ -210,6 +252,7 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+     f-trn-doc-cur = current-value(s-trn-doc)
+     f-chk-doc-cur = current-value(s-chk)
+     f-fin-doc-cur = current-value(s-fin-doc)
++    f-order-code-cur = current-value(s-order-code, {&db-name_schema})
+   .
+   
+   RUN enable_UI.
+@@ -251,11 +294,11 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  DISPLAY f-trn-doc f-trn-doc-cur f-chk-doc-cur 
+-          f-chk-doc f-fin-doc f-fin-doc-cur 
++  DISPLAY f-trn-doc f-trn-doc-cur f-chk-doc f-chk-doc-cur f-fin-doc 
++          f-fin-doc-cur f-order-code f-order-code-cur 
+       WITH FRAME Dialog-Frame.
+-  ENABLE b-ok b-cancel f-trn-doc
+-         f-chk-doc f-fin-doc 
++  ENABLE b-ok b-cancel f-trn-doc f-trn-doc-cur f-chk-doc f-chk-doc-cur 
++         f-fin-doc f-fin-doc-cur f-order-code f-order-code-cur 
+       WITH FRAME Dialog-Frame.
+   VIEW FRAME Dialog-Frame.
+   {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}

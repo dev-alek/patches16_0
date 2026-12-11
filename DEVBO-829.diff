@@ -1,0 +1,28 @@
+# HG changeset patch
+# User SSlivenko
+# Parent  c78a9890e8726255cf86f2626b18b6d6b118e5a1
+refs #DEVBO-829 При нажатии "Удалить сверки и расфиксировать книжное кол-во" происходит снятие флага "Комиссионный прием" что ломает работу с документом. #BTS-2841
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-829
+https://msk-exp-jira.expertek.local/browse/BTS-2841
+
+diff --git a/str/in-ptrl.i b/str/in-ptrl.i
+--- a/str/in-ptrl.i
++++ b/str/in-ptrl.i
+@@ -4030,13 +4030,13 @@ define variable vss-include-info{&vssseq
+           infoSectionsTotal:GetDBAllAttr().
+           do ii = 1 to infoSectionsTotal:SectionNum :
+             infoSectionObj = infoSectionsTotal:GetInfoSectionProp(ii) .
+-            if infoSectionObj:AccMeth = 0
+-            then do :
++/*            if infoSectionObj:AccMeth = 0       BTS-2841*/
++/*            then do :                    */
+               infoSectionObj:TankDensityPomi = ? .
+               infoSectionObj:TankVolPomi = ? .
+               infoSectionObj:TankWeight = ? .
+               infoSectionObj:AccPomi = ? .
+-            end .
++/*            end .*/
+             if infoSectionObj:AccMeth = 1
+             then do :
+               infoSectionObj:TankVolPomiRvs = ? .

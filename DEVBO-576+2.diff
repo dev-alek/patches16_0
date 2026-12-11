@@ -1,0 +1,68 @@
+# HG changeset patch
+# User SSlivenko
+# Parent  bc815cf99036f9ae7b64fc970e19517722681c61
+refs #DEVBO-576  ŒÕ“–ŒÀ‹Õ€≈ œ–Œ÷≈ƒ”–€ —Œ
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-576
+
+diff --git a/str/sht-all.w b/str/sht-all.w
+--- a/str/sht-all.w
++++ b/str/sht-all.w
+@@ -1184,10 +1184,11 @@ end.
+             return.
+         end.        
+         mypar =
+-            "X-DATE-START = " + string(X_shift-obj.shift-date, "99/99/9999") + {&comma-char} +
+-            "X-SHIFT-START = " + string(X_shift-obj.shift-num) + {&comma-char} +
+-            "X-OBJ-CODE = " + string(X_shift-obj.obj-code) + {&comma-char} +
+-            "X-OBJ-TYPE = " + string(X_shift-obj.obj-type) .
++          "X-DATE-START = " + string(t-shift-obj.shift-date, "99/99/9999") + {&comma-char} +
++          "X-SHIFT-START = " + string(t-shift-obj.shift-num) + {&comma-char} +
++          "X-DATE-END = " + string(t-shift-obj.shift-date, "99/99/9999") + {&comma-char} +
++          "X-SHIFT-END = " + string(t-shift-obj.shift-num) .
++            
+        if prep-name = "g-shift"
+        then do:
+           run rep/g-new-shift.p
+@@ -1195,16 +1196,22 @@ end.
+             ,input mypar
+             ) .
+        end.
+-      if prep-name = "g-shiftClose" then do:
+-    define variable vRas as logical no-undo .
+-    find first shift-param no-lock where shift-param.obj-code = t-shift-obj.obj-code and
+-        shift-param.obj-type = t-shift-obj.obj-type and
+-        shift-param.shift-date = t-shift-obj.shift-date and
+-        shift-param.shift-name = t-shift-obj.shift-name and
+-        shift-param.shift-num = t-shift-obj.shift-num and (shift-param.error-mass or
+-        shift-param.error-paid-trans) no-error .
+-        if available (shift-param) then vRas = true .
+-             
++       if prep-name = "g-shiftClose"
++       then do:
++          define variable vRas as logical no-undo .
++          find first shift-param no-lock where shift-param.obj-code = t-shift-obj.obj-code and
++              shift-param.obj-type = t-shift-obj.obj-type and
++              shift-param.shift-date = t-shift-obj.shift-date and
++              shift-param.shift-name = t-shift-obj.shift-name and
++              shift-param.shift-num = t-shift-obj.shift-num and (shift-param.error-mass or
++              shift-param.error-paid-trans)
++          no-error .
++          if available (shift-param) then vRas = true .
++          mypar =   
++            "X-DATE-START = " + string(X_shift-obj.shift-date, "99/99/9999") + {&comma-char} +
++            "X-SHIFT-START = " + string(X_shift-obj.shift-num) + {&comma-char} +
++            "X-OBJ-CODE = " + string(X_shift-obj.obj-code) + {&comma-char} +
++            "X-OBJ-TYPE = " + string(X_shift-obj.obj-type) .  
+           run rep/r-shiftClose.p
+             (input X_shift-obj.host-code
+             ,input mypar
+@@ -1213,7 +1220,7 @@ end.
+             ,input true
+             ,output check-html
+             ) .
+-      end.
++       end.
+        if prep-name = "g-ptrlch"
+        then do:
+         run rep/g-ptrlch.p

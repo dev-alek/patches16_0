@@ -1,0 +1,61 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  1665253845e66ccccfbaab1a9974cfdb84d02ab3
+refs #DEVBO-826 При получении информации о настройке на УБД на ГКС не передается значение параметра установленное на ТБД #BTS-2829
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-826
+https://msk-exp-jira.expertek.local/browse/BTS-2829
+
+diff --git a/str/send-all-work-gismt.p b/str/send-all-work-gismt.p
+--- a/str/send-all-work-gismt.p
++++ b/str/send-all-work-gismt.p
+@@ -188,14 +188,16 @@ procedure putc :
+         when {&attr-gisMT_OflinePswd} then do:            
+             run put-xml-data(iSAXWriter,"GS1","LmCHzPass",buf_thbj-attr.property-value-character,"Пароль для доступа ЛМ ЧЗ"). 
+         end.        
+-        when {&attr-gisMT_Resp_TH_required} then do:            
++        when {&attr-gisMT_Resp_TH_required} then do:     
++            if buf_thbj-attr.prop-value-type = "integer" then       
+             run put-xml-data(iSAXWriter,"GS1","Resp_TH_required",string(buf_thbj-attr.property-value-integer),"Обязательность получения результатов проверки КМ в ТН"). 
+         end.
+         when {&attr-gisMT_TH_IP} then vTH_IP = buf_thbj-attr.property-value-character.                
+         when {&attr-gisMT_TH_Port} then vTH_Port = buf_thbj-attr.property-value-character.
+         when {&attr-gisMT_LmCHzPort} then vLmCHzPort = buf_thbj-attr.property-value-character.
+         when {&attr-gisMT_AddTimeoutPIoT} then do:
+-             run put-xml-data(iSAXWriter,"GS1","MACC_additionalTimeoutPIoT",string(buf_thbj-attr.property-value-decimal),"Длительность обработки ответа ГИС МТ в ТС ПИоТ").
++            if buf_thbj-attr.prop-value-type = "decimal" then
++            run put-xml-data(iSAXWriter,"GS1","MACC_additionalTimeoutPIoT",string(buf_thbj-attr.property-value-decimal),"Длительность обработки ответа ГИС МТ в ТС ПИоТ").
+         end.    
+         when {&attr-gisMT_MaxApiToken} then do:                     
+            run put-xml-data(iSAXWriter,"GS1","MaxApiToken",buf_thbj-attr.property-value-character,"Токен авторизации MAX").                      
+@@ -234,18 +236,18 @@ procedure putc :
+         vCheckOwner     = get-list-code-typemark(get-thbj-attr-prop(mObjType,mObjCode,{&attr-marking},{&attr-marking_checkOwner}))
+         vCheckStatusKM  = get-list-code-typemark(get-thbj-attr-prop(mObjType,mObjCode,{&attr-marking},{&attr-marking_checkStatusKM}))
+         vCheckTracking  = get-list-code-typemark(get-thbj-attr-prop(mObjType,mObjCode,{&attr-marking},{&attr-marking_checkTracking}))                               
+-        .                                            
+-      vRetProp = get-gismt-prop ({&db}, mdb-num) NO-ERROR.
+-      assign
+-        vMACC_TimeOut   = DEC(get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_MACC_Timeout}))
+-        vResp_TH_requiredr = INT(get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_Resp_TH_required}))
+-        vTH_IP = get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_TH_IP})
+-        vTH_Port = get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_TH_Port})
+-        vLmCHzPort = get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_LmCHzPort})        
+-        vAddTimeoutPIoT = DEC(get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_AddTimeoutPIoT}))    
+-        vMaxApiToken = get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_MaxApiToken})
+-        vAgeConfirm = INT(get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_AgeConfirm}))
+-        no-error.  
++        .                                                  
++      vRetProp = get-gismt-prop ({&db}, mdb-num) NO-ERROR.      
++      vMACC_TimeOut   = DEC(get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_MACC_Timeout})) no-error.
++      vResp_TH_requiredr = INT(get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_Resp_TH_required})) no-error.
++      if error-status:error then vResp_TH_requiredr = ? .
++      vTH_IP = get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_TH_IP}) no-error.
++      vTH_Port = get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_TH_Port}) no-error.
++      vLmCHzPort = get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_LmCHzPort}) no-error.  
++      vAddTimeoutPIoT = DEC(get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_AddTimeoutPIoT})) no-error.      
++      vMaxApiToken = get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_MaxApiToken}) no-error.
++      vAgeConfirm = INT(get-thbj-attr-prop({&db},mdb-num,{&attr-gisMT},{&attr-gisMT_AgeConfirm})) no-error.  
++              
+       if vTH_IP = ? then vTH_IP = "".
+       if vTH_Port = ? then vTH_Port = "".
+       if vLmCHzPort = ? then vLmCHzPort = "".

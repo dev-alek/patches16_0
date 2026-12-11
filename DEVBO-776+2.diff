@@ -1,0 +1,27 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  f2545894d8731e8e01a037eb5f1ce79ed97e6dcd
+refs #DEVBO-776+2 Признак исполнения в истории касс.
+
+diff --git a/ref/ccshdskv.p b/ref/ccshdskv.p
+--- a/ref/ccshdskv.p
++++ b/ref/ccshdskv.p
+@@ -102,7 +102,7 @@ define buffer current_c-cash-desk for ub
+     end.
+     define variable v-label-param as character no-undo .
+ 
+-    &scop fields-name-list  "addr-path,autonomy,cash-num,cash-on,cash-os,db-num,is-del,obj-code,pos-type,remote,version,registration-code,serial-code"
++    &scop fields-name-list  "addr-path,autonomy,cash-num,cash-on,cash-os,db-num,is-del,obj-code,pos-type,remote,version,registration-code,serial-code,device-kind"
+ 
+ v-label-param =
+   "addr-path" + {&delim-par} + "Адрес/путь к кассе" + {&delim-par} + "" + {&delim-flf}
+@@ -117,7 +117,8 @@ v-label-param =
+  + "remote" + {&delim-par} + "Удаленная" + {&delim-par} + "" + {&delim-flf}
+  + "version" + {&delim-par} + "Версия ПО" + {&delim-par} + "" + {&delim-flf}
+  + "registration-code" + {&delim-par} + "Регистр.№" + {&delim-par} + "" + {&delim-flf}
+- + "serial-code" + {&delim-par} + "Сер.№" + {&delim-par} + ""  .
++ + "serial-code" + {&delim-par} + "Сер.№"   + {&delim-par} + "" + {&delim-flf}
++ + "device-kind" + {&delim-par} + "Призн.исполнен." + {&delim-par} + ""  .
+  run proc-full-temp-changes in this-procedure (
+                                              input  (buf_c-cash-desk.action = integer({&hn-create}))
+                                             ,input  (buf_c-cash-desk.action = integer({&hn-delete}))

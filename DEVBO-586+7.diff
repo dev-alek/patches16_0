@@ -1,0 +1,3131 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  eea5a1f0a466552cc11114541130e4dd2aed729d
+refs #DEVBO-586+7 исправление ЭФ Доп инф по сливу нефтепродукта из АЦ
+
+diff --git a/ibs/th/str/ptrl/forms/tanksection.cls b/ibs/th/str/ptrl/forms/tanksection.cls
+--- a/ibs/th/str/ptrl/forms/tanksection.cls
++++ b/ibs/th/str/ptrl/forms/tanksection.cls
+@@ -2268,1564 +2268,1564 @@ class ibs.th.str.ptrl.forms.tanksection 
+     Visual Designer to avoid any incompatible modifications.
+     
+     Modifying the contents of this method using a code editor will invalidate any support for this file. */
+-    @VisualDesigner.FormMember (NeedsInitialize="true").
+-    define variable resources as Progress.Util.ResourceManager no-undo.
+-    resources = new Progress.Util.ResourceManager("ibs.th.str.ptrl.forms.tanksection").
+-    this-object:groupBox3 = new System.Windows.Forms.GroupBox().
+-    this-object:maskedTextBoxTPNorm = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label39 = new System.Windows.Forms.Label().
+-    this-object:label21 = new System.Windows.Forms.Label().
+-    this-object:label20 = new System.Windows.Forms.Label().
+-    this-object:label18 = new System.Windows.Forms.Label().
+-    this-object:label17 = new System.Windows.Forms.Label().
+-    this-object:label16 = new System.Windows.Forms.Label().
+-    this-object:label15 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxNaturLoss = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label14 = new System.Windows.Forms.Label().
+-    this-object:label13 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxTankVol = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxDiameter = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxTankDens = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxDensTemp = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxTankTemp = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxTankWater = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxABTArir = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxMouth = new System.Windows.Forms.MaskedTextBox().
+-    this-object:buttonPl = new System.Windows.Forms.Button().
+-    this-object:label19 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxListTank = new System.Windows.Forms.MaskedTextBox().
+-    this-object:groupBox2 = new System.Windows.Forms.GroupBox().
+-    this-object:buttonCopySec = new System.Windows.Forms.Button().
+-    this-object:maskedTextBoxValidityCertif = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label12 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxCertifFuel = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label11 = new System.Windows.Forms.Label().
+-    this-object:label10 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxNormDoc = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label9 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxNumPassport = new System.Windows.Forms.MaskedTextBox().
+-    this-object:groupBox1 = new System.Windows.Forms.GroupBox().
+-    this-object:label51 = new System.Windows.Forms.Label().
+-    this-object:label49 = new System.Windows.Forms.Label().
+-    this-object:label48 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxDocVolume = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label47 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxPressure = new System.Windows.Forms.MaskedTextBox().
+-    this-object:comboBoxGroupNP = new System.Windows.Forms.ComboBox().
+-    this-object:label46 = new System.Windows.Forms.Label().
+-    this-object:label45 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxDocDensST = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label44 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxPaspDens = new System.Windows.Forms.MaskedTextBox().
+-    this-object:button1 = new System.Windows.Forms.Button().
+-    this-object:comboBoxPour = new System.Windows.Forms.ComboBox().
+-    this-object:comboBoxShape = new System.Windows.Forms.ComboBox().
+-    this-object:label8 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxAccShip = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxSecName = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label7 = new System.Windows.Forms.Label().
+-    this-object:label6 = new System.Windows.Forms.Label().
+-    this-object:label5 = new System.Windows.Forms.Label().
+-    this-object:label4 = new System.Windows.Forms.Label().
+-    this-object:label3 = new System.Windows.Forms.Label().
+-    this-object:label2 = new System.Windows.Forms.Label().
+-    this-object:label1 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxCliQnty = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxDocQnty = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxCarVol = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxTTNTemp = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxDocDens = new System.Windows.Forms.MaskedTextBox().
+-    this-object:groupBox7 = new System.Windows.Forms.GroupBox().
+-    this-object:textBoxPlSiName = new System.Windows.Forms.TextBox().
+-    this-object:dateTimePickerDatePovPlotn = new System.Windows.Forms.DateTimePicker().
+-    this-object:buttonCopy = new System.Windows.Forms.Button().
+-    this-object:label38 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxPassportPlotn = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label37 = new System.Windows.Forms.Label().
+-    this-object:label36 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxNumPlot = new System.Windows.Forms.MaskedTextBox().
+-    this-object:buttonPlSi = new System.Windows.Forms.Button().
+-    this-object:maskedTextBoxPlaceSi = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label26 = new System.Windows.Forms.Label().
+-    this-object:label31 = new System.Windows.Forms.Label().
+-    this-object:TimeProb = new System.Windows.Forms.DateTimePicker().
+-    this-object:label32 = new System.Windows.Forms.Label().
+-    this-object:DateTimeDateProb = new System.Windows.Forms.DateTimePicker().
+-    this-object:label33 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxKolProb = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label34 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxTests = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label35 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxNumPrintProb = new System.Windows.Forms.MaskedTextBox().
+-    this-object:groupBox6 = new System.Windows.Forms.GroupBox().
+-    this-object:label27 = new System.Windows.Forms.Label().
+-    this-object:label28 = new System.Windows.Forms.Label().
+-    this-object:label29 = new System.Windows.Forms.Label().
+-    this-object:label30 = new System.Windows.Forms.Label().
+-    this-object:dateTimePickerDateStart = new System.Windows.Forms.DateTimePicker().
+-    this-object:dateTimePickerDateEnd = new System.Windows.Forms.DateTimePicker().
+-    this-object:dateTimePickerTimeStart = new System.Windows.Forms.DateTimePicker().
+-    this-object:dateTimePickerTimeEnd = new System.Windows.Forms.DateTimePicker().
+-    this-object:groupBox5 = new System.Windows.Forms.GroupBox().
+-    this-object:bRvsAft = new System.Windows.Forms.Button().
+-    this-object:bRvsBef = new System.Windows.Forms.Button().
+-    this-object:maskedTextBoxAccWeight = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxTankWeight = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxTankVolPomi = new System.Windows.Forms.MaskedTextBox().
+-    this-object:maskedTextBoxTankDensityPomi = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label22 = new System.Windows.Forms.Label().
+-    this-object:label23 = new System.Windows.Forms.Label().
+-    this-object:label24 = new System.Windows.Forms.Label().
+-    this-object:label25 = new System.Windows.Forms.Label().
+-    this-object:buttonCalcWeight = new System.Windows.Forms.Button().
+-    this-object:groupBox4 = new System.Windows.Forms.GroupBox().
+-    this-object:groupBox8 = new System.Windows.Forms.GroupBox().
+-    this-object:textBoxPlSiNameTemp = new System.Windows.Forms.TextBox().
+-    this-object:dateTimePickerDatePovTemp = new System.Windows.Forms.DateTimePicker().
+-    this-object:buttonCopyPSTemp = new System.Windows.Forms.Button().
+-    this-object:label40 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxPassportTemp = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label41 = new System.Windows.Forms.Label().
+-    this-object:label42 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxNumTemp = new System.Windows.Forms.MaskedTextBox().
+-    this-object:buttonPlSiTemp = new System.Windows.Forms.Button().
+-    this-object:maskedTextBoxPlaceSiTemp = new System.Windows.Forms.MaskedTextBox().
+-    this-object:label43 = new System.Windows.Forms.Label().
+-    this-object:cbSGDKK = new System.Windows.Forms.CheckBox().
+-    this-object:label50 = new System.Windows.Forms.Label().
+-    this-object:maskedTextBoxAukKey = new System.Windows.Forms.MaskedTextBox().
+-    this-object:buttonCalcResultRvs = new System.Windows.Forms.Button().
+-    this-object:buttonCalcWeightRvs = new System.Windows.Forms.Button().
+-    this-object:groupBox9 = new System.Windows.Forms.GroupBox().
+-    this-object:cbKPnoMeas = new System.Windows.Forms.CheckBox().
+-    this-object:buttonCalcResultAC = new System.Windows.Forms.Button().
+-    this-object:groupBox3:SuspendLayout().
+-    this-object:groupBox2:SuspendLayout().
+-    this-object:groupBox1:SuspendLayout().
+-    this-object:groupBox7:SuspendLayout().
+-    this-object:groupBox6:SuspendLayout().
+-    this-object:groupBox5:SuspendLayout().
+-    this-object:groupBox4:SuspendLayout().
+-    this-object:groupBox8:SuspendLayout().
+-    this-object:groupBox9:SuspendLayout().
+-    this-object:SuspendLayout().
+-    /*  */
+-    /* groupBox3 */
+-    /*  */
+-    this-object:groupBox3:Controls:Add(this-object:maskedTextBoxTPNorm).
+-    this-object:groupBox3:Controls:Add(this-object:label39).
+-    this-object:groupBox3:Controls:Add(this-object:label21).
+-    this-object:groupBox3:Controls:Add(this-object:label20).
+-    this-object:groupBox3:Controls:Add(this-object:label18).
+-    this-object:groupBox3:Controls:Add(this-object:label17).
+-    this-object:groupBox3:Controls:Add(this-object:label16).
+-    this-object:groupBox3:Controls:Add(this-object:label15).
+-    this-object:groupBox3:Controls:Add(this-object:maskedTextBoxNaturLoss).
+-    this-object:groupBox3:Controls:Add(this-object:label14).
+-    this-object:groupBox3:Controls:Add(this-object:label13).
+-    this-object:groupBox3:Controls:Add(this-object:maskedTextBoxTankVol).
+-    this-object:groupBox3:Controls:Add(this-object:maskedTextBoxDiameter).
+-    this-object:groupBox3:Controls:Add(this-object:maskedTextBoxTankDens).
+-    this-object:groupBox3:Controls:Add(this-object:maskedTextBoxDensTemp).
+-    this-object:groupBox3:Controls:Add(this-object:maskedTextBoxTankTemp).
+-    this-object:groupBox3:Controls:Add(this-object:maskedTextBoxTankWater).
+-    this-object:groupBox3:Controls:Add(this-object:maskedTextBoxABTArir).
+-    this-object:groupBox3:Controls:Add(this-object:maskedTextBoxMouth).
+-    this-object:groupBox3:Location = new System.Drawing.Point(10, 353).
+-    this-object:groupBox3:Name = "groupBox3".
+-    this-object:groupBox3:Size = new System.Drawing.Size(682, 140).
+-    this-object:groupBox3:TabIndex = 2.
+-    this-object:groupBox3:TabStop = false.
+-    this-object:groupBox3:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxTPNorm */
+-    /*  */
+-    this-object:maskedTextBoxTPNorm:ForeColor = System.Drawing.Color:Maroon.
+-    this-object:maskedTextBoxTPNorm:Location = new System.Drawing.Point(191, 111).
+-    this-object:maskedTextBoxTPNorm:Name = "maskedTextBoxTPNorm".
+-    this-object:maskedTextBoxTPNorm:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxTPNorm:TabIndex = 22.
+-    /*  */
+-    /* label39 */
+-    /*  */
+-    this-object:label39:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:label39:ForeColor = System.Drawing.SystemColors:ControlText.
+-    this-object:label39:Location = new System.Drawing.Point(23, 63).
+-    this-object:label39:Name = "label39".
+-    this-object:label39:Size = new System.Drawing.Size(162, 20).
+-    this-object:label39:TabIndex = 25.
+-    this-object:label39:Text = "Плотность топлива,г/см3:".
+-    this-object:label39:TextAlign = System.Drawing.ContentAlignment:TopRight.
+-    this-object:label39:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label21 */
+-    /*  */
+-    this-object:label21:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:label21:ForeColor = System.Drawing.SystemColors:ControlText.
+-    this-object:label21:Location = new System.Drawing.Point(297, 84).
+-    this-object:label21:Name = "label21".
+-    this-object:label21:Size = new System.Drawing.Size(117, 27).
+-    this-object:label21:TabIndex = 26.
+-    this-object:label21:Text = "Температура замера плотности,C:".
+-    this-object:label21:TextAlign = System.Drawing.ContentAlignment:TopRight.
+-    this-object:label21:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label20 */
+-    /*  */
+-    this-object:label20:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:label20:ForeColor = System.Drawing.SystemColors:ControlText.
+-    this-object:label20:Location = new System.Drawing.Point(297, 57).
+-    this-object:label20:Name = "label20".
+-    this-object:label20:Size = new System.Drawing.Size(117, 26).
+-    this-object:label20:TabIndex = 27.
+-    this-object:label20:Text = "Температура замера объема,C:".
+-    this-object:label20:TextAlign = System.Drawing.ContentAlignment:TopRight.
+-    this-object:label20:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label18 */
+-    /*  */
+-    this-object:label18:Location = new System.Drawing.Point(297, 34).
+-    this-object:label18:Name = "label18".
+-    this-object:label18:Size = new System.Drawing.Size(117, 20).
+-    this-object:label18:TabIndex = 29.
+-    this-object:label18:Text = "Объем воды,л:".
+-    this-object:label18:TextAlign = System.Drawing.ContentAlignment:TopRight.
+-    this-object:label18:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label17 */
+-    /*  */
+-    this-object:label17:Location = new System.Drawing.Point(68, 109).
+-    this-object:label17:Name = "label17".
+-    this-object:label17:Size = new System.Drawing.Size(117, 27).
+-    this-object:label17:TabIndex = 30.
+-    this-object:label17:Text = "Тех. потери по нормам, кг:".
+-    this-object:label17:TextAlign = System.Drawing.ContentAlignment:TopRight.
+-    this-object:label17:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label16 */
+-    /*  */
+-    this-object:label16:Location = new System.Drawing.Point(68, 88).
+-    this-object:label16:Name = "label16".
+-    this-object:label16:Size = new System.Drawing.Size(117, 20).
+-    this-object:label16:TabIndex = 31.
+-    this-object:label16:Text = "Масса ЕУ,кг:".
+-    this-object:label16:TextAlign = System.Drawing.ContentAlignment:TopRight.
+-    this-object:label16:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label15 */
+-    /*  */
+-    this-object:label15:Location = new System.Drawing.Point(68, 38).
+-    this-object:label15:Name = "label15".
+-    this-object:label15:Size = new System.Drawing.Size(117, 20).
+-    this-object:label15:TabIndex = 32.
+-    this-object:label15:Text = "Объем топлива,л:".
+-    this-object:label15:TextAlign = System.Drawing.ContentAlignment:TopRight.
+-    this-object:label15:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxNaturLoss */
+-    /*  */
+-    this-object:maskedTextBoxNaturLoss:ForeColor = System.Drawing.Color:Maroon.
+-    this-object:maskedTextBoxNaturLoss:Location = new System.Drawing.Point(191, 88).
+-    this-object:maskedTextBoxNaturLoss:Name = "maskedTextBoxNaturLoss".
+-    this-object:maskedTextBoxNaturLoss:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxNaturLoss:TabIndex = 20.
+-    this-object:maskedTextBoxNaturLoss:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_5_3).
+-    /*  */
+-    /* label14 */
+-    /*  */
+-    this-object:label14:Location = new System.Drawing.Point(297, 9).
+-    this-object:label14:Name = "label14".
+-    this-object:label14:Size = new System.Drawing.Size(117, 20).
+-    this-object:label14:TabIndex = 33.
+-    this-object:label14:Text = "Объем горловины,л:".
+-    this-object:label14:TextAlign = System.Drawing.ContentAlignment:TopRight.
+-    this-object:label14:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label13 */
+-    /*  */
+-    this-object:label13:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:label13:ForeColor = System.Drawing.SystemColors:ControlText.
+-    this-object:label13:Location = new System.Drawing.Point(6, 9).
+-    this-object:label13:Name = "label13".
+-    this-object:label13:Size = new System.Drawing.Size(179, 28).
+-    this-object:label13:TabIndex = 34.
+-    this-object:label13:Text = "Отклонение от тарировочной планки, мм:".
+-    this-object:label13:TextAlign = System.Drawing.ContentAlignment:TopRight.
+-    this-object:label13:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxTankVol */
+-    /*  */
+-    this-object:maskedTextBoxTankVol:Location = new System.Drawing.Point(191, 35).
+-    this-object:maskedTextBoxTankVol:Name = "maskedTextBoxTankVol".
+-    this-object:maskedTextBoxTankVol:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxTankVol:TabIndex = 16.
+-    this-object:maskedTextBoxTankVol:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_5_3).
+-    /*  */
+-    /* maskedTextBoxDiameter */
+-    /*  */
+-    this-object:maskedTextBoxDiameter:ForeColor = System.Drawing.Color:Red.
+-    this-object:maskedTextBoxDiameter:Location = new System.Drawing.Point(570, 38).
+-    this-object:maskedTextBoxDiameter:Name = "maskedTextBoxDiameter".
+-    this-object:maskedTextBoxDiameter:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxDiameter:TabIndex = 8.
+-    this-object:maskedTextBoxDiameter:Visible = false.
+-    this-object:maskedTextBoxDiameter:Leave:Subscribe(this-object:calc-weight-vol).
+-    /*  */
+-    /* maskedTextBoxTankDens */
+-    /*  */
+-    this-object:maskedTextBoxTankDens:ForeColor = System.Drawing.Color:Red.
+-    this-object:maskedTextBoxTankDens:Location = new System.Drawing.Point(191, 61).
+-    this-object:maskedTextBoxTankDens:Name = "maskedTextBoxTankDens".
+-    this-object:maskedTextBoxTankDens:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxTankDens:TabIndex = 18.
+-    this-object:maskedTextBoxTankDens:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_1_4).
+-    this-object:maskedTextBoxTankDens:Leave:Subscribe(this-object:calc-weight-vol).
+-    /*  */
+-    /* maskedTextBoxDensTemp */
+-    /*  */
+-    this-object:maskedTextBoxDensTemp:ForeColor = System.Drawing.Color:Red.
+-    this-object:maskedTextBoxDensTemp:Location = new System.Drawing.Point(420, 87).
+-    this-object:maskedTextBoxDensTemp:Name = "maskedTextBoxDensTemp".
+-    this-object:maskedTextBoxDensTemp:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxDensTemp:TabIndex = 21.
+-    this-object:maskedTextBoxDensTemp:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimalNegNum_2_1).
+-    this-object:maskedTextBoxDensTemp:Leave:Subscribe(this-object:maskedTextBoxDensTemp_Leave).
+-    /*  */
+-    /* maskedTextBoxTankTemp */
+-    /*  */
+-    this-object:maskedTextBoxTankTemp:ForeColor = System.Drawing.Color:Red.
+-    this-object:maskedTextBoxTankTemp:Location = new System.Drawing.Point(420, 61).
+-    this-object:maskedTextBoxTankTemp:Name = "maskedTextBoxTankTemp".
+-    this-object:maskedTextBoxTankTemp:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxTankTemp:TabIndex = 19.
+-    this-object:maskedTextBoxTankTemp:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimalNegNum_2_1).
+-    this-object:maskedTextBoxTankTemp:Leave:Subscribe(this-object:maskedTextBoxTankTemp_Leave).
+-    /*  */
+-    /* maskedTextBoxTankWater */
+-    /*  */
+-    this-object:maskedTextBoxTankWater:Location = new System.Drawing.Point(420, 33).
+-    this-object:maskedTextBoxTankWater:Name = "maskedTextBoxTankWater".
+-    this-object:maskedTextBoxTankWater:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxTankWater:TabIndex = 17.
+-    this-object:maskedTextBoxTankWater:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_5_3).
+-    this-object:maskedTextBoxTankWater:Leave:Subscribe(this-object:calc-weight-vol).
+-    /*  */
+-    /* maskedTextBoxABTArir */
+-    /*  */
+-    this-object:maskedTextBoxABTArir:ForeColor = System.Drawing.Color:Red.
+-    this-object:maskedTextBoxABTArir:Location = new System.Drawing.Point(191, 9).
+-    this-object:maskedTextBoxABTArir:Name = "maskedTextBoxABTArir".
+-    this-object:maskedTextBoxABTArir:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxABTArir:TabIndex = 14.
+-    this-object:maskedTextBoxABTArir:KeyPress:Subscribe(this-object:KeyPressMaskTBIntNegNum_4).
+-    this-object:maskedTextBoxABTArir:Leave:Subscribe(this-object:calc-weight-vol).
+-    /*  */
+-    /* maskedTextBoxMouth */
+-    /*  */
+-    this-object:maskedTextBoxMouth:Location = new System.Drawing.Point(420, 9).
+-    this-object:maskedTextBoxMouth:Name = "maskedTextBoxMouth".
+-    this-object:maskedTextBoxMouth:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxMouth:TabIndex = 15.
+-    this-object:maskedTextBoxMouth:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_5_3).
+-    this-object:maskedTextBoxMouth:Leave:Subscribe(this-object:calc-weight-vol).
+-    /*  */
+-    /* buttonPl */
+-    /*  */
+-    this-object:buttonPl:Location = new System.Drawing.Point(632, 136).
+-    this-object:buttonPl:Name = "buttonPl".
+-    this-object:buttonPl:Size = new System.Drawing.Size(47, 23).
+-    this-object:buttonPl:TabIndex = 24.
+-    this-object:buttonPl:Text = "Выбор".
+-    this-object:buttonPl:UseCompatibleTextRendering = true.
+-    this-object:buttonPl:UseVisualStyleBackColor = true.
+-    this-object:buttonPl:Click:Subscribe(this-object:buttonPl_Click).
+-    /*  */
+-    /* label19 */
+-    /*  */
+-    this-object:label19:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:label19:ForeColor = System.Drawing.SystemColors:ControlText.
+-    this-object:label19:Location = new System.Drawing.Point(534, 140).
+-    this-object:label19:Name = "label19".
+-    this-object:label19:Size = new System.Drawing.Size(70, 18).
+-    this-object:label19:TabIndex = 28.
+-    this-object:label19:Text = "Резервуар:".
+-    this-object:label19:TextAlign = System.Drawing.ContentAlignment:TopRight.
+-    this-object:label19:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxListTank */
+-    /*  */
+-    this-object:maskedTextBoxListTank:Enabled = false.
+-    this-object:maskedTextBoxListTank:Location = new System.Drawing.Point(603, 138).
+-    this-object:maskedTextBoxListTank:Name = "maskedTextBoxListTank".
+-    this-object:maskedTextBoxListTank:Size = new System.Drawing.Size(29, 20).
+-    this-object:maskedTextBoxListTank:TabIndex = 23.
+-    this-object:maskedTextBoxListTank:KeyPress:Subscribe(this-object:KeyPressMaskTBIntNegNum_2).
+-    /*  */
+-    /* groupBox2 */
+-    /*  */
+-    this-object:groupBox2:Controls:Add(this-object:buttonCopySec).
+-    this-object:groupBox2:Controls:Add(this-object:maskedTextBoxValidityCertif).
+-    this-object:groupBox2:Controls:Add(this-object:label12).
+-    this-object:groupBox2:Controls:Add(this-object:maskedTextBoxCertifFuel).
+-    this-object:groupBox2:Controls:Add(this-object:label11).
+-    this-object:groupBox2:Controls:Add(this-object:label10).
+-    this-object:groupBox2:Controls:Add(this-object:maskedTextBoxNormDoc).
+-    this-object:groupBox2:Location = new System.Drawing.Point(10, 217).
+-    this-object:groupBox2:Name = "groupBox2".
+-    this-object:groupBox2:Size = new System.Drawing.Size(682, 132).
+-    this-object:groupBox2:TabIndex = 1.
+-    this-object:groupBox2:TabStop = false.
+-    this-object:groupBox2:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* buttonCopySec */
+-    /*  */
+-    this-object:buttonCopySec:Location = new System.Drawing.Point(595, 102).
+-    this-object:buttonCopySec:Name = "buttonCopySec".
+-    this-object:buttonCopySec:Size = new System.Drawing.Size(75, 29).
+-    this-object:buttonCopySec:TabIndex = 13.
+-    this-object:buttonCopySec:Text = "Копировать в секции".
+-    this-object:buttonCopySec:UseCompatibleTextRendering = true.
+-    this-object:buttonCopySec:UseVisualStyleBackColor = true.
+-    this-object:buttonCopySec:Click:Subscribe(this-object:buttonCopySec_Click).
+-    /*  */
+-    /* maskedTextBoxValidityCertif */
+-    /*  */
+-    this-object:maskedTextBoxValidityCertif:Location = new System.Drawing.Point(420, 105).
+-    this-object:maskedTextBoxValidityCertif:Name = "maskedTextBoxValidityCertif".
+-    this-object:maskedTextBoxValidityCertif:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxValidityCertif:TabIndex = 12.
+-    /*  */
+-    /* label12 */
+-    /*  */
+-    this-object:label12:Location = new System.Drawing.Point(8, 102).
+-    this-object:label12:Name = "label12".
+-    this-object:label12:Size = new System.Drawing.Size(406, 29).
+-    this-object:label12:TabIndex = 14.
+-    this-object:label12:Text = "Срок действия сертификата соответствия завода-изготовителя (на марку моторного топлива) из паспорта качества:".
+-    this-object:label12:TextAlign = System.Drawing.ContentAlignment:MiddleLeft.
+-    this-object:label12:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxCertifFuel */
+-    /*  */
+-    this-object:maskedTextBoxCertifFuel:Location = new System.Drawing.Point(7, 79).
+-    this-object:maskedTextBoxCertifFuel:Name = "maskedTextBoxCertifFuel".
+-    this-object:maskedTextBoxCertifFuel:Size = new System.Drawing.Size(663, 20).
+-    this-object:maskedTextBoxCertifFuel:TabIndex = 11.
+-    /*  */
+-    /* label11 */
+-    /*  */
+-    this-object:label11:Location = new System.Drawing.Point(8, 59).
+-    this-object:label11:Name = "label11".
+-    this-object:label11:Size = new System.Drawing.Size(664, 20).
+-    this-object:label11:TabIndex = 15.
+-    this-object:label11:Text = "Сертификат соответствия завода-изготовителя (на марку моторного топлива) № :".
+-    this-object:label11:TextAlign = System.Drawing.ContentAlignment:MiddleLeft.
+-    this-object:label11:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label10 */
+-    /*  */
+-    this-object:label10:Location = new System.Drawing.Point(7, 16).
+-    this-object:label10:Name = "label10".
+-    this-object:label10:Size = new System.Drawing.Size(664, 20).
+-    this-object:label10:TabIndex = 16.
+-    this-object:label10:Text = "Нормативный документ завода-изготовителя (ГОСТ, ТУ на марку моторного топлива) из паспорта качества:".
+-    this-object:label10:TextAlign = System.Drawing.ContentAlignment:MiddleLeft.
+-    this-object:label10:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxNormDoc */
+-    /*  */
+-    this-object:maskedTextBoxNormDoc:Location = new System.Drawing.Point(8, 37).
+-    this-object:maskedTextBoxNormDoc:Name = "maskedTextBoxNormDoc".
+-    this-object:maskedTextBoxNormDoc:Size = new System.Drawing.Size(663, 20).
+-    this-object:maskedTextBoxNormDoc:TabIndex = 10.
+-    /*  */
+-    /* label9 */
+-    /*  */
+-    this-object:label9:Location = new System.Drawing.Point(12, 114).
+-    this-object:label9:Name = "label9".
+-    this-object:label9:Size = new System.Drawing.Size(188, 20).
+-    this-object:label9:TabIndex = 17.
+-    this-object:label9:Text = "Дата и номер паспорта качества:".
+-    this-object:label9:TextAlign = System.Drawing.ContentAlignment:MiddleLeft.
+-    this-object:label9:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxNumPassport */
+-    /*  */
+-    this-object:maskedTextBoxNumPassport:Location = new System.Drawing.Point(206, 114).
+-    this-object:maskedTextBoxNumPassport:Name = "maskedTextBoxNumPassport".
+-    this-object:maskedTextBoxNumPassport:Size = new System.Drawing.Size(464, 20).
+-    this-object:maskedTextBoxNumPassport:TabIndex = 9.
+-    /*  */
+-    /* groupBox1 */
+-    /*  */
+-    this-object:groupBox1:AccessibleName = "".
+-    this-object:groupBox1:Controls:Add(this-object:label51).
+-    this-object:groupBox1:Controls:Add(this-object:label49).
+-    this-object:groupBox1:Controls:Add(this-object:buttonPl).
+-    this-object:groupBox1:Controls:Add(this-object:label48).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxDocVolume).
+-    this-object:groupBox1:Controls:Add(this-object:label47).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxPressure).
+-    this-object:groupBox1:Controls:Add(this-object:comboBoxGroupNP).
+-    this-object:groupBox1:Controls:Add(this-object:label19).
+-    this-object:groupBox1:Controls:Add(this-object:label46).
+-    this-object:groupBox1:Controls:Add(this-object:label45).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxDocDensST).
+-    this-object:groupBox1:Controls:Add(this-object:label44).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxPaspDens).
+-    this-object:groupBox1:Controls:Add(this-object:button1).
+-    this-object:groupBox1:Controls:Add(this-object:comboBoxPour).
+-    this-object:groupBox1:Controls:Add(this-object:comboBoxShape).
+-    this-object:groupBox1:Controls:Add(this-object:label8).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxAccShip).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxSecName).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxListTank).
+-    this-object:groupBox1:Controls:Add(this-object:label9).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxNumPassport).
+-    this-object:groupBox1:Controls:Add(this-object:label7).
+-    this-object:groupBox1:Controls:Add(this-object:label6).
+-    this-object:groupBox1:Controls:Add(this-object:label5).
+-    this-object:groupBox1:Controls:Add(this-object:label4).
+-    this-object:groupBox1:Controls:Add(this-object:label3).
+-    this-object:groupBox1:Controls:Add(this-object:label2).
+-    this-object:groupBox1:Controls:Add(this-object:label1).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxCliQnty).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxDocQnty).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxCarVol).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxTTNTemp).
+-    this-object:groupBox1:Controls:Add(this-object:maskedTextBoxDocDens).
+-    this-object:groupBox1:Location = new System.Drawing.Point(10, 3).
+-    this-object:groupBox1:Name = "groupBox1".
+-    this-object:groupBox1:Size = new System.Drawing.Size(682, 177).
+-    this-object:groupBox1:TabIndex = 0.
+-    this-object:groupBox1:TabStop = false.
+-    this-object:groupBox1:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label51 */
+-    /*  */
+-    this-object:label51:BackColor = System.Drawing.Color:Yellow.
+-    this-object:label51:Font = new System.Drawing.Font("Times New Roman", Progress.Util.CastUtil:ToSingle(10), System.Drawing.FontStyle:Bold, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:label51:ForeColor = System.Drawing.Color:FromArgb(System.Convert:ToInt32(System.Convert:ToByte(192)), System.Convert:ToInt32(System.Convert:ToByte(0)), System.Convert:ToInt32(System.Convert:ToByte(0))).
+-    this-object:label51:Location = new System.Drawing.Point(589, 162).
+-    this-object:label51:Name = "label51".
+-    this-object:label51:Size = new System.Drawing.Size(94, 13).
+-    this-object:label51:TabIndex = 30.
+-    this-object:label51:Text = "Комис. приём".
+-    this-object:label51:TextAlign = System.Drawing.ContentAlignment:MiddleCenter.
+-    this-object:label51:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label49 */
+-    /*  */
+-    this-object:label49:Location = new System.Drawing.Point(12, 161).
+-    this-object:label49:Name = "label49".
+-    this-object:label49:Size = new System.Drawing.Size(634, 14).
+-    this-object:label49:TabIndex = 29.
+-    this-object:label49:Text = "*Обязательным для заполнения является либо Группа нефтепродуктов, либо Давление насыщенных паров".
+-    this-object:label49:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label48 */
+-    /*  */
+-    this-object:label48:Location = new System.Drawing.Point(497, 58).
+-    this-object:label48:Name = "label48".
+-    this-object:label48:Size = new System.Drawing.Size(95, 20).
+-    this-object:label48:TabIndex = 27.
+-    this-object:label48:Text = "Объем по док.,л:".
+-    this-object:label48:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label48:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxDocVolume */
+-    /*  */
+-    this-object:maskedTextBoxDocVolume:Location = new System.Drawing.Point(596, 58).
+-    this-object:maskedTextBoxDocVolume:Name = "maskedTextBoxDocVolume".
+-    this-object:maskedTextBoxDocVolume:Size = new System.Drawing.Size(77, 20).
+-    this-object:maskedTextBoxDocVolume:TabIndex = 26.
+-    this-object:maskedTextBoxDocVolume:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_5_3).
+-    /*  */
+-    /* label47 */
+-    /*  */
+-    this-object:label47:Location = new System.Drawing.Point(0, 87).
+-    this-object:label47:Name = "label47".
+-    this-object:label47:Size = new System.Drawing.Size(203, 20).
+-    this-object:label47:TabIndex = 25.
+-    this-object:label47:Text = "Давление насыщенных паров, кПа:*".
+-    this-object:label47:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label47:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxPressure */
+-    /*  */
+-    this-object:maskedTextBoxPressure:ForeColor = System.Drawing.SystemColors:WindowText.
+-    this-object:maskedTextBoxPressure:Location = new System.Drawing.Point(206, 87).
+-    this-object:maskedTextBoxPressure:Name = "maskedTextBoxPressure".
+-    this-object:maskedTextBoxPressure:Size = new System.Drawing.Size(74, 20).
+-    this-object:maskedTextBoxPressure:TabIndex = 24.
+-    this-object:maskedTextBoxPressure:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_3_1).
+-    this-object:maskedTextBoxPressure:Leave:Subscribe(this-object:PressureLeave).
+-    /*  */
+-    /* comboBoxGroupNP */
+-    /*  */
+-    this-object:comboBoxGroupNP:FormattingEnabled = true.
+-    @VisualDesigner.FormMember (NeedsInitialize="false", InitializeArray="true").
+-    define variable arrayvar0 as System.Object extent 5 no-undo.
+-    arrayvar0[1] = "".
+-    arrayvar0[2] = "I".
+-    arrayvar0[3] = "II".
+-    arrayvar0[4] = "III".
+-    arrayvar0[5] = "IV".
+-    this-object:comboBoxGroupNP:Items:AddRange(arrayvar0).
+-    this-object:comboBoxGroupNP:Location = new System.Drawing.Point(104, 60).
+-    this-object:comboBoxGroupNP:Name = "comboBoxGroupNP".
+-    this-object:comboBoxGroupNP:Size = new System.Drawing.Size(81, 21).
+-    this-object:comboBoxGroupNP:TabIndex = 23.
+-    /*  */
+-    /* label46 */
+-    /*  */
+-    this-object:label46:Location = new System.Drawing.Point(33, 60).
+-    this-object:label46:Name = "label46".
+-    this-object:label46:Size = new System.Drawing.Size(80, 20).
+-    this-object:label46:TabIndex = 22.
+-    this-object:label46:Text = "Группа НП:*".
+-    this-object:label46:TextAlign = System.Drawing.ContentAlignment:MiddleLeft.
+-    this-object:label46:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label45 */
+-    /*  */
+-    this-object:label45:Location = new System.Drawing.Point(191, 59).
+-    this-object:label45:Name = "label45".
+-    this-object:label45:Size = new System.Drawing.Size(234, 20).
+-    this-object:label45:TabIndex = 21.
+-    this-object:label45:Text = "Плотность по док. (при станд. темп.),г/см3:".
+-    this-object:label45:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label45:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxDocDensST */
+-    /*  */
+-    this-object:maskedTextBoxDocDensST:ForeColor = System.Drawing.SystemColors:WindowText.
+-    this-object:maskedTextBoxDocDensST:Location = new System.Drawing.Point(432, 59).
+-    this-object:maskedTextBoxDocDensST:Name = "maskedTextBoxDocDensST".
+-    this-object:maskedTextBoxDocDensST:Size = new System.Drawing.Size(76, 20).
+-    this-object:maskedTextBoxDocDensST:TabIndex = 20.
+-    this-object:maskedTextBoxDocDensST:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_1_4).
+-    /*  */
+-    /* label44 */
+-    /*  */
+-    this-object:label44:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:label44:Location = new System.Drawing.Point(241, 138).
+-    this-object:label44:Name = "label44".
+-    this-object:label44:Size = new System.Drawing.Size(238, 20).
+-    this-object:label44:TabIndex = 19.
+-    this-object:label44:Text = "Плотность по пасп. (при станд. темп.),г/см3:".
+-    this-object:label44:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label44:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxPaspDens */
+-    /*  */
+-    this-object:maskedTextBoxPaspDens:ForeColor = System.Drawing.SystemColors:WindowText.
+-    this-object:maskedTextBoxPaspDens:Location = new System.Drawing.Point(482, 138).
+-    this-object:maskedTextBoxPaspDens:Name = "maskedTextBoxPaspDens".
+-    this-object:maskedTextBoxPaspDens:Size = new System.Drawing.Size(58, 20).
+-    this-object:maskedTextBoxPaspDens:TabIndex = 18.
+-    this-object:maskedTextBoxPaspDens:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_1_4).
+-    /*  */
+-    /* button1 */
+-    /*  */
+-    this-object:button1:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8), System.Drawing.FontStyle:Bold, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:button1:ImageAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:button1:Location = new System.Drawing.Point(643, 82).
+-    this-object:button1:Name = "button1".
+-    this-object:button1:Size = new System.Drawing.Size(27, 27).
+-    this-object:button1:TabIndex = 14.
+-    this-object:button1:Text = "...".
+-    this-object:button1:TextAlign = System.Drawing.ContentAlignment:TopCenter.
+-    this-object:button1:UseCompatibleTextRendering = true.
+-    this-object:button1:UseVisualStyleBackColor = true.
+-    this-object:button1:Click:Subscribe(this-object:button1_Click).
+-    /*  */
+-    /* comboBoxPour */
+-    /*  */
+-    this-object:comboBoxPour:FormattingEnabled = true.
+-    @VisualDesigner.FormMember (NeedsInitialize="false", InitializeArray="true").
+-    define variable arrayvar1 as System.Object extent 2 no-undo.
+-    arrayvar1[1] = "Верхний налив".
+-    arrayvar1[2] = "Нижний налив".
+-    this-object:comboBoxPour:Items:AddRange(arrayvar1).
+-    this-object:comboBoxPour:Location = new System.Drawing.Point(357, 86).
+-    this-object:comboBoxPour:Name = "comboBoxPour".
+-    this-object:comboBoxPour:Size = new System.Drawing.Size(100, 21).
+-    this-object:comboBoxPour:TabIndex = 13.
+-    this-object:comboBoxPour:Text = "Верхний налив".
+-    this-object:comboBoxPour:SelectedIndexChanged:Subscribe(this-object:comboBox2_SelectedIndexChanged).
+-    /*  */
+-    /* comboBoxShape */
+-    /*  */
+-    this-object:comboBoxShape:FormattingEnabled = true.
+-    @VisualDesigner.FormMember (NeedsInitialize="false", InitializeArray="true").
+-    define variable arrayvar2 as System.Object extent 1 no-undo.
+-    arrayvar2[1] = "".
+-    this-object:comboBoxShape:Items:AddRange(arrayvar2).
+-    this-object:comboBoxShape:Location = new System.Drawing.Point(464, 86).
+-    this-object:comboBoxShape:Name = "comboBoxShape".
+-    this-object:comboBoxShape:Size = new System.Drawing.Size(172, 21).
+-    this-object:comboBoxShape:TabIndex = 12.
+-    this-object:comboBoxShape:Text = "Квадратная/прямоугольная".
+-    this-object:comboBoxShape:SelectedIndexChanged:Subscribe(this-object:comboBox1_SelectedIndexChanged).
+-    this-object:comboBoxShape:SelectedValueChanged:Subscribe(this-object:comboBoxShape_SelectedValueChanged).
+-    /*  */
+-    /* label8 */
+-    /*  */
+-    this-object:label8:Location = new System.Drawing.Point(496, 8).
+-    this-object:label8:Name = "label8".
+-    this-object:label8:Size = new System.Drawing.Size(96, 20).
+-    this-object:label8:TabIndex = 0.
+-    this-object:label8:Text = "Погр. изм. пост.:".
+-    this-object:label8:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label8:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxAccShip */
+-    /*  */
+-    this-object:maskedTextBoxAccShip:Location = new System.Drawing.Point(595, 8).
+-    this-object:maskedTextBoxAccShip:Name = "maskedTextBoxAccShip".
+-    this-object:maskedTextBoxAccShip:Size = new System.Drawing.Size(77, 20).
+-    this-object:maskedTextBoxAccShip:TabIndex = 3.
+-    this-object:maskedTextBoxAccShip:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_1_2).
+-    /*  */
+-    /* maskedTextBoxSecName */
+-    /*  */
+-    this-object:maskedTextBoxSecName:Location = new System.Drawing.Point(104, 8).
+-    this-object:maskedTextBoxSecName:Name = "maskedTextBoxSecName".
+-    this-object:maskedTextBoxSecName:Size = new System.Drawing.Size(81, 20).
+-    this-object:maskedTextBoxSecName:TabIndex = 1.
+-    this-object:maskedTextBoxSecName:KeyPress:Subscribe(this-object:KeyPressMaskTBInt).
+-    this-object:maskedTextBoxSecName:Leave:Subscribe(this-object:maskedTextBoxSecName_Leave).
+-    /*  */
+-    /* label7 */
+-    /*  */
+-    this-object:label7:Location = new System.Drawing.Point(7, 8).
+-    this-object:label7:Name = "label7".
+-    this-object:label7:Size = new System.Drawing.Size(96, 15).
+-    this-object:label7:TabIndex = 4.
+-    this-object:label7:Text = "Номер секции:".
+-    this-object:label7:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label7:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label6 */
+-    /*  */
+-    this-object:label6:Location = new System.Drawing.Point(278, 86).
+-    this-object:label6:Name = "label6".
+-    this-object:label6:Size = new System.Drawing.Size(71, 20).
+-    this-object:label6:TabIndex = 5.
+-    this-object:label6:Text = "Горловина:".
+-    this-object:label6:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label6:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label5 */
+-    /*  */
+-    this-object:label5:Location = new System.Drawing.Point(216, 8).
+-    this-object:label5:Name = "label5".
+-    this-object:label5:Size = new System.Drawing.Size(197, 20).
+-    this-object:label5:TabIndex = 6.
+-    this-object:label5:Text = "Температура по ТТН,C:".
+-    this-object:label5:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label5:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label4 */
+-    /*  */
+-    this-object:label4:Location = new System.Drawing.Point(7, 32).
+-    this-object:label4:Name = "label4".
+-    this-object:label4:Size = new System.Drawing.Size(95, 20).
+-    this-object:label4:TabIndex = 7.
+-    this-object:label4:Text = "Масса по док.,кг:".
+-    this-object:label4:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label4:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label3 */
+-    /*  */
+-    this-object:label3:Location = new System.Drawing.Point(496, 32).
+-    this-object:label3:Name = "label3".
+-    this-object:label3:Size = new System.Drawing.Size(95, 20).
+-    this-object:label3:TabIndex = 8.
+-    this-object:label3:Text = "Кол-во по док.,л:".
+-    this-object:label3:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label3:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label2 */
+-    /*  */
+-    this-object:label2:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:label2:Location = new System.Drawing.Point(-7, 139).
+-    this-object:label2:Name = "label2".
+-    this-object:label2:Size = new System.Drawing.Size(200, 20).
+-    this-object:label2:TabIndex = 9.
+-    this-object:label2:Text = "Объем по свидетельству о поверке:".
+-    this-object:label2:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label2:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label1 */
+-    /*  */
+-    this-object:label1:Location = new System.Drawing.Point(191, 32).
+-    this-object:label1:Name = "label1".
+-    this-object:label1:Size = new System.Drawing.Size(222, 20).
+-    this-object:label1:TabIndex = 10.
+-    this-object:label1:Text = "Плотность по док. (при раб. темп.),г/см3:".
+-    this-object:label1:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label1:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxCliQnty */
+-    /*  */
+-    this-object:maskedTextBoxCliQnty:ForeColor = System.Drawing.SystemColors:WindowText.
+-    this-object:maskedTextBoxCliQnty:Location = new System.Drawing.Point(104, 32).
+-    this-object:maskedTextBoxCliQnty:Name = "maskedTextBoxCliQnty".
+-    this-object:maskedTextBoxCliQnty:Size = new System.Drawing.Size(81, 20).
+-    this-object:maskedTextBoxCliQnty:TabIndex = 4.
+-    this-object:maskedTextBoxCliQnty:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_5_3).
+-    /*  */
+-    /* maskedTextBoxDocQnty */
+-    /*  */
+-    this-object:maskedTextBoxDocQnty:Location = new System.Drawing.Point(595, 32).
+-    this-object:maskedTextBoxDocQnty:Name = "maskedTextBoxDocQnty".
+-    this-object:maskedTextBoxDocQnty:Size = new System.Drawing.Size(77, 20).
+-    this-object:maskedTextBoxDocQnty:TabIndex = 6.
+-    this-object:maskedTextBoxDocQnty:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_5_3).
+-    /*  */
+-    /* maskedTextBoxCarVol */
+-    /*  */
+-    this-object:maskedTextBoxCarVol:ForeColor = System.Drawing.SystemColors:WindowText.
+-    this-object:maskedTextBoxCarVol:Location = new System.Drawing.Point(191, 139).
+-    this-object:maskedTextBoxCarVol:Name = "maskedTextBoxCarVol".
+-    this-object:maskedTextBoxCarVol:Size = new System.Drawing.Size(55, 20).
+-    this-object:maskedTextBoxCarVol:TabIndex = 7.
+-    this-object:maskedTextBoxCarVol:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_5_3).
+-    this-object:maskedTextBoxCarVol:Leave:Subscribe(this-object:calc-weight-vol).
+-    /*  */
+-    /* maskedTextBoxTTNTemp */
+-    /*  */
+-    this-object:maskedTextBoxTTNTemp:Location = new System.Drawing.Point(417, 8).
+-    this-object:maskedTextBoxTTNTemp:Name = "maskedTextBoxTTNTemp".
+-    this-object:maskedTextBoxTTNTemp:Size = new System.Drawing.Size(78, 20).
+-    this-object:maskedTextBoxTTNTemp:TabIndex = 2.
+-    this-object:maskedTextBoxTTNTemp:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimalNegNum_2_1).
+-    /*  */
+-    /* maskedTextBoxDocDens */
+-    /*  */
+-    this-object:maskedTextBoxDocDens:ForeColor = System.Drawing.SystemColors:WindowText.
+-    this-object:maskedTextBoxDocDens:Location = new System.Drawing.Point(417, 32).
+-    this-object:maskedTextBoxDocDens:Name = "maskedTextBoxDocDens".
+-    this-object:maskedTextBoxDocDens:Size = new System.Drawing.Size(78, 20).
+-    this-object:maskedTextBoxDocDens:TabIndex = 5.
+-    this-object:maskedTextBoxDocDens:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_1_4).
+-    /*  */
+-    /* groupBox7 */
+-    /*  */
+-    this-object:groupBox7:Controls:Add(this-object:textBoxPlSiName).
+-    this-object:groupBox7:Controls:Add(this-object:dateTimePickerDatePovPlotn).
+-    this-object:groupBox7:Controls:Add(this-object:buttonCopy).
+-    this-object:groupBox7:Controls:Add(this-object:label38).
+-    this-object:groupBox7:Controls:Add(this-object:maskedTextBoxPassportPlotn).
+-    this-object:groupBox7:Controls:Add(this-object:label37).
+-    this-object:groupBox7:Controls:Add(this-object:label36).
+-    this-object:groupBox7:Controls:Add(this-object:maskedTextBoxNumPlot).
+-    this-object:groupBox7:Controls:Add(this-object:buttonPlSi).
+-    this-object:groupBox7:Controls:Add(this-object:maskedTextBoxPlaceSi).
+-    this-object:groupBox7:Controls:Add(this-object:label26).
+-    this-object:groupBox7:Location = new System.Drawing.Point(10, 496).
+-    this-object:groupBox7:Name = "groupBox7".
+-    this-object:groupBox7:Size = new System.Drawing.Size(682, 70).
+-    this-object:groupBox7:TabIndex = 3.
+-    this-object:groupBox7:TabStop = false.
+-    this-object:groupBox7:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* textBoxPlSiName */
+-    /*  */
+-    this-object:textBoxPlSiName:Enabled = false.
+-    this-object:textBoxPlSiName:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Bold, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:textBoxPlSiName:Location = new System.Drawing.Point(243, 17).
+-    this-object:textBoxPlSiName:Name = "textBoxPlSiName".
+-    this-object:textBoxPlSiName:Size = new System.Drawing.Size(265, 20).
+-    this-object:textBoxPlSiName:TabIndex = 0.
+-    /*  */
+-    /* dateTimePickerDatePovPlotn */
+-    /*  */
+-    this-object:dateTimePickerDatePovPlotn:Format = System.Windows.Forms.DateTimePickerFormat:Short.
+-    this-object:dateTimePickerDatePovPlotn:Location = new System.Drawing.Point(370, 43).
+-    this-object:dateTimePickerDatePovPlotn:Name = "dateTimePickerDatePovPlotn".
+-    this-object:dateTimePickerDatePovPlotn:Size = new System.Drawing.Size(81, 20).
+-    this-object:dateTimePickerDatePovPlotn:TabIndex = 28.
+-    /*  */
+-    /* buttonCopy */
+-    /*  */
+-    this-object:buttonCopy:Location = new System.Drawing.Point(596, 14).
+-    this-object:buttonCopy:Name = "buttonCopy".
+-    this-object:buttonCopy:Size = new System.Drawing.Size(75, 23).
+-    this-object:buttonCopy:TabIndex = 32.
+-    this-object:buttonCopy:Text = "Копировать".
+-    this-object:buttonCopy:UseCompatibleTextRendering = true.
+-    this-object:buttonCopy:UseVisualStyleBackColor = true.
+-    this-object:buttonCopy:Click:Subscribe(this-object:buttonCopy_Click).
+-    /*  */
+-    /* label38 */
+-    /*  */
+-    this-object:label38:Location = new System.Drawing.Point(455, 42).
+-    this-object:label38:Name = "label38".
+-    this-object:label38:Size = new System.Drawing.Size(134, 20).
+-    this-object:label38:TabIndex = 33.
+-    this-object:label38:Text = "Паспорт ср. изм. №:".
+-    this-object:label38:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label38:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxPassportPlotn */
+-    /*  */
+-    this-object:maskedTextBoxPassportPlotn:Location = new System.Drawing.Point(589, 42).
+-    this-object:maskedTextBoxPassportPlotn:Name = "maskedTextBoxPassportPlotn".
+-    this-object:maskedTextBoxPassportPlotn:Size = new System.Drawing.Size(81, 20).
+-    this-object:maskedTextBoxPassportPlotn:TabIndex = 29.
+-    /*  */
+-    /* label37 */
+-    /*  */
+-    this-object:label37:Location = new System.Drawing.Point(286, 43).
+-    this-object:label37:Name = "label37".
+-    this-object:label37:Size = new System.Drawing.Size(80, 20).
+-    this-object:label37:TabIndex = 34.
+-    this-object:label37:Text = "Дата поверки:".
+-    this-object:label37:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label37:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label36 */
+-    /*  */
+-    this-object:label36:Location = new System.Drawing.Point(9, 43).
+-    this-object:label36:Name = "label36".
+-    this-object:label36:Size = new System.Drawing.Size(42, 20).
+-    this-object:label36:TabIndex = 35.
+-    this-object:label36:Text = "Номер:".
+-    this-object:label36:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label36:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxNumPlot */
+-    /*  */
+-    this-object:maskedTextBoxNumPlot:Location = new System.Drawing.Point(51, 43).
+-    this-object:maskedTextBoxNumPlot:Name = "maskedTextBoxNumPlot".
+-    this-object:maskedTextBoxNumPlot:Size = new System.Drawing.Size(229, 20).
+-    this-object:maskedTextBoxNumPlot:TabIndex = 27.
+-    /*  */
+-    /* buttonPlSi */
+-    /*  */
+-    this-object:buttonPlSi:Location = new System.Drawing.Point(179, 16).
+-    this-object:buttonPlSi:Name = "buttonPlSi".
+-    this-object:buttonPlSi:Size = new System.Drawing.Size(57, 23).
+-    this-object:buttonPlSi:TabIndex = 26.
+-    this-object:buttonPlSi:Text = "Выбор".
+-    this-object:buttonPlSi:UseCompatibleTextRendering = true.
+-    this-object:buttonPlSi:UseVisualStyleBackColor = true.
+-    this-object:buttonPlSi:Click:Subscribe(this-object:buttonPlSi_Click).
+-    /*  */
+-    /* maskedTextBoxPlaceSi */
+-    /*  */
+-    this-object:maskedTextBoxPlaceSi:ForeColor = System.Drawing.Color:Red.
+-    this-object:maskedTextBoxPlaceSi:Location = new System.Drawing.Point(136, 17).
+-    this-object:maskedTextBoxPlaceSi:Name = "maskedTextBoxPlaceSi".
+-    this-object:maskedTextBoxPlaceSi:Size = new System.Drawing.Size(37, 20).
+-    this-object:maskedTextBoxPlaceSi:TabIndex = 25.
+-    this-object:maskedTextBoxPlaceSi:Leave:Subscribe(this-object:maskedTextBoxPlaceSiHndler).
+-    /*  */
+-    /* label26 */
+-    /*  */
+-    this-object:label26:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:label26:ForeColor = System.Drawing.SystemColors:ControlText.
+-    this-object:label26:Location = new System.Drawing.Point(9, 13).
+-    this-object:label26:Name = "label26".
+-    this-object:label26:Size = new System.Drawing.Size(120, 27).
+-    this-object:label26:TabIndex = 36.
+-    this-object:label26:Text = "Средство измерения плотности:".
+-    this-object:label26:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label26:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label31 */
+-    /*  */
+-    this-object:label31:Location = new System.Drawing.Point(95, 9).
+-    this-object:label31:Name = "label31".
+-    this-object:label31:Size = new System.Drawing.Size(105, 20).
+-    this-object:label31:TabIndex = 45.
+-    this-object:label31:Text = "№ печати (пробы):".
+-    this-object:label31:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label31:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* TimeProb */
+-    /*  */
+-    this-object:TimeProb:CustomFormat = "".
+-    this-object:TimeProb:Format = System.Windows.Forms.DateTimePickerFormat:Time.
+-    this-object:TimeProb:Location = new System.Drawing.Point(488, 9).
+-    this-object:TimeProb:Name = "TimeProb".
+-    this-object:TimeProb:ShowUpDown = true.
+-    this-object:TimeProb:Size = new System.Drawing.Size(50, 20).
+-    this-object:TimeProb:TabIndex = 43.
+-    /*  */
+-    /* label32 */
+-    /*  */
+-    this-object:label32:Location = new System.Drawing.Point(401, 8).
+-    this-object:label32:Name = "label32".
+-    this-object:label32:Size = new System.Drawing.Size(85, 20).
+-    this-object:label32:TabIndex = 44.
+-    this-object:label32:Text = "Время отбора:".
+-    this-object:label32:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label32:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* DateTimeDateProb */
+-    /*  */
+-    this-object:DateTimeDateProb:Format = System.Windows.Forms.DateTimePickerFormat:Short.
+-    this-object:DateTimeDateProb:Location = new System.Drawing.Point(315, 9).
+-    this-object:DateTimeDateProb:Name = "DateTimeDateProb".
+-    this-object:DateTimeDateProb:Size = new System.Drawing.Size(81, 20).
+-    this-object:DateTimeDateProb:TabIndex = 41.
+-    /*  */
+-    /* label33 */
+-    /*  */
+-    this-object:label33:Location = new System.Drawing.Point(236, 9).
+-    this-object:label33:Name = "label33".
+-    this-object:label33:Size = new System.Drawing.Size(75, 20).
+-    this-object:label33:TabIndex = 43.
+-    this-object:label33:Text = "Дата отбора:".
+-    this-object:label33:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label33:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxKolProb */
+-    /*  */
+-    this-object:maskedTextBoxKolProb:Location = new System.Drawing.Point(634, 8).
+-    this-object:maskedTextBoxKolProb:Name = "maskedTextBoxKolProb".
+-    this-object:maskedTextBoxKolProb:Size = new System.Drawing.Size(36, 20).
+-    this-object:maskedTextBoxKolProb:TabIndex = 42.
+-    this-object:maskedTextBoxKolProb:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_2_2).
+-    /*  */
+-    /* label34 */
+-    /*  */
+-    this-object:label34:Location = new System.Drawing.Point(538, 8).
+-    this-object:label34:Name = "label34".
+-    this-object:label34:Size = new System.Drawing.Size(93, 20).
+-    this-object:label34:TabIndex = 42.
+-    this-object:label34:Text = "Кол-во пробы,л:".
+-    this-object:label34:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label34:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxTests */
+-    /*  */
+-    this-object:maskedTextBoxTests:Location = new System.Drawing.Point(68, 10).
+-    this-object:maskedTextBoxTests:Name = "maskedTextBoxTests".
+-    this-object:maskedTextBoxTests:Size = new System.Drawing.Size(23, 20).
+-    this-object:maskedTextBoxTests:TabIndex = 39.
+-    this-object:maskedTextBoxTests:KeyPress:Subscribe(this-object:KeyPressMaskTBInt).
+-    /*  */
+-    /* label35 */
+-    /*  */
+-    this-object:label35:Location = new System.Drawing.Point(12, 9).
+-    this-object:label35:Name = "label35".
+-    this-object:label35:Size = new System.Drawing.Size(55, 20).
+-    this-object:label35:TabIndex = 41.
+-    this-object:label35:Text = "№ пробы:".
+-    this-object:label35:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label35:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxNumPrintProb */
+-    /*  */
+-    this-object:maskedTextBoxNumPrintProb:Location = new System.Drawing.Point(202, 10).
+-    this-object:maskedTextBoxNumPrintProb:Name = "maskedTextBoxNumPrintProb".
+-    this-object:maskedTextBoxNumPrintProb:Size = new System.Drawing.Size(29, 20).
+-    this-object:maskedTextBoxNumPrintProb:TabIndex = 40.
+-    /*  */
+-    /* groupBox6 */
+-    /*  */
+-    this-object:groupBox6:Controls:Add(this-object:maskedTextBoxNumPrintProb).
+-    this-object:groupBox6:Controls:Add(this-object:label35).
+-    this-object:groupBox6:Controls:Add(this-object:maskedTextBoxTests).
+-    this-object:groupBox6:Controls:Add(this-object:label34).
+-    this-object:groupBox6:Controls:Add(this-object:maskedTextBoxKolProb).
+-    this-object:groupBox6:Controls:Add(this-object:label33).
+-    this-object:groupBox6:Controls:Add(this-object:DateTimeDateProb).
+-    this-object:groupBox6:Controls:Add(this-object:label32).
+-    this-object:groupBox6:Controls:Add(this-object:TimeProb).
+-    this-object:groupBox6:Controls:Add(this-object:label31).
+-    this-object:groupBox6:Location = new System.Drawing.Point(10, 771).
+-    this-object:groupBox6:Name = "groupBox6".
+-    this-object:groupBox6:Size = new System.Drawing.Size(682, 33).
+-    this-object:groupBox6:TabIndex = 6.
+-    this-object:groupBox6:TabStop = false.
+-    this-object:groupBox6:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label27 */
+-    /*  */
+-    this-object:label27:Location = new System.Drawing.Point(7, 10).
+-    this-object:label27:Name = "label27".
+-    this-object:label27:Size = new System.Drawing.Size(135, 20).
+-    this-object:label27:TabIndex = 42.
+-    this-object:label27:Text = "Дата начала слива:".
+-    this-object:label27:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label27:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label28 */
+-    /*  */
+-    this-object:label28:Location = new System.Drawing.Point(8, 36).
+-    this-object:label28:Name = "label28".
+-    this-object:label28:Size = new System.Drawing.Size(135, 20).
+-    this-object:label28:TabIndex = 41.
+-    this-object:label28:Text = "Дата конца слива:".
+-    this-object:label28:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label28:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label29 */
+-    /*  */
+-    this-object:label29:Location = new System.Drawing.Point(249, 10).
+-    this-object:label29:Name = "label29".
+-    this-object:label29:Size = new System.Drawing.Size(118, 20).
+-    this-object:label29:TabIndex = 40.
+-    this-object:label29:Text = "Время начала слива:".
+-    this-object:label29:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label29:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label30 */
+-    /*  */
+-    this-object:label30:Location = new System.Drawing.Point(255, 37).
+-    this-object:label30:Name = "label30".
+-    this-object:label30:Size = new System.Drawing.Size(112, 20).
+-    this-object:label30:TabIndex = 39.
+-    this-object:label30:Text = "Время конца слива:".
+-    this-object:label30:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label30:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* dateTimePickerDateStart */
+-    /*  */
+-    this-object:dateTimePickerDateStart:Enabled = false.
+-    this-object:dateTimePickerDateStart:Format = System.Windows.Forms.DateTimePickerFormat:Short.
+-    this-object:dateTimePickerDateStart:Location = new System.Drawing.Point(150, 10).
+-    this-object:dateTimePickerDateStart:Name = "dateTimePickerDateStart".
+-    this-object:dateTimePickerDateStart:Size = new System.Drawing.Size(81, 20).
+-    this-object:dateTimePickerDateStart:TabIndex = 35.
+-    /*  */
+-    /* dateTimePickerDateEnd */
+-    /*  */
+-    this-object:dateTimePickerDateEnd:Enabled = false.
+-    this-object:dateTimePickerDateEnd:Format = System.Windows.Forms.DateTimePickerFormat:Short.
+-    this-object:dateTimePickerDateEnd:Location = new System.Drawing.Point(150, 37).
+-    this-object:dateTimePickerDateEnd:Name = "dateTimePickerDateEnd".
+-    this-object:dateTimePickerDateEnd:Size = new System.Drawing.Size(81, 20).
+-    this-object:dateTimePickerDateEnd:TabIndex = 37.
+-    /*  */
+-    /* dateTimePickerTimeStart */
+-    /*  */
+-    this-object:dateTimePickerTimeStart:CustomFormat = "".
+-    this-object:dateTimePickerTimeStart:Enabled = false.
+-    this-object:dateTimePickerTimeStart:Format = System.Windows.Forms.DateTimePickerFormat:Time.
+-    this-object:dateTimePickerTimeStart:Location = new System.Drawing.Point(373, 10).
+-    this-object:dateTimePickerTimeStart:Name = "dateTimePickerTimeStart".
+-    this-object:dateTimePickerTimeStart:ShowUpDown = true.
+-    this-object:dateTimePickerTimeStart:Size = new System.Drawing.Size(50, 20).
+-    this-object:dateTimePickerTimeStart:TabIndex = 36.
+-    /*  */
+-    /* dateTimePickerTimeEnd */
+-    /*  */
+-    this-object:dateTimePickerTimeEnd:CustomFormat = "".
+-    this-object:dateTimePickerTimeEnd:Enabled = false.
+-    this-object:dateTimePickerTimeEnd:Format = System.Windows.Forms.DateTimePickerFormat:Time.
+-    this-object:dateTimePickerTimeEnd:Location = new System.Drawing.Point(373, 37).
+-    this-object:dateTimePickerTimeEnd:Name = "dateTimePickerTimeEnd".
+-    this-object:dateTimePickerTimeEnd:ShowUpDown = true.
+-    this-object:dateTimePickerTimeEnd:Size = new System.Drawing.Size(50, 20).
+-    this-object:dateTimePickerTimeEnd:TabIndex = 38.
+-    /*  */
+-    /* groupBox5 */
+-    /*  */
+-    this-object:groupBox5:Controls:Add(this-object:dateTimePickerTimeEnd).
+-    this-object:groupBox5:Controls:Add(this-object:dateTimePickerTimeStart).
+-    this-object:groupBox5:Controls:Add(this-object:dateTimePickerDateEnd).
+-    this-object:groupBox5:Controls:Add(this-object:dateTimePickerDateStart).
+-    this-object:groupBox5:Controls:Add(this-object:label30).
+-    this-object:groupBox5:Controls:Add(this-object:label29).
+-    this-object:groupBox5:Controls:Add(this-object:label28).
+-    this-object:groupBox5:Controls:Add(this-object:label27).
+-    this-object:groupBox5:Location = new System.Drawing.Point(10, 715).
+-    this-object:groupBox5:Name = "groupBox5".
+-    this-object:groupBox5:Size = new System.Drawing.Size(588, 56).
+-    this-object:groupBox5:TabIndex = 5.
+-    this-object:groupBox5:TabStop = false.
+-    this-object:groupBox5:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* bRvsAft */
+-    /*  */
+-    this-object:bRvsAft:Location = new System.Drawing.Point(605, 748).
+-    this-object:bRvsAft:Name = "bRvsAft".
+-    this-object:bRvsAft:Size = new System.Drawing.Size(75, 23).
+-    this-object:bRvsAft:TabIndex = 44.
+-    this-object:bRvsAft:Text = "Св.после".
+-    this-object:bRvsAft:UseCompatibleTextRendering = true.
+-    this-object:bRvsAft:UseVisualStyleBackColor = true.
+-    this-object:bRvsAft:MouseClick:Subscribe(this-object:bRvsAft_MouseClick).
+-    /*  */
+-    /* bRvsBef */
+-    /*  */
+-    this-object:bRvsBef:Location = new System.Drawing.Point(605, 722).
+-    this-object:bRvsBef:Name = "bRvsBef".
+-    this-object:bRvsBef:Size = new System.Drawing.Size(75, 23).
+-    this-object:bRvsBef:TabIndex = 43.
+-    this-object:bRvsBef:Text = "Св.до".
+-    this-object:bRvsBef:UseCompatibleTextRendering = true.
+-    this-object:bRvsBef:UseVisualStyleBackColor = true.
+-    this-object:bRvsBef:MouseClick:Subscribe(this-object:bRvsBef_MouseClick).
+-    /*  */
+-    /* maskedTextBoxAccWeight */
+-    /*  */
+-    this-object:maskedTextBoxAccWeight:Location = new System.Drawing.Point(373, 35).
+-    this-object:maskedTextBoxAccWeight:Name = "maskedTextBoxAccWeight".
+-    this-object:maskedTextBoxAccWeight:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxAccWeight:TabIndex = 33.
+-    this-object:maskedTextBoxAccWeight:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_1_2).
+-    /*  */
+-    /* maskedTextBoxTankWeight */
+-    /*  */
+-    this-object:maskedTextBoxTankWeight:ForeColor = System.Drawing.Color:Maroon.
+-    this-object:maskedTextBoxTankWeight:Location = new System.Drawing.Point(373, 10).
+-    this-object:maskedTextBoxTankWeight:Name = "maskedTextBoxTankWeight".
+-    this-object:maskedTextBoxTankWeight:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxTankWeight:TabIndex = 31.
+-    this-object:maskedTextBoxTankWeight:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_5_1).
+-    /*  */
+-    /* maskedTextBoxTankVolPomi */
+-    /*  */
+-    this-object:maskedTextBoxTankVolPomi:Location = new System.Drawing.Point(150, 34).
+-    this-object:maskedTextBoxTankVolPomi:Name = "maskedTextBoxTankVolPomi".
+-    this-object:maskedTextBoxTankVolPomi:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxTankVolPomi:TabIndex = 32.
+-    this-object:maskedTextBoxTankVolPomi:KeyPress:Subscribe(this-object:KeyPressMaskTBDecimal_5_3).
+-    /*  */
+-    /* maskedTextBoxTankDensityPomi */
+-    /*  */
+-    this-object:maskedTextBoxTankDensityPomi:Location = new System.Drawing.Point(150, 9).
+-    this-object:maskedTextBoxTankDensityPomi:Name = "maskedTextBoxTankDensityPomi".
+-    this-object:maskedTextBoxTankDensityPomi:Size = new System.Drawing.Size(100, 20).
+-    this-object:maskedTextBoxTankDensityPomi:TabIndex = 30.
+-    /*  */
+-    /* label22 */
+-    /*  */
+-    this-object:label22:ForeColor = System.Drawing.SystemColors:HotTrack.
+-    this-object:label22:Location = new System.Drawing.Point(0, 34).
+-    this-object:label22:Name = "label22".
+-    this-object:label22:Size = new System.Drawing.Size(144, 20).
+-    this-object:label22:TabIndex = 38.
+-    this-object:label22:Text = "Объем топлива привед.,л:".
+-    this-object:label22:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label22:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label23 */
+-    /*  */
+-    this-object:label23:ForeColor = System.Drawing.SystemColors:HotTrack.
+-    this-object:label23:Location = new System.Drawing.Point(-10, 15).
+-    this-object:label23:Name = "label23".
+-    this-object:label23:Size = new System.Drawing.Size(155, 20).
+-    this-object:label23:TabIndex = 37.
+-    this-object:label23:Text = "Плотность приведенная,г/см3:".
+-    this-object:label23:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label23:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label24 */
+-    /*  */
+-    this-object:label24:ForeColor = System.Drawing.SystemColors:HotTrack.
+-    this-object:label24:Location = new System.Drawing.Point(266, 33).
+-    this-object:label24:Name = "label24".
+-    this-object:label24:Size = new System.Drawing.Size(101, 20).
+-    this-object:label24:TabIndex = 36.
+-    this-object:label24:Text = "Погр.изм.массы:".
+-    this-object:label24:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label24:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label25 */
+-    /*  */
+-    this-object:label25:ForeColor = System.Drawing.SystemColors:HotTrack.
+-    this-object:label25:Location = new System.Drawing.Point(256, 8).
+-    this-object:label25:Name = "label25".
+-    this-object:label25:Size = new System.Drawing.Size(111, 20).
+-    this-object:label25:TabIndex = 35.
+-    this-object:label25:Text = "Масса топлива,кг:".
+-    this-object:label25:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label25:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* buttonCalcWeight */
+-    /*  */
+-    this-object:buttonCalcWeight:Location = new System.Drawing.Point(570, 17).
+-    this-object:buttonCalcWeight:Name = "buttonCalcWeight".
+-    this-object:buttonCalcWeight:Size = new System.Drawing.Size(100, 34).
+-    this-object:buttonCalcWeight:TabIndex = 34.
+-    this-object:buttonCalcWeight:Text = "Рассчитать по замерам в АЦ".
+-    this-object:buttonCalcWeight:UseCompatibleTextRendering = true.
+-    this-object:buttonCalcWeight:UseVisualStyleBackColor = true.
+-    this-object:buttonCalcWeight:Click:Subscribe(this-object:buttonCalcWeight_Click).
+-    /*  */
+-    /* groupBox4 */
+-    /*  */
+-    this-object:groupBox4:Controls:Add(this-object:buttonCalcWeight).
+-    this-object:groupBox4:Controls:Add(this-object:label25).
+-    this-object:groupBox4:Controls:Add(this-object:label24).
+-    this-object:groupBox4:Controls:Add(this-object:label23).
+-    this-object:groupBox4:Controls:Add(this-object:label22).
+-    this-object:groupBox4:Controls:Add(this-object:maskedTextBoxTankDensityPomi).
+-    this-object:groupBox4:Controls:Add(this-object:maskedTextBoxTankVolPomi).
+-    this-object:groupBox4:Controls:Add(this-object:maskedTextBoxTankWeight).
+-    this-object:groupBox4:Controls:Add(this-object:maskedTextBoxAccWeight).
+-    this-object:groupBox4:Location = new System.Drawing.Point(10, 636).
+-    this-object:groupBox4:Name = "groupBox4".
+-    this-object:groupBox4:Size = new System.Drawing.Size(682, 61).
+-    this-object:groupBox4:TabIndex = 4.
+-    this-object:groupBox4:TabStop = false.
+-    this-object:groupBox4:UseCompatibleTextRendering = true.
+-    this-object:groupBox4:Enter:Subscribe(this-object:groupBox4_Enter).
+-    /*  */
+-    /* groupBox8 */
+-    /*  */
+-    this-object:groupBox8:Controls:Add(this-object:textBoxPlSiNameTemp).
+-    this-object:groupBox8:Controls:Add(this-object:dateTimePickerDatePovTemp).
+-    this-object:groupBox8:Controls:Add(this-object:buttonCopyPSTemp).
+-    this-object:groupBox8:Controls:Add(this-object:label40).
+-    this-object:groupBox8:Controls:Add(this-object:maskedTextBoxPassportTemp).
+-    this-object:groupBox8:Controls:Add(this-object:label41).
+-    this-object:groupBox8:Controls:Add(this-object:label42).
+-    this-object:groupBox8:Controls:Add(this-object:maskedTextBoxNumTemp).
+-    this-object:groupBox8:Controls:Add(this-object:buttonPlSiTemp).
+-    this-object:groupBox8:Controls:Add(this-object:maskedTextBoxPlaceSiTemp).
+-    this-object:groupBox8:Controls:Add(this-object:label43).
+-    this-object:groupBox8:Location = new System.Drawing.Point(10, 568).
+-    this-object:groupBox8:Name = "groupBox8".
+-    this-object:groupBox8:Size = new System.Drawing.Size(682, 70).
+-    this-object:groupBox8:TabIndex = 37.
+-    this-object:groupBox8:TabStop = false.
+-    this-object:groupBox8:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* textBoxPlSiNameTemp */
+-    /*  */
+-    this-object:textBoxPlSiNameTemp:Enabled = false.
+-    this-object:textBoxPlSiNameTemp:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Bold, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:textBoxPlSiNameTemp:Location = new System.Drawing.Point(243, 17).
+-    this-object:textBoxPlSiNameTemp:Name = "textBoxPlSiNameTemp".
+-    this-object:textBoxPlSiNameTemp:Size = new System.Drawing.Size(265, 20).
+-    this-object:textBoxPlSiNameTemp:TabIndex = 0.
+-    /*  */
+-    /* dateTimePickerDatePovTemp */
+-    /*  */
+-    this-object:dateTimePickerDatePovTemp:Format = System.Windows.Forms.DateTimePickerFormat:Short.
+-    this-object:dateTimePickerDatePovTemp:Location = new System.Drawing.Point(370, 40).
+-    this-object:dateTimePickerDatePovTemp:Name = "dateTimePickerDatePovTemp".
+-    this-object:dateTimePickerDatePovTemp:Size = new System.Drawing.Size(81, 20).
+-    this-object:dateTimePickerDatePovTemp:TabIndex = 28.
+-    /*  */
+-    /* buttonCopyPSTemp */
+-    /*  */
+-    this-object:buttonCopyPSTemp:Location = new System.Drawing.Point(596, 15).
+-    this-object:buttonCopyPSTemp:Name = "buttonCopyPSTemp".
+-    this-object:buttonCopyPSTemp:Size = new System.Drawing.Size(75, 23).
+-    this-object:buttonCopyPSTemp:TabIndex = 32.
+-    this-object:buttonCopyPSTemp:Text = "Копировать".
+-    this-object:buttonCopyPSTemp:UseCompatibleTextRendering = true.
+-    this-object:buttonCopyPSTemp:UseVisualStyleBackColor = true.
+-    this-object:buttonCopyPSTemp:Click:Subscribe(this-object:buttonCopyPSTemp_Click).
+-    /*  */
+-    /* label40 */
+-    /*  */
+-    this-object:label40:Location = new System.Drawing.Point(454, 42).
+-    this-object:label40:Name = "label40".
+-    this-object:label40:Size = new System.Drawing.Size(134, 20).
+-    this-object:label40:TabIndex = 33.
+-    this-object:label40:Text = "Паспорт ср. изм. №:".
+-    this-object:label40:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label40:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxPassportTemp */
+-    /*  */
+-    this-object:maskedTextBoxPassportTemp:Location = new System.Drawing.Point(589, 43).
+-    this-object:maskedTextBoxPassportTemp:Name = "maskedTextBoxPassportTemp".
+-    this-object:maskedTextBoxPassportTemp:Size = new System.Drawing.Size(81, 20).
+-    this-object:maskedTextBoxPassportTemp:TabIndex = 29.
+-    /*  */
+-    /* label41 */
+-    /*  */
+-    this-object:label41:Location = new System.Drawing.Point(286, 41).
+-    this-object:label41:Name = "label41".
+-    this-object:label41:Size = new System.Drawing.Size(80, 20).
+-    this-object:label41:TabIndex = 34.
+-    this-object:label41:Text = "Дата поверки:".
+-    this-object:label41:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label41:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* label42 */
+-    /*  */
+-    this-object:label42:Location = new System.Drawing.Point(9, 43).
+-    this-object:label42:Name = "label42".
+-    this-object:label42:Size = new System.Drawing.Size(42, 20).
+-    this-object:label42:TabIndex = 35.
+-    this-object:label42:Text = "Номер:".
+-    this-object:label42:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label42:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxNumTemp */
+-    /*  */
+-    this-object:maskedTextBoxNumTemp:Location = new System.Drawing.Point(51, 43).
+-    this-object:maskedTextBoxNumTemp:Name = "maskedTextBoxNumTemp".
+-    this-object:maskedTextBoxNumTemp:Size = new System.Drawing.Size(229, 20).
+-    this-object:maskedTextBoxNumTemp:TabIndex = 27.
+-    /*  */
+-    /* buttonPlSiTemp */
+-    /*  */
+-    this-object:buttonPlSiTemp:Location = new System.Drawing.Point(179, 16).
+-    this-object:buttonPlSiTemp:Name = "buttonPlSiTemp".
+-    this-object:buttonPlSiTemp:Size = new System.Drawing.Size(57, 23).
+-    this-object:buttonPlSiTemp:TabIndex = 26.
+-    this-object:buttonPlSiTemp:Text = "Выбор".
+-    this-object:buttonPlSiTemp:UseCompatibleTextRendering = true.
+-    this-object:buttonPlSiTemp:UseVisualStyleBackColor = true.
+-    this-object:buttonPlSiTemp:Click:Subscribe(this-object:buttonPlSiTemp_Click).
+-    /*  */
+-    /* maskedTextBoxPlaceSiTemp */
+-    /*  */
+-    this-object:maskedTextBoxPlaceSiTemp:ForeColor = System.Drawing.Color:Red.
+-    this-object:maskedTextBoxPlaceSiTemp:Location = new System.Drawing.Point(136, 17).
+-    this-object:maskedTextBoxPlaceSiTemp:Name = "maskedTextBoxPlaceSiTemp".
+-    this-object:maskedTextBoxPlaceSiTemp:Size = new System.Drawing.Size(37, 20).
+-    this-object:maskedTextBoxPlaceSiTemp:TabIndex = 25.
+-    this-object:maskedTextBoxPlaceSiTemp:Leave:Subscribe(this-object:maskedTextBoxPlaceSiTemp_Leave).
+-    /*  */
+-    /* label43 */
+-    /*  */
+-    this-object:label43:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:label43:ForeColor = System.Drawing.SystemColors:ControlText.
+-    this-object:label43:Location = new System.Drawing.Point(7, 12).
+-    this-object:label43:Name = "label43".
+-    this-object:label43:Size = new System.Drawing.Size(120, 27).
+-    this-object:label43:TabIndex = 36.
+-    this-object:label43:Text = "Средство измерения температуры:".
+-    this-object:label43:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:label43:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* cbSGDKK */
+-    /*  */
+-    this-object:cbSGDKK:BackColor = System.Drawing.Color:OrangeRed.
+-    this-object:cbSGDKK:Location = new System.Drawing.Point(507, 181).
+-    this-object:cbSGDKK:Name = "cbSGDKK".
+-    this-object:cbSGDKK:Padding = new System.Windows.Forms.Padding(5, 0, 0, 0).
+-    this-object:cbSGDKK:Size = new System.Drawing.Size(182, 20).
+-    this-object:cbSGDKK:TabIndex = 38.
+-    this-object:cbSGDKK:Text = "Тревожное событие СЭП".
+-    this-object:cbSGDKK:UseCompatibleTextRendering = true.
+-    this-object:cbSGDKK:UseVisualStyleBackColor = false.
+-    /*  */
+-    /* label50 */
+-    /*  */
+-    this-object:label50:Font = new System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(9), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
+-    this-object:label50:Location = new System.Drawing.Point(16, 182).
+-    this-object:label50:Name = "label50".
+-    this-object:label50:Size = new System.Drawing.Size(434, 20).
+-    this-object:label50:TabIndex = 39.
+-    this-object:label50:Text = "Идентификатор доступа (ключ) «нижнего уровня»:".
+-    this-object:label50:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* maskedTextBoxAukKey */
+-    /*  */
+-    this-object:maskedTextBoxAukKey:Location = new System.Drawing.Point(19, 200).
+-    this-object:maskedTextBoxAukKey:Name = "maskedTextBoxAukKey".
+-    this-object:maskedTextBoxAukKey:Size = new System.Drawing.Size(661, 20).
+-    this-object:maskedTextBoxAukKey:TabIndex = 40.
+-    this-object:maskedTextBoxAukKey:Leave:Subscribe(this-object:maskedTextBoxAukKey_Leave).
+-    /*  */
+-    /* buttonCalcResultRvs */
+-    /*  */
+-    this-object:buttonCalcResultRvs:Location = new System.Drawing.Point(32, 3).
+-    this-object:buttonCalcResultRvs:Name = "buttonCalcResultRvs".
+-    this-object:buttonCalcResultRvs:Size = new System.Drawing.Size(171, 22).
+-    this-object:buttonCalcResultRvs:TabIndex = 45.
+-    this-object:buttonCalcResultRvs:Text = "Результат расчета сверок".
+-    this-object:buttonCalcResultRvs:UseCompatibleTextRendering = true.
+-    this-object:buttonCalcResultRvs:UseVisualStyleBackColor = true.
+-    this-object:buttonCalcResultRvs:Click:Subscribe(this-object:buttonCalcResultRvs_Click).
+-    /*  */
+-    /* buttonCalcWeightRvs */
+-    /*  */
+-    this-object:buttonCalcWeightRvs:Location = new System.Drawing.Point(255, 3).
+-    this-object:buttonCalcWeightRvs:Name = "buttonCalcWeightRvs".
+-    this-object:buttonCalcWeightRvs:Size = new System.Drawing.Size(211, 22).
+-    this-object:buttonCalcWeightRvs:TabIndex = 46.
+-    this-object:buttonCalcWeightRvs:Text = "Рассчитать по данным сверок".
+-    this-object:buttonCalcWeightRvs:UseCompatibleTextRendering = true.
+-    this-object:buttonCalcWeightRvs:UseVisualStyleBackColor = true.
+-    this-object:buttonCalcWeightRvs:Click:Subscribe(this-object:buttonCalcWeightRvs_Click).
+-    /*  */
+-    /* groupBox9 */
+-    /*  */
+-    this-object:groupBox9:Controls:Add(this-object:buttonCalcResultRvs).
+-    this-object:groupBox9:Controls:Add(this-object:buttonCalcWeightRvs).
+-    this-object:groupBox9:Location = new System.Drawing.Point(10, 694).
+-    this-object:groupBox9:Name = "groupBox9".
+-    this-object:groupBox9:Size = new System.Drawing.Size(473, 24).
+-    this-object:groupBox9:TabIndex = 47.
+-    this-object:groupBox9:TabStop = false.
+-    this-object:groupBox9:UseCompatibleTextRendering = true.
+-    /*  */
+-    /* cbKPnoMeas */
+-    /*  */
+-    this-object:cbKPnoMeas:BackColor = System.Drawing.Color:OrangeRed.
+-    this-object:cbKPnoMeas:Location = new System.Drawing.Point(326, 181).
+-    this-object:cbKPnoMeas:Name = "cbKPnoMeas".
+-    this-object:cbKPnoMeas:Padding = new System.Windows.Forms.Padding(5, 0, 0, 0).
+-    this-object:cbKPnoMeas:Size = new System.Drawing.Size(361, 20).
+-    this-object:cbKPnoMeas:TabIndex = 48.
+-    this-object:cbKPnoMeas:Text = "Переход к комиссионному приему НП без замеров секции АЦ".
+-    this-object:cbKPnoMeas:UseCompatibleTextRendering = true.
+-    this-object:cbKPnoMeas:UseVisualStyleBackColor = false.
+-    /*  */
+-    /* buttonCalcResultAC */
+-    /*  */
+-    this-object:buttonCalcResultAC:Location = new System.Drawing.Point(510, 697).
+-    this-object:buttonCalcResultAC:Name = "buttonCalcResultAC".
+-    this-object:buttonCalcResultAC:Size = new System.Drawing.Size(171, 22).
+-    this-object:buttonCalcResultAC:TabIndex = 48.
+-    this-object:buttonCalcResultAC:Text = "Результат расчета АЦ".
+-    this-object:buttonCalcResultAC:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
+-    this-object:buttonCalcResultAC:UseCompatibleTextRendering = true.
+-    this-object:buttonCalcResultAC:UseVisualStyleBackColor = true.
+-    this-object:buttonCalcResultAC:Click:Subscribe(this-object:buttonCalcResultAC_Click).
+-    /*  */
+-    /* tanksection */
+-    /*  */
+-    this-object:AutoScaleDimensions = new System.Drawing.SizeF(Progress.Util.CastUtil:ToSingle(6), Progress.Util.CastUtil:ToSingle(13)).
+-    this-object:BackgroundImage = cast(resources:GetObject("$this.BackgroundImage"), System.Drawing.Image).
+-    this-object:BackgroundImageLayout = System.Windows.Forms.ImageLayout:Zoom.
+-    this-object:Controls:Add(this-object:buttonCalcResultAC).
+-    this-object:Controls:Add(this-object:cbKPnoMeas).
+-    this-object:Controls:Add(this-object:groupBox9).
+-    this-object:Controls:Add(this-object:bRvsAft).
+-    this-object:Controls:Add(this-object:maskedTextBoxAukKey).
+-    this-object:Controls:Add(this-object:label50).
+-    this-object:Controls:Add(this-object:bRvsBef).
+-    this-object:Controls:Add(this-object:cbSGDKK).
+-    this-object:Controls:Add(this-object:groupBox7).
+-    this-object:Controls:Add(this-object:groupBox8).
+-    this-object:Controls:Add(this-object:groupBox1).
+-    this-object:Controls:Add(this-object:groupBox2).
+-    this-object:Controls:Add(this-object:groupBox3).
+-    this-object:Controls:Add(this-object:groupBox4).
+-    this-object:Controls:Add(this-object:groupBox5).
+-    this-object:Controls:Add(this-object:groupBox6).
+-    this-object:Name = "tanksection".
+-    this-object:Size = new System.Drawing.Size(700, 805).
+-    this-object:groupBox3:ResumeLayout(false).
+-    this-object:groupBox3:PerformLayout().
+-    this-object:groupBox2:ResumeLayout(false).
+-    this-object:groupBox2:PerformLayout().
+-    this-object:groupBox1:ResumeLayout(false).
+-    this-object:groupBox1:PerformLayout().
+-    this-object:groupBox7:ResumeLayout(false).
+-    this-object:groupBox7:PerformLayout().
+-    this-object:groupBox6:ResumeLayout(false).
+-    this-object:groupBox6:PerformLayout().
+-    this-object:groupBox5:ResumeLayout(false).
+-    this-object:groupBox4:ResumeLayout(false).
+-    this-object:groupBox4:PerformLayout().
+-    this-object:groupBox8:ResumeLayout(false).
+-    this-object:groupBox8:PerformLayout().
+-    this-object:groupBox9:ResumeLayout(false).
+-    this-object:ResumeLayout(false).
+-    this-object:PerformLayout().
+-    catch e as Progress.Lang.Error:
+-      undo, throw e.
+-    end catch.
++        @VisualDesigner.FormMember (NeedsInitialize="true").
++        DEFINE VARIABLE resources AS Progress.Util.ResourceManager NO-UNDO.
++        resources = NEW Progress.Util.ResourceManager("ibs.th.str.ptrl.forms.tanksection").
++        THIS-OBJECT:groupBox3 = NEW System.Windows.Forms.GroupBox().
++        THIS-OBJECT:maskedTextBoxTPNorm = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label39 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label21 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label20 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label18 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label17 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label16 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label15 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxNaturLoss = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label14 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label13 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxTankVol = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxDiameter = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxTankDens = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxDensTemp = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxTankTemp = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxTankWater = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxABTArir = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxMouth = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:buttonPl = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:label19 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxListTank = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:groupBox2 = NEW System.Windows.Forms.GroupBox().
++        THIS-OBJECT:buttonCopySec = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:maskedTextBoxValidityCertif = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label12 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxCertifFuel = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label11 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label10 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxNormDoc = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label9 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxNumPassport = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:groupBox1 = NEW System.Windows.Forms.GroupBox().
++        THIS-OBJECT:label51 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label49 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label48 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxDocVolume = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label47 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxPressure = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:comboBoxGroupNP = NEW System.Windows.Forms.ComboBox().
++        THIS-OBJECT:label46 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label45 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxDocDensST = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label44 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxPaspDens = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:button1 = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:comboBoxPour = NEW System.Windows.Forms.ComboBox().
++        THIS-OBJECT:comboBoxShape = NEW System.Windows.Forms.ComboBox().
++        THIS-OBJECT:label8 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxAccShip = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxSecName = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label7 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label6 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label5 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label4 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label3 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label2 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label1 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxCliQnty = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxDocQnty = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxCarVol = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxTTNTemp = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxDocDens = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:groupBox7 = NEW System.Windows.Forms.GroupBox().
++        THIS-OBJECT:textBoxPlSiName = NEW System.Windows.Forms.TextBox().
++        THIS-OBJECT:dateTimePickerDatePovPlotn = NEW System.Windows.Forms.DateTimePicker().
++        THIS-OBJECT:buttonCopy = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:label38 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxPassportPlotn = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label37 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label36 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxNumPlot = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:buttonPlSi = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:maskedTextBoxPlaceSi = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label26 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label31 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:TimeProb = NEW System.Windows.Forms.DateTimePicker().
++        THIS-OBJECT:label32 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:DateTimeDateProb = NEW System.Windows.Forms.DateTimePicker().
++        THIS-OBJECT:label33 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxKolProb = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label34 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxTests = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label35 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxNumPrintProb = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:groupBox6 = NEW System.Windows.Forms.GroupBox().
++        THIS-OBJECT:label27 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label28 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label29 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label30 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:dateTimePickerDateStart = NEW System.Windows.Forms.DateTimePicker().
++        THIS-OBJECT:dateTimePickerDateEnd = NEW System.Windows.Forms.DateTimePicker().
++        THIS-OBJECT:dateTimePickerTimeStart = NEW System.Windows.Forms.DateTimePicker().
++        THIS-OBJECT:dateTimePickerTimeEnd = NEW System.Windows.Forms.DateTimePicker().
++        THIS-OBJECT:groupBox5 = NEW System.Windows.Forms.GroupBox().
++        THIS-OBJECT:bRvsAft = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:bRvsBef = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:maskedTextBoxAccWeight = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxTankWeight = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxTankVolPomi = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:maskedTextBoxTankDensityPomi = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label22 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label23 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label24 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label25 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:buttonCalcWeight = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:groupBox4 = NEW System.Windows.Forms.GroupBox().
++        THIS-OBJECT:groupBox8 = NEW System.Windows.Forms.GroupBox().
++        THIS-OBJECT:textBoxPlSiNameTemp = NEW System.Windows.Forms.TextBox().
++        THIS-OBJECT:dateTimePickerDatePovTemp = NEW System.Windows.Forms.DateTimePicker().
++        THIS-OBJECT:buttonCopyPSTemp = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:label40 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxPassportTemp = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label41 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:label42 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxNumTemp = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:buttonPlSiTemp = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:maskedTextBoxPlaceSiTemp = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:label43 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:cbSGDKK = NEW System.Windows.Forms.CheckBox().
++        THIS-OBJECT:label50 = NEW System.Windows.Forms.Label().
++        THIS-OBJECT:maskedTextBoxAukKey = NEW System.Windows.Forms.MaskedTextBox().
++        THIS-OBJECT:buttonCalcResultRvs = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:buttonCalcWeightRvs = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:groupBox9 = NEW System.Windows.Forms.GroupBox().
++        THIS-OBJECT:cbKPnoMeas = NEW System.Windows.Forms.CheckBox().
++        THIS-OBJECT:buttonCalcResultAC = NEW System.Windows.Forms.Button().
++        THIS-OBJECT:groupBox3:SuspendLayout().
++        THIS-OBJECT:groupBox2:SuspendLayout().
++        THIS-OBJECT:groupBox1:SuspendLayout().
++        THIS-OBJECT:groupBox7:SuspendLayout().
++        THIS-OBJECT:groupBox6:SuspendLayout().
++        THIS-OBJECT:groupBox5:SuspendLayout().
++        THIS-OBJECT:groupBox4:SuspendLayout().
++        THIS-OBJECT:groupBox8:SuspendLayout().
++        THIS-OBJECT:groupBox9:SuspendLayout().
++        THIS-OBJECT:SuspendLayout().
++        /*  */
++        /* groupBox3 */
++        /*  */
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:maskedTextBoxTPNorm).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:label39).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:label21).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:label20).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:label18).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:label17).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:label16).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:label15).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:maskedTextBoxNaturLoss).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:label14).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:label13).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:maskedTextBoxTankVol).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:maskedTextBoxDiameter).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:maskedTextBoxTankDens).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:maskedTextBoxDensTemp).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:maskedTextBoxTankTemp).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:maskedTextBoxTankWater).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:maskedTextBoxABTArir).
++        THIS-OBJECT:groupBox3:Controls:Add(THIS-OBJECT:maskedTextBoxMouth).
++        THIS-OBJECT:groupBox3:Location = NEW System.Drawing.Point(10, 353).
++        THIS-OBJECT:groupBox3:Name = "groupBox3".
++        THIS-OBJECT:groupBox3:Size = NEW System.Drawing.Size(682, 140).
++        THIS-OBJECT:groupBox3:TabIndex = 2.
++        THIS-OBJECT:groupBox3:TabStop = FALSE.
++        THIS-OBJECT:groupBox3:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxTPNorm */
++        /*  */
++        THIS-OBJECT:maskedTextBoxTPNorm:ForeColor = System.Drawing.Color:Maroon.
++        THIS-OBJECT:maskedTextBoxTPNorm:Location = NEW System.Drawing.Point(191, 111).
++        THIS-OBJECT:maskedTextBoxTPNorm:Name = "maskedTextBoxTPNorm".
++        THIS-OBJECT:maskedTextBoxTPNorm:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxTPNorm:TabIndex = 22.
++        /*  */
++        /* label39 */
++        /*  */
++        THIS-OBJECT:label39:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:label39:ForeColor = System.Drawing.SystemColors:ControlText.
++        THIS-OBJECT:label39:Location = NEW System.Drawing.Point(23, 63).
++        THIS-OBJECT:label39:Name = "label39".
++        THIS-OBJECT:label39:Size = NEW System.Drawing.Size(162, 20).
++        THIS-OBJECT:label39:TabIndex = 25.
++        THIS-OBJECT:label39:Text = "Плотность топлива,г/см3:".
++        THIS-OBJECT:label39:TextAlign = System.Drawing.ContentAlignment:TopRight.
++        THIS-OBJECT:label39:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label21 */
++        /*  */
++        THIS-OBJECT:label21:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:label21:ForeColor = System.Drawing.SystemColors:ControlText.
++        THIS-OBJECT:label21:Location = NEW System.Drawing.Point(297, 84).
++        THIS-OBJECT:label21:Name = "label21".
++        THIS-OBJECT:label21:Size = NEW System.Drawing.Size(117, 27).
++        THIS-OBJECT:label21:TabIndex = 26.
++        THIS-OBJECT:label21:Text = "Температура замера плотности,C:".
++        THIS-OBJECT:label21:TextAlign = System.Drawing.ContentAlignment:TopRight.
++        THIS-OBJECT:label21:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label20 */
++        /*  */
++        THIS-OBJECT:label20:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:label20:ForeColor = System.Drawing.SystemColors:ControlText.
++        THIS-OBJECT:label20:Location = NEW System.Drawing.Point(297, 57).
++        THIS-OBJECT:label20:Name = "label20".
++        THIS-OBJECT:label20:Size = NEW System.Drawing.Size(117, 26).
++        THIS-OBJECT:label20:TabIndex = 27.
++        THIS-OBJECT:label20:Text = "Температура замера объема,C:".
++        THIS-OBJECT:label20:TextAlign = System.Drawing.ContentAlignment:TopRight.
++        THIS-OBJECT:label20:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label18 */
++        /*  */
++        THIS-OBJECT:label18:Location = NEW System.Drawing.Point(297, 34).
++        THIS-OBJECT:label18:Name = "label18".
++        THIS-OBJECT:label18:Size = NEW System.Drawing.Size(117, 20).
++        THIS-OBJECT:label18:TabIndex = 29.
++        THIS-OBJECT:label18:Text = "Объем воды,л:".
++        THIS-OBJECT:label18:TextAlign = System.Drawing.ContentAlignment:TopRight.
++        THIS-OBJECT:label18:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label17 */
++        /*  */
++        THIS-OBJECT:label17:Location = NEW System.Drawing.Point(68, 109).
++        THIS-OBJECT:label17:Name = "label17".
++        THIS-OBJECT:label17:Size = NEW System.Drawing.Size(117, 27).
++        THIS-OBJECT:label17:TabIndex = 30.
++        THIS-OBJECT:label17:Text = "Тех. потери по нормам, кг:".
++        THIS-OBJECT:label17:TextAlign = System.Drawing.ContentAlignment:TopRight.
++        THIS-OBJECT:label17:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label16 */
++        /*  */
++        THIS-OBJECT:label16:Location = NEW System.Drawing.Point(68, 88).
++        THIS-OBJECT:label16:Name = "label16".
++        THIS-OBJECT:label16:Size = NEW System.Drawing.Size(117, 20).
++        THIS-OBJECT:label16:TabIndex = 31.
++        THIS-OBJECT:label16:Text = "Масса ЕУ,кг:".
++        THIS-OBJECT:label16:TextAlign = System.Drawing.ContentAlignment:TopRight.
++        THIS-OBJECT:label16:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label15 */
++        /*  */
++        THIS-OBJECT:label15:Location = NEW System.Drawing.Point(68, 38).
++        THIS-OBJECT:label15:Name = "label15".
++        THIS-OBJECT:label15:Size = NEW System.Drawing.Size(117, 20).
++        THIS-OBJECT:label15:TabIndex = 32.
++        THIS-OBJECT:label15:Text = "Объем топлива,л:".
++        THIS-OBJECT:label15:TextAlign = System.Drawing.ContentAlignment:TopRight.
++        THIS-OBJECT:label15:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxNaturLoss */
++        /*  */
++        THIS-OBJECT:maskedTextBoxNaturLoss:ForeColor = System.Drawing.Color:Maroon.
++        THIS-OBJECT:maskedTextBoxNaturLoss:Location = NEW System.Drawing.Point(191, 88).
++        THIS-OBJECT:maskedTextBoxNaturLoss:Name = "maskedTextBoxNaturLoss".
++        THIS-OBJECT:maskedTextBoxNaturLoss:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxNaturLoss:TabIndex = 20.
++        THIS-OBJECT:maskedTextBoxNaturLoss:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_5_3).
++        /*  */
++        /* label14 */
++        /*  */
++        THIS-OBJECT:label14:Location = NEW System.Drawing.Point(297, 9).
++        THIS-OBJECT:label14:Name = "label14".
++        THIS-OBJECT:label14:Size = NEW System.Drawing.Size(117, 20).
++        THIS-OBJECT:label14:TabIndex = 33.
++        THIS-OBJECT:label14:Text = "Объем горловины,л:".
++        THIS-OBJECT:label14:TextAlign = System.Drawing.ContentAlignment:TopRight.
++        THIS-OBJECT:label14:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label13 */
++        /*  */
++        THIS-OBJECT:label13:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:label13:ForeColor = System.Drawing.SystemColors:ControlText.
++        THIS-OBJECT:label13:Location = NEW System.Drawing.Point(6, 9).
++        THIS-OBJECT:label13:Name = "label13".
++        THIS-OBJECT:label13:Size = NEW System.Drawing.Size(179, 28).
++        THIS-OBJECT:label13:TabIndex = 34.
++        THIS-OBJECT:label13:Text = "Отклонение от тарировочной планки, мм:".
++        THIS-OBJECT:label13:TextAlign = System.Drawing.ContentAlignment:TopRight.
++        THIS-OBJECT:label13:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxTankVol */
++        /*  */
++        THIS-OBJECT:maskedTextBoxTankVol:Location = NEW System.Drawing.Point(191, 35).
++        THIS-OBJECT:maskedTextBoxTankVol:Name = "maskedTextBoxTankVol".
++        THIS-OBJECT:maskedTextBoxTankVol:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxTankVol:TabIndex = 16.
++        THIS-OBJECT:maskedTextBoxTankVol:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_5_3).
++        /*  */
++        /* maskedTextBoxDiameter */
++        /*  */
++        THIS-OBJECT:maskedTextBoxDiameter:ForeColor = System.Drawing.Color:Red.
++        THIS-OBJECT:maskedTextBoxDiameter:Location = NEW System.Drawing.Point(570, 38).
++        THIS-OBJECT:maskedTextBoxDiameter:Name = "maskedTextBoxDiameter".
++        THIS-OBJECT:maskedTextBoxDiameter:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxDiameter:TabIndex = 8.
++        THIS-OBJECT:maskedTextBoxDiameter:Visible = FALSE.
++        THIS-OBJECT:maskedTextBoxDiameter:Leave:Subscribe(THIS-OBJECT:calc-weight-vol).
++        /*  */
++        /* maskedTextBoxTankDens */
++        /*  */
++        THIS-OBJECT:maskedTextBoxTankDens:ForeColor = System.Drawing.Color:Red.
++        THIS-OBJECT:maskedTextBoxTankDens:Location = NEW System.Drawing.Point(191, 61).
++        THIS-OBJECT:maskedTextBoxTankDens:Name = "maskedTextBoxTankDens".
++        THIS-OBJECT:maskedTextBoxTankDens:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxTankDens:TabIndex = 18.
++        THIS-OBJECT:maskedTextBoxTankDens:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_1_4).
++        THIS-OBJECT:maskedTextBoxTankDens:Leave:Subscribe(THIS-OBJECT:calc-weight-vol).
++        /*  */
++        /* maskedTextBoxDensTemp */
++        /*  */
++        THIS-OBJECT:maskedTextBoxDensTemp:ForeColor = System.Drawing.Color:Red.
++        THIS-OBJECT:maskedTextBoxDensTemp:Location = NEW System.Drawing.Point(420, 87).
++        THIS-OBJECT:maskedTextBoxDensTemp:Name = "maskedTextBoxDensTemp".
++        THIS-OBJECT:maskedTextBoxDensTemp:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxDensTemp:TabIndex = 21.
++        THIS-OBJECT:maskedTextBoxDensTemp:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimalNegNum_2_1).
++        THIS-OBJECT:maskedTextBoxDensTemp:Leave:Subscribe(THIS-OBJECT:maskedTextBoxDensTemp_Leave).
++        /*  */
++        /* maskedTextBoxTankTemp */
++        /*  */
++        THIS-OBJECT:maskedTextBoxTankTemp:ForeColor = System.Drawing.Color:Red.
++        THIS-OBJECT:maskedTextBoxTankTemp:Location = NEW System.Drawing.Point(420, 61).
++        THIS-OBJECT:maskedTextBoxTankTemp:Name = "maskedTextBoxTankTemp".
++        THIS-OBJECT:maskedTextBoxTankTemp:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxTankTemp:TabIndex = 19.
++        THIS-OBJECT:maskedTextBoxTankTemp:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimalNegNum_2_1).
++        THIS-OBJECT:maskedTextBoxTankTemp:Leave:Subscribe(THIS-OBJECT:maskedTextBoxTankTemp_Leave).
++        /*  */
++        /* maskedTextBoxTankWater */
++        /*  */
++        THIS-OBJECT:maskedTextBoxTankWater:Location = NEW System.Drawing.Point(420, 33).
++        THIS-OBJECT:maskedTextBoxTankWater:Name = "maskedTextBoxTankWater".
++        THIS-OBJECT:maskedTextBoxTankWater:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxTankWater:TabIndex = 17.
++        THIS-OBJECT:maskedTextBoxTankWater:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_5_3).
++        THIS-OBJECT:maskedTextBoxTankWater:Leave:Subscribe(THIS-OBJECT:calc-weight-vol).
++        /*  */
++        /* maskedTextBoxABTArir */
++        /*  */
++        THIS-OBJECT:maskedTextBoxABTArir:ForeColor = System.Drawing.Color:Red.
++        THIS-OBJECT:maskedTextBoxABTArir:Location = NEW System.Drawing.Point(191, 9).
++        THIS-OBJECT:maskedTextBoxABTArir:Name = "maskedTextBoxABTArir".
++        THIS-OBJECT:maskedTextBoxABTArir:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxABTArir:TabIndex = 14.
++        THIS-OBJECT:maskedTextBoxABTArir:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBIntNegNum_4).
++        THIS-OBJECT:maskedTextBoxABTArir:Leave:Subscribe(THIS-OBJECT:calc-weight-vol).
++        /*  */
++        /* maskedTextBoxMouth */
++        /*  */
++        THIS-OBJECT:maskedTextBoxMouth:Location = NEW System.Drawing.Point(420, 9).
++        THIS-OBJECT:maskedTextBoxMouth:Name = "maskedTextBoxMouth".
++        THIS-OBJECT:maskedTextBoxMouth:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxMouth:TabIndex = 15.
++        THIS-OBJECT:maskedTextBoxMouth:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_5_3).
++        THIS-OBJECT:maskedTextBoxMouth:Leave:Subscribe(THIS-OBJECT:calc-weight-vol).
++        /*  */
++        /* buttonPl */
++        /*  */
++        THIS-OBJECT:buttonPl:Location = NEW System.Drawing.Point(632, 136).
++        THIS-OBJECT:buttonPl:Name = "buttonPl".
++        THIS-OBJECT:buttonPl:Size = NEW System.Drawing.Size(47, 23).
++        THIS-OBJECT:buttonPl:TabIndex = 24.
++        THIS-OBJECT:buttonPl:Text = "Выбор".
++        THIS-OBJECT:buttonPl:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:buttonPl:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:buttonPl:Click:Subscribe(THIS-OBJECT:buttonPl_Click).
++        /*  */
++        /* label19 */
++        /*  */
++        THIS-OBJECT:label19:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:label19:ForeColor = System.Drawing.SystemColors:ControlText.
++        THIS-OBJECT:label19:Location = NEW System.Drawing.Point(534, 140).
++        THIS-OBJECT:label19:Name = "label19".
++        THIS-OBJECT:label19:Size = NEW System.Drawing.Size(70, 18).
++        THIS-OBJECT:label19:TabIndex = 28.
++        THIS-OBJECT:label19:Text = "Резервуар:".
++        THIS-OBJECT:label19:TextAlign = System.Drawing.ContentAlignment:TopRight.
++        THIS-OBJECT:label19:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxListTank */
++        /*  */
++        THIS-OBJECT:maskedTextBoxListTank:Enabled = FALSE.
++        THIS-OBJECT:maskedTextBoxListTank:Location = NEW System.Drawing.Point(603, 138).
++        THIS-OBJECT:maskedTextBoxListTank:Name = "maskedTextBoxListTank".
++        THIS-OBJECT:maskedTextBoxListTank:Size = NEW System.Drawing.Size(29, 20).
++        THIS-OBJECT:maskedTextBoxListTank:TabIndex = 23.
++        THIS-OBJECT:maskedTextBoxListTank:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBIntNegNum_2).
++        /*  */
++        /* groupBox2 */
++        /*  */
++        THIS-OBJECT:groupBox2:Controls:Add(THIS-OBJECT:buttonCopySec).
++        THIS-OBJECT:groupBox2:Controls:Add(THIS-OBJECT:maskedTextBoxValidityCertif).
++        THIS-OBJECT:groupBox2:Controls:Add(THIS-OBJECT:label12).
++        THIS-OBJECT:groupBox2:Controls:Add(THIS-OBJECT:maskedTextBoxCertifFuel).
++        THIS-OBJECT:groupBox2:Controls:Add(THIS-OBJECT:label11).
++        THIS-OBJECT:groupBox2:Controls:Add(THIS-OBJECT:label10).
++        THIS-OBJECT:groupBox2:Controls:Add(THIS-OBJECT:maskedTextBoxNormDoc).
++        THIS-OBJECT:groupBox2:Location = NEW System.Drawing.Point(10, 217).
++        THIS-OBJECT:groupBox2:Name = "groupBox2".
++        THIS-OBJECT:groupBox2:Size = NEW System.Drawing.Size(682, 132).
++        THIS-OBJECT:groupBox2:TabIndex = 1.
++        THIS-OBJECT:groupBox2:TabStop = FALSE.
++        THIS-OBJECT:groupBox2:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* buttonCopySec */
++        /*  */
++        THIS-OBJECT:buttonCopySec:Location = NEW System.Drawing.Point(595, 102).
++        THIS-OBJECT:buttonCopySec:Name = "buttonCopySec".
++        THIS-OBJECT:buttonCopySec:Size = NEW System.Drawing.Size(75, 29).
++        THIS-OBJECT:buttonCopySec:TabIndex = 13.
++        THIS-OBJECT:buttonCopySec:Text = "Копировать в секции".
++        THIS-OBJECT:buttonCopySec:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:buttonCopySec:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:buttonCopySec:Click:Subscribe(THIS-OBJECT:buttonCopySec_Click).
++        /*  */
++        /* maskedTextBoxValidityCertif */
++        /*  */
++        THIS-OBJECT:maskedTextBoxValidityCertif:Location = NEW System.Drawing.Point(420, 105).
++        THIS-OBJECT:maskedTextBoxValidityCertif:Name = "maskedTextBoxValidityCertif".
++        THIS-OBJECT:maskedTextBoxValidityCertif:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxValidityCertif:TabIndex = 12.
++        /*  */
++        /* label12 */
++        /*  */
++        THIS-OBJECT:label12:Location = NEW System.Drawing.Point(8, 102).
++        THIS-OBJECT:label12:Name = "label12".
++        THIS-OBJECT:label12:Size = NEW System.Drawing.Size(406, 29).
++        THIS-OBJECT:label12:TabIndex = 14.
++        THIS-OBJECT:label12:Text = "Срок действия сертификата соответствия завода-изготовителя (на марку моторного топлива) из паспорта качества:".
++        THIS-OBJECT:label12:TextAlign = System.Drawing.ContentAlignment:MiddleLeft.
++        THIS-OBJECT:label12:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxCertifFuel */
++        /*  */
++        THIS-OBJECT:maskedTextBoxCertifFuel:Location = NEW System.Drawing.Point(7, 79).
++        THIS-OBJECT:maskedTextBoxCertifFuel:Name = "maskedTextBoxCertifFuel".
++        THIS-OBJECT:maskedTextBoxCertifFuel:Size = NEW System.Drawing.Size(663, 20).
++        THIS-OBJECT:maskedTextBoxCertifFuel:TabIndex = 11.
++        /*  */
++        /* label11 */
++        /*  */
++        THIS-OBJECT:label11:Location = NEW System.Drawing.Point(8, 59).
++        THIS-OBJECT:label11:Name = "label11".
++        THIS-OBJECT:label11:Size = NEW System.Drawing.Size(664, 20).
++        THIS-OBJECT:label11:TabIndex = 15.
++        THIS-OBJECT:label11:Text = "Сертификат соответствия завода-изготовителя (на марку моторного топлива) № :".
++        THIS-OBJECT:label11:TextAlign = System.Drawing.ContentAlignment:MiddleLeft.
++        THIS-OBJECT:label11:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label10 */
++        /*  */
++        THIS-OBJECT:label10:Location = NEW System.Drawing.Point(7, 16).
++        THIS-OBJECT:label10:Name = "label10".
++        THIS-OBJECT:label10:Size = NEW System.Drawing.Size(664, 20).
++        THIS-OBJECT:label10:TabIndex = 16.
++        THIS-OBJECT:label10:Text = "Нормативный документ завода-изготовителя (ГОСТ, ТУ на марку моторного топлива) из паспорта качества:".
++        THIS-OBJECT:label10:TextAlign = System.Drawing.ContentAlignment:MiddleLeft.
++        THIS-OBJECT:label10:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxNormDoc */
++        /*  */
++        THIS-OBJECT:maskedTextBoxNormDoc:Location = NEW System.Drawing.Point(8, 37).
++        THIS-OBJECT:maskedTextBoxNormDoc:Name = "maskedTextBoxNormDoc".
++        THIS-OBJECT:maskedTextBoxNormDoc:Size = NEW System.Drawing.Size(663, 20).
++        THIS-OBJECT:maskedTextBoxNormDoc:TabIndex = 10.
++        /*  */
++        /* label9 */
++        /*  */
++        THIS-OBJECT:label9:Location = NEW System.Drawing.Point(12, 114).
++        THIS-OBJECT:label9:Name = "label9".
++        THIS-OBJECT:label9:Size = NEW System.Drawing.Size(188, 20).
++        THIS-OBJECT:label9:TabIndex = 17.
++        THIS-OBJECT:label9:Text = "Дата и номер паспорта качества:".
++        THIS-OBJECT:label9:TextAlign = System.Drawing.ContentAlignment:MiddleLeft.
++        THIS-OBJECT:label9:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxNumPassport */
++        /*  */
++        THIS-OBJECT:maskedTextBoxNumPassport:Location = NEW System.Drawing.Point(206, 114).
++        THIS-OBJECT:maskedTextBoxNumPassport:Name = "maskedTextBoxNumPassport".
++        THIS-OBJECT:maskedTextBoxNumPassport:Size = NEW System.Drawing.Size(464, 20).
++        THIS-OBJECT:maskedTextBoxNumPassport:TabIndex = 9.
++        /*  */
++        /* groupBox1 */
++        /*  */
++        THIS-OBJECT:groupBox1:AccessibleName = "".
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label51).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label49).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:buttonPl).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label48).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxDocVolume).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label47).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxPressure).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:comboBoxGroupNP).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label19).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label46).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label45).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxDocDensST).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label44).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxPaspDens).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:button1).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:comboBoxPour).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:comboBoxShape).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label8).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxAccShip).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxSecName).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxListTank).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label9).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxNumPassport).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label7).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label6).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label5).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label4).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label3).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label2).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:label1).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxCliQnty).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxDocQnty).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxCarVol).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxTTNTemp).
++        THIS-OBJECT:groupBox1:Controls:Add(THIS-OBJECT:maskedTextBoxDocDens).
++        THIS-OBJECT:groupBox1:Location = NEW System.Drawing.Point(10, 3).
++        THIS-OBJECT:groupBox1:Name = "groupBox1".
++        THIS-OBJECT:groupBox1:Size = NEW System.Drawing.Size(682, 177).
++        THIS-OBJECT:groupBox1:TabIndex = 0.
++        THIS-OBJECT:groupBox1:TabStop = FALSE.
++        THIS-OBJECT:groupBox1:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label51 */
++        /*  */
++        THIS-OBJECT:label51:BackColor = System.Drawing.Color:Yellow.
++        THIS-OBJECT:label51:Font = NEW System.Drawing.Font("Times New Roman", Progress.Util.CastUtil:ToSingle(10), System.Drawing.FontStyle:Bold, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:label51:ForeColor = System.Drawing.Color:FromArgb(System.Convert:ToInt32(System.Convert:ToByte(192)), System.Convert:ToInt32(System.Convert:ToByte(0)), System.Convert:ToInt32(System.Convert:ToByte(0))).
++        THIS-OBJECT:label51:Location = NEW System.Drawing.Point(589, 162).
++        THIS-OBJECT:label51:Name = "label51".
++        THIS-OBJECT:label51:Size = NEW System.Drawing.Size(94, 13).
++        THIS-OBJECT:label51:TabIndex = 30.
++        THIS-OBJECT:label51:Text = "Комис. приём".
++        THIS-OBJECT:label51:TextAlign = System.Drawing.ContentAlignment:MiddleCenter.
++        THIS-OBJECT:label51:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label49 */
++        /*  */
++        THIS-OBJECT:label49:Location = NEW System.Drawing.Point(12, 161).
++        THIS-OBJECT:label49:Name = "label49".
++        THIS-OBJECT:label49:Size = NEW System.Drawing.Size(634, 14).
++        THIS-OBJECT:label49:TabIndex = 29.
++        THIS-OBJECT:label49:Text = "*Обязательным для заполнения является либо Группа нефтепродуктов, либо Давление насыщенных паров".
++        THIS-OBJECT:label49:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label48 */
++        /*  */
++        THIS-OBJECT:label48:Location = NEW System.Drawing.Point(497, 58).
++        THIS-OBJECT:label48:Name = "label48".
++        THIS-OBJECT:label48:Size = NEW System.Drawing.Size(95, 20).
++        THIS-OBJECT:label48:TabIndex = 27.
++        THIS-OBJECT:label48:Text = "Объем по док.,л:".
++        THIS-OBJECT:label48:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label48:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxDocVolume */
++        /*  */
++        THIS-OBJECT:maskedTextBoxDocVolume:Location = NEW System.Drawing.Point(596, 58).
++        THIS-OBJECT:maskedTextBoxDocVolume:Name = "maskedTextBoxDocVolume".
++        THIS-OBJECT:maskedTextBoxDocVolume:Size = NEW System.Drawing.Size(77, 20).
++        THIS-OBJECT:maskedTextBoxDocVolume:TabIndex = 26.
++        THIS-OBJECT:maskedTextBoxDocVolume:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_5_3).
++        /*  */
++        /* label47 */
++        /*  */
++        THIS-OBJECT:label47:Location = NEW System.Drawing.Point(0, 87).
++        THIS-OBJECT:label47:Name = "label47".
++        THIS-OBJECT:label47:Size = NEW System.Drawing.Size(203, 20).
++        THIS-OBJECT:label47:TabIndex = 25.
++        THIS-OBJECT:label47:Text = "Давление насыщенных паров, кПа:*".
++        THIS-OBJECT:label47:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label47:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxPressure */
++        /*  */
++        THIS-OBJECT:maskedTextBoxPressure:ForeColor = System.Drawing.SystemColors:WindowText.
++        THIS-OBJECT:maskedTextBoxPressure:Location = NEW System.Drawing.Point(206, 87).
++        THIS-OBJECT:maskedTextBoxPressure:Name = "maskedTextBoxPressure".
++        THIS-OBJECT:maskedTextBoxPressure:Size = NEW System.Drawing.Size(74, 20).
++        THIS-OBJECT:maskedTextBoxPressure:TabIndex = 24.
++        THIS-OBJECT:maskedTextBoxPressure:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_3_1).
++        THIS-OBJECT:maskedTextBoxPressure:Leave:Subscribe(THIS-OBJECT:PressureLeave).
++        /*  */
++        /* comboBoxGroupNP */
++        /*  */
++        THIS-OBJECT:comboBoxGroupNP:FormattingEnabled = TRUE.
++        @VisualDesigner.FormMember (NeedsInitialize="false", InitializeArray="true").
++        DEFINE VARIABLE arrayvar0 AS System.Object EXTENT 5 NO-UNDO.
++        arrayvar0[1] = "".
++        arrayvar0[2] = "I".
++        arrayvar0[3] = "II".
++        arrayvar0[4] = "III".
++        arrayvar0[5] = "IV".
++        THIS-OBJECT:comboBoxGroupNP:Items:AddRange(arrayvar0).
++        THIS-OBJECT:comboBoxGroupNP:Location = NEW System.Drawing.Point(104, 60).
++        THIS-OBJECT:comboBoxGroupNP:Name = "comboBoxGroupNP".
++        THIS-OBJECT:comboBoxGroupNP:Size = NEW System.Drawing.Size(81, 21).
++        THIS-OBJECT:comboBoxGroupNP:TabIndex = 23.
++        /*  */
++        /* label46 */
++        /*  */
++        THIS-OBJECT:label46:Location = NEW System.Drawing.Point(33, 60).
++        THIS-OBJECT:label46:Name = "label46".
++        THIS-OBJECT:label46:Size = NEW System.Drawing.Size(80, 20).
++        THIS-OBJECT:label46:TabIndex = 22.
++        THIS-OBJECT:label46:Text = "Группа НП:*".
++        THIS-OBJECT:label46:TextAlign = System.Drawing.ContentAlignment:MiddleLeft.
++        THIS-OBJECT:label46:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label45 */
++        /*  */
++        THIS-OBJECT:label45:Location = NEW System.Drawing.Point(191, 59).
++        THIS-OBJECT:label45:Name = "label45".
++        THIS-OBJECT:label45:Size = NEW System.Drawing.Size(234, 20).
++        THIS-OBJECT:label45:TabIndex = 21.
++        THIS-OBJECT:label45:Text = "Плотность по док. (при станд. темп.),г/см3:".
++        THIS-OBJECT:label45:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label45:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxDocDensST */
++        /*  */
++        THIS-OBJECT:maskedTextBoxDocDensST:ForeColor = System.Drawing.SystemColors:WindowText.
++        THIS-OBJECT:maskedTextBoxDocDensST:Location = NEW System.Drawing.Point(432, 59).
++        THIS-OBJECT:maskedTextBoxDocDensST:Name = "maskedTextBoxDocDensST".
++        THIS-OBJECT:maskedTextBoxDocDensST:Size = NEW System.Drawing.Size(76, 20).
++        THIS-OBJECT:maskedTextBoxDocDensST:TabIndex = 20.
++        THIS-OBJECT:maskedTextBoxDocDensST:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_1_4).
++        /*  */
++        /* label44 */
++        /*  */
++        THIS-OBJECT:label44:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:label44:Location = NEW System.Drawing.Point(241, 138).
++        THIS-OBJECT:label44:Name = "label44".
++        THIS-OBJECT:label44:Size = NEW System.Drawing.Size(238, 20).
++        THIS-OBJECT:label44:TabIndex = 19.
++        THIS-OBJECT:label44:Text = "Плотность по пасп. (при станд. темп.),г/см3:".
++        THIS-OBJECT:label44:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label44:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxPaspDens */
++        /*  */
++        THIS-OBJECT:maskedTextBoxPaspDens:ForeColor = System.Drawing.SystemColors:WindowText.
++        THIS-OBJECT:maskedTextBoxPaspDens:Location = NEW System.Drawing.Point(482, 138).
++        THIS-OBJECT:maskedTextBoxPaspDens:Name = "maskedTextBoxPaspDens".
++        THIS-OBJECT:maskedTextBoxPaspDens:Size = NEW System.Drawing.Size(58, 20).
++        THIS-OBJECT:maskedTextBoxPaspDens:TabIndex = 18.
++        THIS-OBJECT:maskedTextBoxPaspDens:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_1_4).
++        /*  */
++        /* button1 */
++        /*  */
++        THIS-OBJECT:button1:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8), System.Drawing.FontStyle:Bold, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:button1:ImageAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:button1:Location = NEW System.Drawing.Point(643, 82).
++        THIS-OBJECT:button1:Name = "button1".
++        THIS-OBJECT:button1:Size = NEW System.Drawing.Size(27, 27).
++        THIS-OBJECT:button1:TabIndex = 14.
++        THIS-OBJECT:button1:Text = "...".
++        THIS-OBJECT:button1:TextAlign = System.Drawing.ContentAlignment:TopCenter.
++        THIS-OBJECT:button1:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:button1:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:button1:Click:Subscribe(THIS-OBJECT:button1_Click).
++        /*  */
++        /* comboBoxPour */
++        /*  */
++        THIS-OBJECT:comboBoxPour:FormattingEnabled = TRUE.
++        @VisualDesigner.FormMember (NeedsInitialize="false", InitializeArray="true").
++        DEFINE VARIABLE arrayvar1 AS System.Object EXTENT 2 NO-UNDO.
++        arrayvar1[1] = "Верхний налив".
++        arrayvar1[2] = "Нижний налив".
++        THIS-OBJECT:comboBoxPour:Items:AddRange(arrayvar1).
++        THIS-OBJECT:comboBoxPour:Location = NEW System.Drawing.Point(357, 86).
++        THIS-OBJECT:comboBoxPour:Name = "comboBoxPour".
++        THIS-OBJECT:comboBoxPour:Size = NEW System.Drawing.Size(100, 21).
++        THIS-OBJECT:comboBoxPour:TabIndex = 13.
++        THIS-OBJECT:comboBoxPour:Text = "Верхний налив".
++        THIS-OBJECT:comboBoxPour:SelectedIndexChanged:Subscribe(THIS-OBJECT:comboBox2_SelectedIndexChanged).
++        /*  */
++        /* comboBoxShape */
++        /*  */
++        THIS-OBJECT:comboBoxShape:FormattingEnabled = TRUE.
++        @VisualDesigner.FormMember (NeedsInitialize="false", InitializeArray="true").
++        DEFINE VARIABLE arrayvar2 AS System.Object EXTENT 1 NO-UNDO.
++        arrayvar2[1] = "".
++        THIS-OBJECT:comboBoxShape:Items:AddRange(arrayvar2).
++        THIS-OBJECT:comboBoxShape:Location = NEW System.Drawing.Point(464, 86).
++        THIS-OBJECT:comboBoxShape:Name = "comboBoxShape".
++        THIS-OBJECT:comboBoxShape:Size = NEW System.Drawing.Size(172, 21).
++        THIS-OBJECT:comboBoxShape:TabIndex = 12.
++        THIS-OBJECT:comboBoxShape:Text = "Квадратная/прямоугольная".
++        THIS-OBJECT:comboBoxShape:SelectedIndexChanged:Subscribe(THIS-OBJECT:comboBox1_SelectedIndexChanged).
++        THIS-OBJECT:comboBoxShape:SelectedValueChanged:Subscribe(THIS-OBJECT:comboBoxShape_SelectedValueChanged).
++        /*  */
++        /* label8 */
++        /*  */
++        THIS-OBJECT:label8:Location = NEW System.Drawing.Point(496, 8).
++        THIS-OBJECT:label8:Name = "label8".
++        THIS-OBJECT:label8:Size = NEW System.Drawing.Size(96, 20).
++        THIS-OBJECT:label8:TabIndex = 0.
++        THIS-OBJECT:label8:Text = "Погр. изм. пост.:".
++        THIS-OBJECT:label8:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label8:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxAccShip */
++        /*  */
++        THIS-OBJECT:maskedTextBoxAccShip:Location = NEW System.Drawing.Point(595, 8).
++        THIS-OBJECT:maskedTextBoxAccShip:Name = "maskedTextBoxAccShip".
++        THIS-OBJECT:maskedTextBoxAccShip:Size = NEW System.Drawing.Size(77, 20).
++        THIS-OBJECT:maskedTextBoxAccShip:TabIndex = 3.
++        THIS-OBJECT:maskedTextBoxAccShip:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_1_2).
++        /*  */
++        /* maskedTextBoxSecName */
++        /*  */
++        THIS-OBJECT:maskedTextBoxSecName:Location = NEW System.Drawing.Point(104, 8).
++        THIS-OBJECT:maskedTextBoxSecName:Name = "maskedTextBoxSecName".
++        THIS-OBJECT:maskedTextBoxSecName:Size = NEW System.Drawing.Size(81, 20).
++        THIS-OBJECT:maskedTextBoxSecName:TabIndex = 1.
++        THIS-OBJECT:maskedTextBoxSecName:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBInt).
++        THIS-OBJECT:maskedTextBoxSecName:Leave:Subscribe(THIS-OBJECT:maskedTextBoxSecName_Leave).
++        /*  */
++        /* label7 */
++        /*  */
++        THIS-OBJECT:label7:Location = NEW System.Drawing.Point(7, 8).
++        THIS-OBJECT:label7:Name = "label7".
++        THIS-OBJECT:label7:Size = NEW System.Drawing.Size(96, 15).
++        THIS-OBJECT:label7:TabIndex = 4.
++        THIS-OBJECT:label7:Text = "Номер секции:".
++        THIS-OBJECT:label7:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label7:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label6 */
++        /*  */
++        THIS-OBJECT:label6:Location = NEW System.Drawing.Point(278, 86).
++        THIS-OBJECT:label6:Name = "label6".
++        THIS-OBJECT:label6:Size = NEW System.Drawing.Size(71, 20).
++        THIS-OBJECT:label6:TabIndex = 5.
++        THIS-OBJECT:label6:Text = "Горловина:".
++        THIS-OBJECT:label6:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label6:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label5 */
++        /*  */
++        THIS-OBJECT:label5:Location = NEW System.Drawing.Point(216, 8).
++        THIS-OBJECT:label5:Name = "label5".
++        THIS-OBJECT:label5:Size = NEW System.Drawing.Size(197, 20).
++        THIS-OBJECT:label5:TabIndex = 6.
++        THIS-OBJECT:label5:Text = "Температура по ТТН,C:".
++        THIS-OBJECT:label5:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label5:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label4 */
++        /*  */
++        THIS-OBJECT:label4:Location = NEW System.Drawing.Point(7, 32).
++        THIS-OBJECT:label4:Name = "label4".
++        THIS-OBJECT:label4:Size = NEW System.Drawing.Size(95, 20).
++        THIS-OBJECT:label4:TabIndex = 7.
++        THIS-OBJECT:label4:Text = "Масса по док.,кг:".
++        THIS-OBJECT:label4:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label4:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label3 */
++        /*  */
++        THIS-OBJECT:label3:Location = NEW System.Drawing.Point(496, 32).
++        THIS-OBJECT:label3:Name = "label3".
++        THIS-OBJECT:label3:Size = NEW System.Drawing.Size(95, 20).
++        THIS-OBJECT:label3:TabIndex = 8.
++        THIS-OBJECT:label3:Text = "Кол-во по док.,л:".
++        THIS-OBJECT:label3:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label3:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label2 */
++        /*  */
++        THIS-OBJECT:label2:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:label2:Location = NEW System.Drawing.Point(-7, 139).
++        THIS-OBJECT:label2:Name = "label2".
++        THIS-OBJECT:label2:Size = NEW System.Drawing.Size(200, 20).
++        THIS-OBJECT:label2:TabIndex = 9.
++        THIS-OBJECT:label2:Text = "Объем по свидетельству о поверке:".
++        THIS-OBJECT:label2:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label2:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label1 */
++        /*  */
++        THIS-OBJECT:label1:Location = NEW System.Drawing.Point(191, 32).
++        THIS-OBJECT:label1:Name = "label1".
++        THIS-OBJECT:label1:Size = NEW System.Drawing.Size(222, 20).
++        THIS-OBJECT:label1:TabIndex = 10.
++        THIS-OBJECT:label1:Text = "Плотность по док. (при раб. темп.),г/см3:".
++        THIS-OBJECT:label1:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label1:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxCliQnty */
++        /*  */
++        THIS-OBJECT:maskedTextBoxCliQnty:ForeColor = System.Drawing.SystemColors:WindowText.
++        THIS-OBJECT:maskedTextBoxCliQnty:Location = NEW System.Drawing.Point(104, 32).
++        THIS-OBJECT:maskedTextBoxCliQnty:Name = "maskedTextBoxCliQnty".
++        THIS-OBJECT:maskedTextBoxCliQnty:Size = NEW System.Drawing.Size(81, 20).
++        THIS-OBJECT:maskedTextBoxCliQnty:TabIndex = 4.
++        THIS-OBJECT:maskedTextBoxCliQnty:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_5_3).
++        /*  */
++        /* maskedTextBoxDocQnty */
++        /*  */
++        THIS-OBJECT:maskedTextBoxDocQnty:Location = NEW System.Drawing.Point(595, 32).
++        THIS-OBJECT:maskedTextBoxDocQnty:Name = "maskedTextBoxDocQnty".
++        THIS-OBJECT:maskedTextBoxDocQnty:Size = NEW System.Drawing.Size(77, 20).
++        THIS-OBJECT:maskedTextBoxDocQnty:TabIndex = 6.
++        THIS-OBJECT:maskedTextBoxDocQnty:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_5_3).
++        /*  */
++        /* maskedTextBoxCarVol */
++        /*  */
++        THIS-OBJECT:maskedTextBoxCarVol:ForeColor = System.Drawing.SystemColors:WindowText.
++        THIS-OBJECT:maskedTextBoxCarVol:Location = NEW System.Drawing.Point(191, 139).
++        THIS-OBJECT:maskedTextBoxCarVol:Name = "maskedTextBoxCarVol".
++        THIS-OBJECT:maskedTextBoxCarVol:Size = NEW System.Drawing.Size(55, 20).
++        THIS-OBJECT:maskedTextBoxCarVol:TabIndex = 7.
++        THIS-OBJECT:maskedTextBoxCarVol:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_5_3).
++        THIS-OBJECT:maskedTextBoxCarVol:Leave:Subscribe(THIS-OBJECT:calc-weight-vol).
++        /*  */
++        /* maskedTextBoxTTNTemp */
++        /*  */
++        THIS-OBJECT:maskedTextBoxTTNTemp:Location = NEW System.Drawing.Point(417, 8).
++        THIS-OBJECT:maskedTextBoxTTNTemp:Name = "maskedTextBoxTTNTemp".
++        THIS-OBJECT:maskedTextBoxTTNTemp:Size = NEW System.Drawing.Size(78, 20).
++        THIS-OBJECT:maskedTextBoxTTNTemp:TabIndex = 2.
++        THIS-OBJECT:maskedTextBoxTTNTemp:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimalNegNum_2_1).
++        /*  */
++        /* maskedTextBoxDocDens */
++        /*  */
++        THIS-OBJECT:maskedTextBoxDocDens:ForeColor = System.Drawing.SystemColors:WindowText.
++        THIS-OBJECT:maskedTextBoxDocDens:Location = NEW System.Drawing.Point(417, 32).
++        THIS-OBJECT:maskedTextBoxDocDens:Name = "maskedTextBoxDocDens".
++        THIS-OBJECT:maskedTextBoxDocDens:Size = NEW System.Drawing.Size(78, 20).
++        THIS-OBJECT:maskedTextBoxDocDens:TabIndex = 5.
++        THIS-OBJECT:maskedTextBoxDocDens:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_1_4).
++        /*  */
++        /* groupBox7 */
++        /*  */
++        THIS-OBJECT:groupBox7:Controls:Add(THIS-OBJECT:textBoxPlSiName).
++        THIS-OBJECT:groupBox7:Controls:Add(THIS-OBJECT:dateTimePickerDatePovPlotn).
++        THIS-OBJECT:groupBox7:Controls:Add(THIS-OBJECT:buttonCopy).
++        THIS-OBJECT:groupBox7:Controls:Add(THIS-OBJECT:label38).
++        THIS-OBJECT:groupBox7:Controls:Add(THIS-OBJECT:maskedTextBoxPassportPlotn).
++        THIS-OBJECT:groupBox7:Controls:Add(THIS-OBJECT:label37).
++        THIS-OBJECT:groupBox7:Controls:Add(THIS-OBJECT:label36).
++        THIS-OBJECT:groupBox7:Controls:Add(THIS-OBJECT:maskedTextBoxNumPlot).
++        THIS-OBJECT:groupBox7:Controls:Add(THIS-OBJECT:buttonPlSi).
++        THIS-OBJECT:groupBox7:Controls:Add(THIS-OBJECT:maskedTextBoxPlaceSi).
++        THIS-OBJECT:groupBox7:Controls:Add(THIS-OBJECT:label26).
++        THIS-OBJECT:groupBox7:Location = NEW System.Drawing.Point(10, 496).
++        THIS-OBJECT:groupBox7:Name = "groupBox7".
++        THIS-OBJECT:groupBox7:Size = NEW System.Drawing.Size(682, 70).
++        THIS-OBJECT:groupBox7:TabIndex = 3.
++        THIS-OBJECT:groupBox7:TabStop = FALSE.
++        THIS-OBJECT:groupBox7:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* textBoxPlSiName */
++        /*  */
++        THIS-OBJECT:textBoxPlSiName:Enabled = FALSE.
++        THIS-OBJECT:textBoxPlSiName:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Bold, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:textBoxPlSiName:Location = NEW System.Drawing.Point(243, 17).
++        THIS-OBJECT:textBoxPlSiName:Name = "textBoxPlSiName".
++        THIS-OBJECT:textBoxPlSiName:Size = NEW System.Drawing.Size(265, 20).
++        THIS-OBJECT:textBoxPlSiName:TabIndex = 0.
++        /*  */
++        /* dateTimePickerDatePovPlotn */
++        /*  */
++        THIS-OBJECT:dateTimePickerDatePovPlotn:Format = System.Windows.Forms.DateTimePickerFormat:Short.
++        THIS-OBJECT:dateTimePickerDatePovPlotn:Location = NEW System.Drawing.Point(370, 43).
++        THIS-OBJECT:dateTimePickerDatePovPlotn:Name = "dateTimePickerDatePovPlotn".
++        THIS-OBJECT:dateTimePickerDatePovPlotn:Size = NEW System.Drawing.Size(81, 20).
++        THIS-OBJECT:dateTimePickerDatePovPlotn:TabIndex = 28.
++        /*  */
++        /* buttonCopy */
++        /*  */
++        THIS-OBJECT:buttonCopy:Location = NEW System.Drawing.Point(596, 14).
++        THIS-OBJECT:buttonCopy:Name = "buttonCopy".
++        THIS-OBJECT:buttonCopy:Size = NEW System.Drawing.Size(75, 23).
++        THIS-OBJECT:buttonCopy:TabIndex = 32.
++        THIS-OBJECT:buttonCopy:Text = "Копировать".
++        THIS-OBJECT:buttonCopy:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:buttonCopy:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:buttonCopy:Click:Subscribe(THIS-OBJECT:buttonCopy_Click).
++        /*  */
++        /* label38 */
++        /*  */
++        THIS-OBJECT:label38:Location = NEW System.Drawing.Point(455, 42).
++        THIS-OBJECT:label38:Name = "label38".
++        THIS-OBJECT:label38:Size = NEW System.Drawing.Size(134, 20).
++        THIS-OBJECT:label38:TabIndex = 33.
++        THIS-OBJECT:label38:Text = "Паспорт ср. изм. №:".
++        THIS-OBJECT:label38:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label38:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxPassportPlotn */
++        /*  */
++        THIS-OBJECT:maskedTextBoxPassportPlotn:Location = NEW System.Drawing.Point(589, 42).
++        THIS-OBJECT:maskedTextBoxPassportPlotn:Name = "maskedTextBoxPassportPlotn".
++        THIS-OBJECT:maskedTextBoxPassportPlotn:Size = NEW System.Drawing.Size(81, 20).
++        THIS-OBJECT:maskedTextBoxPassportPlotn:TabIndex = 29.
++        /*  */
++        /* label37 */
++        /*  */
++        THIS-OBJECT:label37:Location = NEW System.Drawing.Point(286, 43).
++        THIS-OBJECT:label37:Name = "label37".
++        THIS-OBJECT:label37:Size = NEW System.Drawing.Size(80, 20).
++        THIS-OBJECT:label37:TabIndex = 34.
++        THIS-OBJECT:label37:Text = "Дата поверки:".
++        THIS-OBJECT:label37:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label37:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label36 */
++        /*  */
++        THIS-OBJECT:label36:Location = NEW System.Drawing.Point(9, 43).
++        THIS-OBJECT:label36:Name = "label36".
++        THIS-OBJECT:label36:Size = NEW System.Drawing.Size(42, 20).
++        THIS-OBJECT:label36:TabIndex = 35.
++        THIS-OBJECT:label36:Text = "Номер:".
++        THIS-OBJECT:label36:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label36:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxNumPlot */
++        /*  */
++        THIS-OBJECT:maskedTextBoxNumPlot:Location = NEW System.Drawing.Point(51, 43).
++        THIS-OBJECT:maskedTextBoxNumPlot:Name = "maskedTextBoxNumPlot".
++        THIS-OBJECT:maskedTextBoxNumPlot:Size = NEW System.Drawing.Size(229, 20).
++        THIS-OBJECT:maskedTextBoxNumPlot:TabIndex = 27.
++        /*  */
++        /* buttonPlSi */
++        /*  */
++        THIS-OBJECT:buttonPlSi:Location = NEW System.Drawing.Point(179, 16).
++        THIS-OBJECT:buttonPlSi:Name = "buttonPlSi".
++        THIS-OBJECT:buttonPlSi:Size = NEW System.Drawing.Size(57, 23).
++        THIS-OBJECT:buttonPlSi:TabIndex = 26.
++        THIS-OBJECT:buttonPlSi:Text = "Выбор".
++        THIS-OBJECT:buttonPlSi:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:buttonPlSi:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:buttonPlSi:Click:Subscribe(THIS-OBJECT:buttonPlSi_Click).
++        /*  */
++        /* maskedTextBoxPlaceSi */
++        /*  */
++        THIS-OBJECT:maskedTextBoxPlaceSi:ForeColor = System.Drawing.Color:Red.
++        THIS-OBJECT:maskedTextBoxPlaceSi:Location = NEW System.Drawing.Point(136, 17).
++        THIS-OBJECT:maskedTextBoxPlaceSi:Name = "maskedTextBoxPlaceSi".
++        THIS-OBJECT:maskedTextBoxPlaceSi:Size = NEW System.Drawing.Size(37, 20).
++        THIS-OBJECT:maskedTextBoxPlaceSi:TabIndex = 25.
++        THIS-OBJECT:maskedTextBoxPlaceSi:Leave:Subscribe(THIS-OBJECT:maskedTextBoxPlaceSiHndler).
++        /*  */
++        /* label26 */
++        /*  */
++        THIS-OBJECT:label26:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:label26:ForeColor = System.Drawing.SystemColors:ControlText.
++        THIS-OBJECT:label26:Location = NEW System.Drawing.Point(9, 13).
++        THIS-OBJECT:label26:Name = "label26".
++        THIS-OBJECT:label26:Size = NEW System.Drawing.Size(120, 27).
++        THIS-OBJECT:label26:TabIndex = 36.
++        THIS-OBJECT:label26:Text = "Средство измерения плотности:".
++        THIS-OBJECT:label26:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label26:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label31 */
++        /*  */
++        THIS-OBJECT:label31:Location = NEW System.Drawing.Point(95, 9).
++        THIS-OBJECT:label31:Name = "label31".
++        THIS-OBJECT:label31:Size = NEW System.Drawing.Size(105, 20).
++        THIS-OBJECT:label31:TabIndex = 45.
++        THIS-OBJECT:label31:Text = "№ печати (пробы):".
++        THIS-OBJECT:label31:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label31:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* TimeProb */
++        /*  */
++        THIS-OBJECT:TimeProb:CustomFormat = "".
++        THIS-OBJECT:TimeProb:Format = System.Windows.Forms.DateTimePickerFormat:Time.
++        THIS-OBJECT:TimeProb:Location = NEW System.Drawing.Point(488, 9).
++        THIS-OBJECT:TimeProb:Name = "TimeProb".
++        THIS-OBJECT:TimeProb:ShowUpDown = TRUE.
++        THIS-OBJECT:TimeProb:Size = NEW System.Drawing.Size(50, 20).
++        THIS-OBJECT:TimeProb:TabIndex = 43.
++        /*  */
++        /* label32 */
++        /*  */
++        THIS-OBJECT:label32:Location = NEW System.Drawing.Point(401, 8).
++        THIS-OBJECT:label32:Name = "label32".
++        THIS-OBJECT:label32:Size = NEW System.Drawing.Size(85, 20).
++        THIS-OBJECT:label32:TabIndex = 44.
++        THIS-OBJECT:label32:Text = "Время отбора:".
++        THIS-OBJECT:label32:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label32:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* DateTimeDateProb */
++        /*  */
++        THIS-OBJECT:DateTimeDateProb:Format = System.Windows.Forms.DateTimePickerFormat:Short.
++        THIS-OBJECT:DateTimeDateProb:Location = NEW System.Drawing.Point(315, 9).
++        THIS-OBJECT:DateTimeDateProb:Name = "DateTimeDateProb".
++        THIS-OBJECT:DateTimeDateProb:Size = NEW System.Drawing.Size(81, 20).
++        THIS-OBJECT:DateTimeDateProb:TabIndex = 41.
++        /*  */
++        /* label33 */
++        /*  */
++        THIS-OBJECT:label33:Location = NEW System.Drawing.Point(236, 9).
++        THIS-OBJECT:label33:Name = "label33".
++        THIS-OBJECT:label33:Size = NEW System.Drawing.Size(75, 20).
++        THIS-OBJECT:label33:TabIndex = 43.
++        THIS-OBJECT:label33:Text = "Дата отбора:".
++        THIS-OBJECT:label33:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label33:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxKolProb */
++        /*  */
++        THIS-OBJECT:maskedTextBoxKolProb:Location = NEW System.Drawing.Point(632, 8).
++        THIS-OBJECT:maskedTextBoxKolProb:Name = "maskedTextBoxKolProb".
++        THIS-OBJECT:maskedTextBoxKolProb:Size = NEW System.Drawing.Size(47, 20).
++        THIS-OBJECT:maskedTextBoxKolProb:TabIndex = 42.
++        THIS-OBJECT:maskedTextBoxKolProb:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_2_2).
++        /*  */
++        /* label34 */
++        /*  */
++        THIS-OBJECT:label34:Location = NEW System.Drawing.Point(538, 8).
++        THIS-OBJECT:label34:Name = "label34".
++        THIS-OBJECT:label34:Size = NEW System.Drawing.Size(90, 20).
++        THIS-OBJECT:label34:TabIndex = 42.
++        THIS-OBJECT:label34:Text = "Кол-во пробы,л:".
++        THIS-OBJECT:label34:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label34:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxTests */
++        /*  */
++        THIS-OBJECT:maskedTextBoxTests:Location = NEW System.Drawing.Point(68, 10).
++        THIS-OBJECT:maskedTextBoxTests:Name = "maskedTextBoxTests".
++        THIS-OBJECT:maskedTextBoxTests:Size = NEW System.Drawing.Size(23, 20).
++        THIS-OBJECT:maskedTextBoxTests:TabIndex = 39.
++        THIS-OBJECT:maskedTextBoxTests:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBInt).
++        /*  */
++        /* label35 */
++        /*  */
++        THIS-OBJECT:label35:Location = NEW System.Drawing.Point(12, 9).
++        THIS-OBJECT:label35:Name = "label35".
++        THIS-OBJECT:label35:Size = NEW System.Drawing.Size(55, 20).
++        THIS-OBJECT:label35:TabIndex = 41.
++        THIS-OBJECT:label35:Text = "№ пробы:".
++        THIS-OBJECT:label35:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label35:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxNumPrintProb */
++        /*  */
++        THIS-OBJECT:maskedTextBoxNumPrintProb:Location = NEW System.Drawing.Point(202, 10).
++        THIS-OBJECT:maskedTextBoxNumPrintProb:Name = "maskedTextBoxNumPrintProb".
++        THIS-OBJECT:maskedTextBoxNumPrintProb:Size = NEW System.Drawing.Size(29, 20).
++        THIS-OBJECT:maskedTextBoxNumPrintProb:TabIndex = 40.
++        /*  */
++        /* groupBox6 */
++        /*  */
++        THIS-OBJECT:groupBox6:Controls:Add(THIS-OBJECT:maskedTextBoxNumPrintProb).
++        THIS-OBJECT:groupBox6:Controls:Add(THIS-OBJECT:label35).
++        THIS-OBJECT:groupBox6:Controls:Add(THIS-OBJECT:maskedTextBoxTests).
++        THIS-OBJECT:groupBox6:Controls:Add(THIS-OBJECT:label34).
++        THIS-OBJECT:groupBox6:Controls:Add(THIS-OBJECT:maskedTextBoxKolProb).
++        THIS-OBJECT:groupBox6:Controls:Add(THIS-OBJECT:label33).
++        THIS-OBJECT:groupBox6:Controls:Add(THIS-OBJECT:DateTimeDateProb).
++        THIS-OBJECT:groupBox6:Controls:Add(THIS-OBJECT:label32).
++        THIS-OBJECT:groupBox6:Controls:Add(THIS-OBJECT:TimeProb).
++        THIS-OBJECT:groupBox6:Controls:Add(THIS-OBJECT:label31).
++        THIS-OBJECT:groupBox6:Location = NEW System.Drawing.Point(10, 771).
++        THIS-OBJECT:groupBox6:Name = "groupBox6".
++        THIS-OBJECT:groupBox6:Size = NEW System.Drawing.Size(682, 33).
++        THIS-OBJECT:groupBox6:TabIndex = 6.
++        THIS-OBJECT:groupBox6:TabStop = FALSE.
++        THIS-OBJECT:groupBox6:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label27 */
++        /*  */
++        THIS-OBJECT:label27:Location = NEW System.Drawing.Point(7, 10).
++        THIS-OBJECT:label27:Name = "label27".
++        THIS-OBJECT:label27:Size = NEW System.Drawing.Size(135, 20).
++        THIS-OBJECT:label27:TabIndex = 42.
++        THIS-OBJECT:label27:Text = "Дата начала слива:".
++        THIS-OBJECT:label27:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label27:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label28 */
++        /*  */
++        THIS-OBJECT:label28:Location = NEW System.Drawing.Point(8, 36).
++        THIS-OBJECT:label28:Name = "label28".
++        THIS-OBJECT:label28:Size = NEW System.Drawing.Size(135, 20).
++        THIS-OBJECT:label28:TabIndex = 41.
++        THIS-OBJECT:label28:Text = "Дата конца слива:".
++        THIS-OBJECT:label28:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label28:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label29 */
++        /*  */
++        THIS-OBJECT:label29:Location = NEW System.Drawing.Point(249, 10).
++        THIS-OBJECT:label29:Name = "label29".
++        THIS-OBJECT:label29:Size = NEW System.Drawing.Size(118, 20).
++        THIS-OBJECT:label29:TabIndex = 40.
++        THIS-OBJECT:label29:Text = "Время начала слива:".
++        THIS-OBJECT:label29:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label29:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label30 */
++        /*  */
++        THIS-OBJECT:label30:Location = NEW System.Drawing.Point(255, 37).
++        THIS-OBJECT:label30:Name = "label30".
++        THIS-OBJECT:label30:Size = NEW System.Drawing.Size(112, 20).
++        THIS-OBJECT:label30:TabIndex = 39.
++        THIS-OBJECT:label30:Text = "Время конца слива:".
++        THIS-OBJECT:label30:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label30:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* dateTimePickerDateStart */
++        /*  */
++        THIS-OBJECT:dateTimePickerDateStart:Enabled = FALSE.
++        THIS-OBJECT:dateTimePickerDateStart:Format = System.Windows.Forms.DateTimePickerFormat:Short.
++        THIS-OBJECT:dateTimePickerDateStart:Location = NEW System.Drawing.Point(150, 10).
++        THIS-OBJECT:dateTimePickerDateStart:Name = "dateTimePickerDateStart".
++        THIS-OBJECT:dateTimePickerDateStart:Size = NEW System.Drawing.Size(81, 20).
++        THIS-OBJECT:dateTimePickerDateStart:TabIndex = 35.
++        /*  */
++        /* dateTimePickerDateEnd */
++        /*  */
++        THIS-OBJECT:dateTimePickerDateEnd:Enabled = FALSE.
++        THIS-OBJECT:dateTimePickerDateEnd:Format = System.Windows.Forms.DateTimePickerFormat:Short.
++        THIS-OBJECT:dateTimePickerDateEnd:Location = NEW System.Drawing.Point(150, 37).
++        THIS-OBJECT:dateTimePickerDateEnd:Name = "dateTimePickerDateEnd".
++        THIS-OBJECT:dateTimePickerDateEnd:Size = NEW System.Drawing.Size(81, 20).
++        THIS-OBJECT:dateTimePickerDateEnd:TabIndex = 37.
++        /*  */
++        /* dateTimePickerTimeStart */
++        /*  */
++        THIS-OBJECT:dateTimePickerTimeStart:CustomFormat = "".
++        THIS-OBJECT:dateTimePickerTimeStart:Enabled = FALSE.
++        THIS-OBJECT:dateTimePickerTimeStart:Format = System.Windows.Forms.DateTimePickerFormat:Time.
++        THIS-OBJECT:dateTimePickerTimeStart:Location = NEW System.Drawing.Point(373, 10).
++        THIS-OBJECT:dateTimePickerTimeStart:Name = "dateTimePickerTimeStart".
++        THIS-OBJECT:dateTimePickerTimeStart:ShowUpDown = TRUE.
++        THIS-OBJECT:dateTimePickerTimeStart:Size = NEW System.Drawing.Size(50, 20).
++        THIS-OBJECT:dateTimePickerTimeStart:TabIndex = 36.
++        /*  */
++        /* dateTimePickerTimeEnd */
++        /*  */
++        THIS-OBJECT:dateTimePickerTimeEnd:CustomFormat = "".
++        THIS-OBJECT:dateTimePickerTimeEnd:Enabled = FALSE.
++        THIS-OBJECT:dateTimePickerTimeEnd:Format = System.Windows.Forms.DateTimePickerFormat:Time.
++        THIS-OBJECT:dateTimePickerTimeEnd:Location = NEW System.Drawing.Point(373, 37).
++        THIS-OBJECT:dateTimePickerTimeEnd:Name = "dateTimePickerTimeEnd".
++        THIS-OBJECT:dateTimePickerTimeEnd:ShowUpDown = TRUE.
++        THIS-OBJECT:dateTimePickerTimeEnd:Size = NEW System.Drawing.Size(50, 20).
++        THIS-OBJECT:dateTimePickerTimeEnd:TabIndex = 38.
++        /*  */
++        /* groupBox5 */
++        /*  */
++        THIS-OBJECT:groupBox5:Controls:Add(THIS-OBJECT:dateTimePickerTimeEnd).
++        THIS-OBJECT:groupBox5:Controls:Add(THIS-OBJECT:dateTimePickerTimeStart).
++        THIS-OBJECT:groupBox5:Controls:Add(THIS-OBJECT:dateTimePickerDateEnd).
++        THIS-OBJECT:groupBox5:Controls:Add(THIS-OBJECT:dateTimePickerDateStart).
++        THIS-OBJECT:groupBox5:Controls:Add(THIS-OBJECT:label30).
++        THIS-OBJECT:groupBox5:Controls:Add(THIS-OBJECT:label29).
++        THIS-OBJECT:groupBox5:Controls:Add(THIS-OBJECT:label28).
++        THIS-OBJECT:groupBox5:Controls:Add(THIS-OBJECT:label27).
++        THIS-OBJECT:groupBox5:Location = NEW System.Drawing.Point(10, 715).
++        THIS-OBJECT:groupBox5:Name = "groupBox5".
++        THIS-OBJECT:groupBox5:Size = NEW System.Drawing.Size(592, 56).
++        THIS-OBJECT:groupBox5:TabIndex = 5.
++        THIS-OBJECT:groupBox5:TabStop = FALSE.
++        THIS-OBJECT:groupBox5:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* bRvsAft */
++        /*  */
++        THIS-OBJECT:bRvsAft:Location = NEW System.Drawing.Point(605, 748).
++        THIS-OBJECT:bRvsAft:Name = "bRvsAft".
++        THIS-OBJECT:bRvsAft:Size = NEW System.Drawing.Size(75, 23).
++        THIS-OBJECT:bRvsAft:TabIndex = 44.
++        THIS-OBJECT:bRvsAft:Text = "Св.после".
++        THIS-OBJECT:bRvsAft:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:bRvsAft:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:bRvsAft:MouseClick:Subscribe(THIS-OBJECT:bRvsAft_MouseClick).
++        /*  */
++        /* bRvsBef */
++        /*  */
++        THIS-OBJECT:bRvsBef:Location = NEW System.Drawing.Point(605, 722).
++        THIS-OBJECT:bRvsBef:Name = "bRvsBef".
++        THIS-OBJECT:bRvsBef:Size = NEW System.Drawing.Size(75, 23).
++        THIS-OBJECT:bRvsBef:TabIndex = 43.
++        THIS-OBJECT:bRvsBef:Text = "Св.до".
++        THIS-OBJECT:bRvsBef:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:bRvsBef:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:bRvsBef:MouseClick:Subscribe(THIS-OBJECT:bRvsBef_MouseClick).
++        /*  */
++        /* maskedTextBoxAccWeight */
++        /*  */
++        THIS-OBJECT:maskedTextBoxAccWeight:Location = NEW System.Drawing.Point(373, 35).
++        THIS-OBJECT:maskedTextBoxAccWeight:Name = "maskedTextBoxAccWeight".
++        THIS-OBJECT:maskedTextBoxAccWeight:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxAccWeight:TabIndex = 33.
++        THIS-OBJECT:maskedTextBoxAccWeight:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_1_2).
++        /*  */
++        /* maskedTextBoxTankWeight */
++        /*  */
++        THIS-OBJECT:maskedTextBoxTankWeight:ForeColor = System.Drawing.Color:Maroon.
++        THIS-OBJECT:maskedTextBoxTankWeight:Location = NEW System.Drawing.Point(373, 10).
++        THIS-OBJECT:maskedTextBoxTankWeight:Name = "maskedTextBoxTankWeight".
++        THIS-OBJECT:maskedTextBoxTankWeight:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxTankWeight:TabIndex = 31.
++        THIS-OBJECT:maskedTextBoxTankWeight:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_5_1).
++        /*  */
++        /* maskedTextBoxTankVolPomi */
++        /*  */
++        THIS-OBJECT:maskedTextBoxTankVolPomi:Location = NEW System.Drawing.Point(150, 34).
++        THIS-OBJECT:maskedTextBoxTankVolPomi:Name = "maskedTextBoxTankVolPomi".
++        THIS-OBJECT:maskedTextBoxTankVolPomi:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxTankVolPomi:TabIndex = 32.
++        THIS-OBJECT:maskedTextBoxTankVolPomi:KeyPress:Subscribe(THIS-OBJECT:KeyPressMaskTBDecimal_5_3).
++        /*  */
++        /* maskedTextBoxTankDensityPomi */
++        /*  */
++        THIS-OBJECT:maskedTextBoxTankDensityPomi:Location = NEW System.Drawing.Point(150, 9).
++        THIS-OBJECT:maskedTextBoxTankDensityPomi:Name = "maskedTextBoxTankDensityPomi".
++        THIS-OBJECT:maskedTextBoxTankDensityPomi:Size = NEW System.Drawing.Size(100, 20).
++        THIS-OBJECT:maskedTextBoxTankDensityPomi:TabIndex = 30.
++        /*  */
++        /* label22 */
++        /*  */
++        THIS-OBJECT:label22:ForeColor = System.Drawing.SystemColors:HotTrack.
++        THIS-OBJECT:label22:Location = NEW System.Drawing.Point(0, 34).
++        THIS-OBJECT:label22:Name = "label22".
++        THIS-OBJECT:label22:Size = NEW System.Drawing.Size(144, 20).
++        THIS-OBJECT:label22:TabIndex = 38.
++        THIS-OBJECT:label22:Text = "Объем топлива привед.,л:".
++        THIS-OBJECT:label22:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label22:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label23 */
++        /*  */
++        THIS-OBJECT:label23:ForeColor = System.Drawing.SystemColors:HotTrack.
++        THIS-OBJECT:label23:Location = NEW System.Drawing.Point(-10, 10).
++        THIS-OBJECT:label23:Name = "label23".
++        THIS-OBJECT:label23:Size = NEW System.Drawing.Size(155, 25).
++        THIS-OBJECT:label23:TabIndex = 37.
++        THIS-OBJECT:label23:Text = "Плотность приведенная,г/см3:".
++        THIS-OBJECT:label23:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label23:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label24 */
++        /*  */
++        THIS-OBJECT:label24:ForeColor = System.Drawing.SystemColors:HotTrack.
++        THIS-OBJECT:label24:Location = NEW System.Drawing.Point(266, 33).
++        THIS-OBJECT:label24:Name = "label24".
++        THIS-OBJECT:label24:Size = NEW System.Drawing.Size(101, 20).
++        THIS-OBJECT:label24:TabIndex = 36.
++        THIS-OBJECT:label24:Text = "Погр.изм.массы:".
++        THIS-OBJECT:label24:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label24:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label25 */
++        /*  */
++        THIS-OBJECT:label25:ForeColor = System.Drawing.SystemColors:HotTrack.
++        THIS-OBJECT:label25:Location = NEW System.Drawing.Point(256, 8).
++        THIS-OBJECT:label25:Name = "label25".
++        THIS-OBJECT:label25:Size = NEW System.Drawing.Size(111, 20).
++        THIS-OBJECT:label25:TabIndex = 35.
++        THIS-OBJECT:label25:Text = "Масса топлива,кг:".
++        THIS-OBJECT:label25:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label25:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* buttonCalcWeight */
++        /*  */
++        THIS-OBJECT:buttonCalcWeight:Location = NEW System.Drawing.Point(570, 17).
++        THIS-OBJECT:buttonCalcWeight:Name = "buttonCalcWeight".
++        THIS-OBJECT:buttonCalcWeight:Size = NEW System.Drawing.Size(100, 34).
++        THIS-OBJECT:buttonCalcWeight:TabIndex = 34.
++        THIS-OBJECT:buttonCalcWeight:Text = "Рассчитать по замерам в АЦ".
++        THIS-OBJECT:buttonCalcWeight:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:buttonCalcWeight:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:buttonCalcWeight:Click:Subscribe(THIS-OBJECT:buttonCalcWeight_Click).
++        /*  */
++        /* groupBox4 */
++        /*  */
++        THIS-OBJECT:groupBox4:Controls:Add(THIS-OBJECT:buttonCalcWeight).
++        THIS-OBJECT:groupBox4:Controls:Add(THIS-OBJECT:label25).
++        THIS-OBJECT:groupBox4:Controls:Add(THIS-OBJECT:label24).
++        THIS-OBJECT:groupBox4:Controls:Add(THIS-OBJECT:label23).
++        THIS-OBJECT:groupBox4:Controls:Add(THIS-OBJECT:label22).
++        THIS-OBJECT:groupBox4:Controls:Add(THIS-OBJECT:maskedTextBoxTankDensityPomi).
++        THIS-OBJECT:groupBox4:Controls:Add(THIS-OBJECT:maskedTextBoxTankVolPomi).
++        THIS-OBJECT:groupBox4:Controls:Add(THIS-OBJECT:maskedTextBoxTankWeight).
++        THIS-OBJECT:groupBox4:Controls:Add(THIS-OBJECT:maskedTextBoxAccWeight).
++        THIS-OBJECT:groupBox4:Location = NEW System.Drawing.Point(10, 636).
++        THIS-OBJECT:groupBox4:Name = "groupBox4".
++        THIS-OBJECT:groupBox4:Size = NEW System.Drawing.Size(682, 61).
++        THIS-OBJECT:groupBox4:TabIndex = 4.
++        THIS-OBJECT:groupBox4:TabStop = FALSE.
++        THIS-OBJECT:groupBox4:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:groupBox4:Enter:Subscribe(THIS-OBJECT:groupBox4_Enter).
++        /*  */
++        /* groupBox8 */
++        /*  */
++        THIS-OBJECT:groupBox8:Controls:Add(THIS-OBJECT:textBoxPlSiNameTemp).
++        THIS-OBJECT:groupBox8:Controls:Add(THIS-OBJECT:dateTimePickerDatePovTemp).
++        THIS-OBJECT:groupBox8:Controls:Add(THIS-OBJECT:buttonCopyPSTemp).
++        THIS-OBJECT:groupBox8:Controls:Add(THIS-OBJECT:label40).
++        THIS-OBJECT:groupBox8:Controls:Add(THIS-OBJECT:maskedTextBoxPassportTemp).
++        THIS-OBJECT:groupBox8:Controls:Add(THIS-OBJECT:label41).
++        THIS-OBJECT:groupBox8:Controls:Add(THIS-OBJECT:label42).
++        THIS-OBJECT:groupBox8:Controls:Add(THIS-OBJECT:maskedTextBoxNumTemp).
++        THIS-OBJECT:groupBox8:Controls:Add(THIS-OBJECT:buttonPlSiTemp).
++        THIS-OBJECT:groupBox8:Controls:Add(THIS-OBJECT:maskedTextBoxPlaceSiTemp).
++        THIS-OBJECT:groupBox8:Controls:Add(THIS-OBJECT:label43).
++        THIS-OBJECT:groupBox8:Location = NEW System.Drawing.Point(10, 568).
++        THIS-OBJECT:groupBox8:Name = "groupBox8".
++        THIS-OBJECT:groupBox8:Size = NEW System.Drawing.Size(682, 70).
++        THIS-OBJECT:groupBox8:TabIndex = 37.
++        THIS-OBJECT:groupBox8:TabStop = FALSE.
++        THIS-OBJECT:groupBox8:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* textBoxPlSiNameTemp */
++        /*  */
++        THIS-OBJECT:textBoxPlSiNameTemp:Enabled = FALSE.
++        THIS-OBJECT:textBoxPlSiNameTemp:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Bold, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:textBoxPlSiNameTemp:Location = NEW System.Drawing.Point(243, 17).
++        THIS-OBJECT:textBoxPlSiNameTemp:Name = "textBoxPlSiNameTemp".
++        THIS-OBJECT:textBoxPlSiNameTemp:Size = NEW System.Drawing.Size(265, 20).
++        THIS-OBJECT:textBoxPlSiNameTemp:TabIndex = 0.
++        /*  */
++        /* dateTimePickerDatePovTemp */
++        /*  */
++        THIS-OBJECT:dateTimePickerDatePovTemp:Format = System.Windows.Forms.DateTimePickerFormat:Short.
++        THIS-OBJECT:dateTimePickerDatePovTemp:Location = NEW System.Drawing.Point(370, 40).
++        THIS-OBJECT:dateTimePickerDatePovTemp:Name = "dateTimePickerDatePovTemp".
++        THIS-OBJECT:dateTimePickerDatePovTemp:Size = NEW System.Drawing.Size(81, 20).
++        THIS-OBJECT:dateTimePickerDatePovTemp:TabIndex = 28.
++        /*  */
++        /* buttonCopyPSTemp */
++        /*  */
++        THIS-OBJECT:buttonCopyPSTemp:Location = NEW System.Drawing.Point(596, 15).
++        THIS-OBJECT:buttonCopyPSTemp:Name = "buttonCopyPSTemp".
++        THIS-OBJECT:buttonCopyPSTemp:Size = NEW System.Drawing.Size(75, 23).
++        THIS-OBJECT:buttonCopyPSTemp:TabIndex = 32.
++        THIS-OBJECT:buttonCopyPSTemp:Text = "Копировать".
++        THIS-OBJECT:buttonCopyPSTemp:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:buttonCopyPSTemp:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:buttonCopyPSTemp:Click:Subscribe(THIS-OBJECT:buttonCopyPSTemp_Click).
++        /*  */
++        /* label40 */
++        /*  */
++        THIS-OBJECT:label40:Location = NEW System.Drawing.Point(454, 42).
++        THIS-OBJECT:label40:Name = "label40".
++        THIS-OBJECT:label40:Size = NEW System.Drawing.Size(134, 20).
++        THIS-OBJECT:label40:TabIndex = 33.
++        THIS-OBJECT:label40:Text = "Паспорт ср. изм. №:".
++        THIS-OBJECT:label40:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label40:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxPassportTemp */
++        /*  */
++        THIS-OBJECT:maskedTextBoxPassportTemp:Location = NEW System.Drawing.Point(589, 43).
++        THIS-OBJECT:maskedTextBoxPassportTemp:Name = "maskedTextBoxPassportTemp".
++        THIS-OBJECT:maskedTextBoxPassportTemp:Size = NEW System.Drawing.Size(81, 20).
++        THIS-OBJECT:maskedTextBoxPassportTemp:TabIndex = 29.
++        /*  */
++        /* label41 */
++        /*  */
++        THIS-OBJECT:label41:Location = NEW System.Drawing.Point(286, 41).
++        THIS-OBJECT:label41:Name = "label41".
++        THIS-OBJECT:label41:Size = NEW System.Drawing.Size(80, 20).
++        THIS-OBJECT:label41:TabIndex = 34.
++        THIS-OBJECT:label41:Text = "Дата поверки:".
++        THIS-OBJECT:label41:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label41:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* label42 */
++        /*  */
++        THIS-OBJECT:label42:Location = NEW System.Drawing.Point(9, 43).
++        THIS-OBJECT:label42:Name = "label42".
++        THIS-OBJECT:label42:Size = NEW System.Drawing.Size(42, 20).
++        THIS-OBJECT:label42:TabIndex = 35.
++        THIS-OBJECT:label42:Text = "Номер:".
++        THIS-OBJECT:label42:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label42:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxNumTemp */
++        /*  */
++        THIS-OBJECT:maskedTextBoxNumTemp:Location = NEW System.Drawing.Point(51, 43).
++        THIS-OBJECT:maskedTextBoxNumTemp:Name = "maskedTextBoxNumTemp".
++        THIS-OBJECT:maskedTextBoxNumTemp:Size = NEW System.Drawing.Size(229, 20).
++        THIS-OBJECT:maskedTextBoxNumTemp:TabIndex = 27.
++        /*  */
++        /* buttonPlSiTemp */
++        /*  */
++        THIS-OBJECT:buttonPlSiTemp:Location = NEW System.Drawing.Point(179, 16).
++        THIS-OBJECT:buttonPlSiTemp:Name = "buttonPlSiTemp".
++        THIS-OBJECT:buttonPlSiTemp:Size = NEW System.Drawing.Size(57, 23).
++        THIS-OBJECT:buttonPlSiTemp:TabIndex = 26.
++        THIS-OBJECT:buttonPlSiTemp:Text = "Выбор".
++        THIS-OBJECT:buttonPlSiTemp:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:buttonPlSiTemp:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:buttonPlSiTemp:Click:Subscribe(THIS-OBJECT:buttonPlSiTemp_Click).
++        /*  */
++        /* maskedTextBoxPlaceSiTemp */
++        /*  */
++        THIS-OBJECT:maskedTextBoxPlaceSiTemp:ForeColor = System.Drawing.Color:Red.
++        THIS-OBJECT:maskedTextBoxPlaceSiTemp:Location = NEW System.Drawing.Point(136, 17).
++        THIS-OBJECT:maskedTextBoxPlaceSiTemp:Name = "maskedTextBoxPlaceSiTemp".
++        THIS-OBJECT:maskedTextBoxPlaceSiTemp:Size = NEW System.Drawing.Size(37, 20).
++        THIS-OBJECT:maskedTextBoxPlaceSiTemp:TabIndex = 25.
++        THIS-OBJECT:maskedTextBoxPlaceSiTemp:Leave:Subscribe(THIS-OBJECT:maskedTextBoxPlaceSiTemp_Leave).
++        /*  */
++        /* label43 */
++        /*  */
++        THIS-OBJECT:label43:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(8.25), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:label43:ForeColor = System.Drawing.SystemColors:ControlText.
++        THIS-OBJECT:label43:Location = NEW System.Drawing.Point(7, 12).
++        THIS-OBJECT:label43:Name = "label43".
++        THIS-OBJECT:label43:Size = NEW System.Drawing.Size(120, 27).
++        THIS-OBJECT:label43:TabIndex = 36.
++        THIS-OBJECT:label43:Text = "Средство измерения температуры:".
++        THIS-OBJECT:label43:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:label43:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* cbSGDKK */
++        /*  */
++        THIS-OBJECT:cbSGDKK:BackColor = System.Drawing.Color:OrangeRed.
++        THIS-OBJECT:cbSGDKK:Location = NEW System.Drawing.Point(507, 181).
++        THIS-OBJECT:cbSGDKK:Name = "cbSGDKK".
++        THIS-OBJECT:cbSGDKK:Padding = NEW System.Windows.Forms.Padding(5, 0, 0, 0).
++        THIS-OBJECT:cbSGDKK:Size = NEW System.Drawing.Size(182, 20).
++        THIS-OBJECT:cbSGDKK:TabIndex = 38.
++        THIS-OBJECT:cbSGDKK:Text = "Тревожное событие СЭП".
++        THIS-OBJECT:cbSGDKK:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:cbSGDKK:UseVisualStyleBackColor = FALSE.
++        /*  */
++        /* label50 */
++        /*  */
++        THIS-OBJECT:label50:Font = NEW System.Drawing.Font("Microsoft Sans Serif", Progress.Util.CastUtil:ToSingle(9), System.Drawing.FontStyle:Regular, System.Drawing.GraphicsUnit:Point, System.Convert:ToByte(204)).
++        THIS-OBJECT:label50:Location = NEW System.Drawing.Point(16, 182).
++        THIS-OBJECT:label50:Name = "label50".
++        THIS-OBJECT:label50:Size = NEW System.Drawing.Size(434, 20).
++        THIS-OBJECT:label50:TabIndex = 39.
++        THIS-OBJECT:label50:Text = "Идентификатор доступа (ключ) «нижнего уровня»:".
++        THIS-OBJECT:label50:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* maskedTextBoxAukKey */
++        /*  */
++        THIS-OBJECT:maskedTextBoxAukKey:Location = NEW System.Drawing.Point(19, 200).
++        THIS-OBJECT:maskedTextBoxAukKey:Name = "maskedTextBoxAukKey".
++        THIS-OBJECT:maskedTextBoxAukKey:Size = NEW System.Drawing.Size(661, 20).
++        THIS-OBJECT:maskedTextBoxAukKey:TabIndex = 40.
++        THIS-OBJECT:maskedTextBoxAukKey:Leave:Subscribe(THIS-OBJECT:maskedTextBoxAukKey_Leave).
++        /*  */
++        /* buttonCalcResultRvs */
++        /*  */
++        THIS-OBJECT:buttonCalcResultRvs:Location = NEW System.Drawing.Point(32, 3).
++        THIS-OBJECT:buttonCalcResultRvs:Name = "buttonCalcResultRvs".
++        THIS-OBJECT:buttonCalcResultRvs:Size = NEW System.Drawing.Size(171, 22).
++        THIS-OBJECT:buttonCalcResultRvs:TabIndex = 45.
++        THIS-OBJECT:buttonCalcResultRvs:Text = "Результат расчета сверок".
++        THIS-OBJECT:buttonCalcResultRvs:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:buttonCalcResultRvs:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:buttonCalcResultRvs:Click:Subscribe(THIS-OBJECT:buttonCalcResultRvs_Click).
++        /*  */
++        /* buttonCalcWeightRvs */
++        /*  */
++        THIS-OBJECT:buttonCalcWeightRvs:Location = NEW System.Drawing.Point(255, 3).
++        THIS-OBJECT:buttonCalcWeightRvs:Name = "buttonCalcWeightRvs".
++        THIS-OBJECT:buttonCalcWeightRvs:Size = NEW System.Drawing.Size(211, 22).
++        THIS-OBJECT:buttonCalcWeightRvs:TabIndex = 46.
++        THIS-OBJECT:buttonCalcWeightRvs:Text = "Рассчитать по данным сверок".
++        THIS-OBJECT:buttonCalcWeightRvs:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:buttonCalcWeightRvs:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:buttonCalcWeightRvs:Click:Subscribe(THIS-OBJECT:buttonCalcWeightRvs_Click).
++        /*  */
++        /* groupBox9 */
++        /*  */
++        THIS-OBJECT:groupBox9:Controls:Add(THIS-OBJECT:buttonCalcResultRvs).
++        THIS-OBJECT:groupBox9:Controls:Add(THIS-OBJECT:buttonCalcWeightRvs).
++        THIS-OBJECT:groupBox9:Location = NEW System.Drawing.Point(10, 694).
++        THIS-OBJECT:groupBox9:Name = "groupBox9".
++        THIS-OBJECT:groupBox9:Size = NEW System.Drawing.Size(473, 24).
++        THIS-OBJECT:groupBox9:TabIndex = 47.
++        THIS-OBJECT:groupBox9:TabStop = FALSE.
++        THIS-OBJECT:groupBox9:UseCompatibleTextRendering = TRUE.
++        /*  */
++        /* cbKPnoMeas */
++        /*  */
++        THIS-OBJECT:cbKPnoMeas:BackColor = System.Drawing.Color:OrangeRed.
++        THIS-OBJECT:cbKPnoMeas:Location = NEW System.Drawing.Point(326, 181).
++        THIS-OBJECT:cbKPnoMeas:Name = "cbKPnoMeas".
++        THIS-OBJECT:cbKPnoMeas:Padding = NEW System.Windows.Forms.Padding(5, 0, 0, 0).
++        THIS-OBJECT:cbKPnoMeas:Size = NEW System.Drawing.Size(361, 20).
++        THIS-OBJECT:cbKPnoMeas:TabIndex = 48.
++        THIS-OBJECT:cbKPnoMeas:Text = "Переход к комиссионному приему НП без замеров секции АЦ".
++        THIS-OBJECT:cbKPnoMeas:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:cbKPnoMeas:UseVisualStyleBackColor = FALSE.
++        /*  */
++        /* buttonCalcResultAC */
++        /*  */
++        THIS-OBJECT:buttonCalcResultAC:Location = NEW System.Drawing.Point(510, 697).
++        THIS-OBJECT:buttonCalcResultAC:Name = "buttonCalcResultAC".
++        THIS-OBJECT:buttonCalcResultAC:Size = NEW System.Drawing.Size(171, 22).
++        THIS-OBJECT:buttonCalcResultAC:TabIndex = 48.
++        THIS-OBJECT:buttonCalcResultAC:Text = "Результат расчета АЦ".
++        THIS-OBJECT:buttonCalcResultAC:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++        THIS-OBJECT:buttonCalcResultAC:UseCompatibleTextRendering = TRUE.
++        THIS-OBJECT:buttonCalcResultAC:UseVisualStyleBackColor = TRUE.
++        THIS-OBJECT:buttonCalcResultAC:Click:Subscribe(THIS-OBJECT:buttonCalcResultAC_Click).
++        /*  */
++        /* tanksection */
++        /*  */
++        THIS-OBJECT:AutoScaleDimensions = NEW System.Drawing.SizeF(Progress.Util.CastUtil:ToSingle(6), Progress.Util.CastUtil:ToSingle(13)).
++        THIS-OBJECT:BackgroundImage = CAST(resources:GetObject("$this.BackgroundImage"), System.Drawing.Image).
++        THIS-OBJECT:BackgroundImageLayout = System.Windows.Forms.ImageLayout:Zoom.
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:buttonCalcResultAC).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:cbKPnoMeas).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:groupBox9).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:bRvsAft).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:maskedTextBoxAukKey).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:label50).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:bRvsBef).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:cbSGDKK).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:groupBox7).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:groupBox8).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:groupBox1).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:groupBox2).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:groupBox3).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:groupBox4).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:groupBox5).
++        THIS-OBJECT:Controls:Add(THIS-OBJECT:groupBox6).
++        THIS-OBJECT:Name = "tanksection".
++        THIS-OBJECT:Size = NEW System.Drawing.Size(700, 805).
++        THIS-OBJECT:groupBox3:ResumeLayout(FALSE).
++        THIS-OBJECT:groupBox3:PerformLayout().
++        THIS-OBJECT:groupBox2:ResumeLayout(FALSE).
++        THIS-OBJECT:groupBox2:PerformLayout().
++        THIS-OBJECT:groupBox1:ResumeLayout(FALSE).
++        THIS-OBJECT:groupBox1:PerformLayout().
++        THIS-OBJECT:groupBox7:ResumeLayout(FALSE).
++        THIS-OBJECT:groupBox7:PerformLayout().
++        THIS-OBJECT:groupBox6:ResumeLayout(FALSE).
++        THIS-OBJECT:groupBox6:PerformLayout().
++        THIS-OBJECT:groupBox5:ResumeLayout(FALSE).
++        THIS-OBJECT:groupBox4:ResumeLayout(FALSE).
++        THIS-OBJECT:groupBox4:PerformLayout().
++        THIS-OBJECT:groupBox8:ResumeLayout(FALSE).
++        THIS-OBJECT:groupBox8:PerformLayout().
++        THIS-OBJECT:groupBox9:ResumeLayout(FALSE).
++        THIS-OBJECT:ResumeLayout(FALSE).
++        THIS-OBJECT:PerformLayout().
++        CATCH e AS Progress.Lang.Error:
++            UNDO, THROW e.
++        END CATCH.
+   end method.
+   
+ 

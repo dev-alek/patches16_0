@@ -1,0 +1,2934 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  062d33642ef23cfeea8154fec183645dd9976561
+refs #DEVBO-742 Доработка УПД по возвратам #ZI-142
+1. Интерфейс ГТД
+2. Загрузка из 1С информации по ГТД и стране
+3. Перенос данных о ГТД из УПД в ПН
+4. Проверки при закрытии ПН
+5. Перенос данных о ГТД в копируемые партии
+6. Интерфейс приходной накладной
+7. Выгрузка данных по накладной в 1С
+8. Отключение автоматического создания документа возврата поставщику по УПД
+9. Убрана возможность установки отсылки на кассу параметра ГТД
+10. Добавлена процедура конвертации для установки НП "обязательно указывать ГТД для товаров импортного производства"
+https://msk-exp-jira.expertek.local/browse/DEVBO-742
+https://msk-exp-jira.expertek.local/browse/ZI-142
+
+diff --git a/adm/shattr-5.w b/adm/shattr-5.w
+--- a/adm/shattr-5.w
++++ b/adm/shattr-5.w
+@@ -213,8 +213,8 @@ DEFINE VARIABLE RS-name-2cd AS CHARACTER
+      RADIO-BUTTONS 
+           "Англ. название", "name",
+ "Локальный код/код партии ", "code",
+-"Код ГТД", "GTD",
+-"Страна|Код ГТД", "alpha1|GTD",
++/*"Код ГТД", "GTD",*/
++/*"Страна|Код ГТД", "alpha1|GTD",*/
+ "PLU кассы", "PLU"
+      SIZE 92.5 BY 1 NO-UNDO.
+ 
+@@ -813,7 +813,7 @@ for each thbjattr_thbj-attr:
+   END.
+   IF v-entry = {&attr-cd-inf-send_name-2cd} THEN DO:
+     ASSIGN
+-    RS-name-2cd = thbjattr_thbj-attr.property-value-character
++    RS-name-2cd = if can-do("*gtd*",thbjattr_thbj-attr.property-value-character) then "name" else thbjattr_thbj-attr.property-value-character
+     rs-name-2cd:private-data in frame {&frame-name} = "recid=" + string(recid(thbjattr_thbj-attr))
+     .
+   END.
+diff --git a/gbl/attr-lib.p b/gbl/attr-lib.p
+--- a/gbl/attr-lib.p
++++ b/gbl/attr-lib.p
+@@ -3210,7 +3210,7 @@ 26/II-2019 не используется. Атрибуты финансовых документов перенесены в БПА
+ ,В ПН подставлять НДС из карточки товара~
+ ,Инвойс-отгузка~
+ ,Принудительное округление НДС до 2 знаков после запятой в ПН и РН~
+-,В ПН Обязательно указывать ГТД для товаров с импортным производителем~
++,В ПН Обязательно указывать ГТД для товаров импортного производства~
+ ,Запрещен приход при превышении максимальных остатков~
+ ,Помарочный учет движения алкогольной продукции~
+ ,Приход внешний топливо~
+@@ -3247,7 +3247,7 @@ 26/II-2019 не используется. Атрибуты финансовых документов перенесены в БПА
+ &scop attr-nakl_par_vat-goods_tooltip (vat-goods) По-умолчанию в ПН подставлять НДС из карточки товара
+ &scop attr-nakl_par_inv-ship_tooltip (inv-ship) Требуется заполнять поля инвойс` номер и дату отгрузки в ПН
+ &scop attr-nakl_par_round-vat-sum_tooltip   (round-vat-sum) В линии накладной округлять НДС до 2 знаков
+-&scop attr-nakl_par_gtd-to-imp-prod_tooltip   (gtd-to-imp-prod) Запрещено закрытие на факт ПН` если не указана ГТД для товара` у производителя которого стоит атрибут - Импортный производитель
++&scop attr-nakl_par_gtd-to-imp-prod_tooltip   (gtd-to-imp-prod) Запрещено закрытие на факт ПН` если не указана ГТД для` товаров импортного производства
+ &scop attr-nakl_par_exc-max-qnty_tooltip   (exc-max-qnty) Запрещено закрытие на факт ПН` если после закрытия остатки товара будут больше` чем установленные максимальные остатки на объекте
+ &scop attr-nakl_par_mark-alchol_tooltip   (mark-alchol) Помарочный учет движения алкогольной продукции
+ &scop attr-nakl_par_attr-PN_tooltip  (attr-PN) Обязательные атрибуты накладной приход внешний топливо
+diff --git a/ibs/th/bge/1crn/import/impedi-doc.cls b/ibs/th/bge/1crn/import/impedi-doc.cls
+--- a/ibs/th/bge/1crn/import/impedi-doc.cls
++++ b/ibs/th/bge/1crn/import/impedi-doc.cls
+@@ -57,10 +57,14 @@ class ibs.th.bge.1crn.import.imp{&impcla
+     define variable v-gds-gd    as class ibs.th.bge.1crn.subjects.edi-gd no-undo .
+     define variable v-objlistmark   as class ibs.th.bge.1crn.subjects.subjects no-undo . // imp:kb-gds[]
+     define variable v-marks-mark    as class ibs.th.bge.1crn.subjects.mark no-undo .
++    define variable v-obj-customs    as class ibs.th.bge.1crn.subjects.subjects no-undo .
++    define variable v-customs-custom as class ibs.th.bge.1crn.subjects.customs-decls no-undo .
+     define variable v-i-counter as integer no-undo .
+     define variable v-i-num     as integer no-undo .
+     define variable v-i-counter2 as integer no-undo .
+     define variable v-i-num2     as integer no-undo .
++    define variable v-i-counter3 as integer no-undo .
++    define variable v-i-num3     as integer no-undo .
+     
+     define variable v-stub      as integer no-undo .
+     
+@@ -88,6 +92,7 @@ class ibs.th.bge.1crn.import.imp{&impcla
+    define buffer marking-attr           for ub.marking-attr .
+    define buffer contract               for ub.contract .
+    define buffer order-doc              for ub.order-doc .
++   define buffer country                for ub.country .
+ 
+     objImp = cast (subjectObj, {&impclass}).
+ 
+@@ -430,6 +435,42 @@ class ibs.th.bge.1crn.import.imp{&impcla
+                
+             
+             end. //
++            
++            v-obj-customs = v-gds-gd:customs-decls .
++            if valid-object(v-obj-customs) 
++            then do :
++               define variable v-list-num as character no-undo. 
++               define variable v-list-country as character no-undo.
++               
++               assign
++                  v-i-counter3 = v-obj-customs:iCounter
++                  v-list-num = "" 
++                  v-list-country = ""
++                  .               
++               
++               do v-i-num3 = 1 to v-i-counter3 :
++                   v-obj-customs:Get(v-i-num3) .
++                   v-customs-custom = cast(v-obj-customs:SubjectObjCurr, ibs.th.bge.1crn.subjects.customs-decls) .                                  
++                   if v-customs-custom:num ne ?
++                   then v-list-num = if v-list-num = "" then string(v-customs-custom:num) 
++                                     else substitute("&2&1&3",{&delim-par},v-list-num,string(v-customs-custom:num)).
++                                         
++                   if v-customs-custom:country-code ne ?
++                   then do:                    
++                      find first country where country.alpha2 eq v-customs-custom:country-code
++                      no-lock no-error.
++                      if not available country
++                      then
++                         undo, throw new Progress.Lang.AppError(substitute("Нет страны с кодом &1",v-customs-custom:country-code)).
++                      v-list-country = if v-list-country = "" then string(v-customs-custom:country-code) 
++                                       else substitute("&2&1&3",{&delim-par},v-list-country,string(v-customs-custom:country-code)).                                      
++                   end.   
++               end. 
++               if v-list-num <> "" then 
++                  setattrutdlines(utd-lines.db-num, utd-lines.doc-id, utd-lines.lineNum,"cst-decl-num",v-list-num).
++               if v-list-country <> "" then     
++                  setattrutdlines(utd-lines.db-num, utd-lines.doc-id, utd-lines.lineNum,"cst-country-code",v-list-country).  
++            end.                 
+             release utd-lines.
+          end.
+       end.
+diff --git a/ibs/th/bge/1crn/import/parsesub.cls b/ibs/th/bge/1crn/import/parsesub.cls
+--- a/ibs/th/bge/1crn/import/parsesub.cls
++++ b/ibs/th/bge/1crn/import/parsesub.cls
+@@ -200,6 +200,8 @@ class ibs.th.bge.1crn.import.parsesub:
+   define variable edi-doc-gd-SubjectObj            as class edi-gd                  no-undo. // edi-doc:gds:gd
+   define variable edi-doc-mark-SubjectsObj     as class subjects                no-undo. // edi-doc:gds:gd:marks
+   define variable edi-doc-mark-SubjectObj          as class mark                    no-undo. // edi-doc:gds:gd:marks:mark
++  define variable edi-doc-customs-decls-SubjectsObj as class subjects              no-undo. // edi-doc:gds:gd:customs-decls
++  define variable edi-doc-customs-decl-SubjectObj   as class customs-decls         no-undo. // edi-doc:gds:gd:customs-decls:customs-decl
+   define variable impedi-docEventHndlrObj         as class impedi-doc              no-undo.
+ 
+   define variable mark-SubjectObj          as class mark                    no-undo. // edi-doc:gds:gd:marks:mark
+@@ -1057,7 +1059,7 @@ class ibs.th.bge.1crn.import.parsesub:
+               v-need-parse = false .
+             end.
+           end.
+-        end.
++        end.        
+         when "gds" then do :
+           // _SubjectObj[]: валидный только для коллекций, чьи теги присутствуют в импортируемом сейчас пакете;
+           v-need-parse = true . 
+@@ -1674,6 +1676,30 @@ class ibs.th.bge.1crn.import.parsesub:
+             end .
+           end .
+         end.
++        when "customs-decls" then do :          
++          v-need-parse = true .              
++          if v-need-parse and valid-object (edi-doc-gd-SubjectObj) then do: // edi-doc:gds:gd:customs-decls
++            if edi-doc-gd-SubjectObj:IsInitSubForWrite then do: 
++              edi-doc-customs-decls-SubjectsObj = new subjects ("customs-decl") .
++              GetChildrenSub (hNoderef, (level + 1), ?).
++              edi-doc-gd-SubjectObj:SetProp (edi-doc-customs-decls-SubjectsObj).
++              v-need-parse = false .
++            end .
++          end .          
++        end.
++        when "customs-decl" then do :          
++          v-need-parse = true .               
++          if v-need-parse and valid-object (edi-doc-SubjectObj) then 
++          do: // edi-doc:gds:gd:customs-decls:customs-decl
++            if edi-doc-SubjectObj:IsInitSubForWrite then 
++            do:
++              edi-doc-customs-decl-SubjectObj = new customs-decls().                
++              edi-doc-customs-decls-SubjectsObj:Add(  edi-doc-customs-decl-SubjectObj  ). 
++              GetChildrenSub (hNoderef, (level + 1), edi-doc-customs-decl-SubjectObj).
++              v-need-parse = false .
++            end .
++          end .        
++        end.
+         
+         
+         /* ----- конечный уровень
+diff --git a/ibs/th/bge/1crn/subjects/customs-decls.cls b/ibs/th/bge/1crn/subjects/customs-decls.cls
+new file mode 100644
+--- /dev/null
++++ b/ibs/th/bge/1crn/subjects/customs-decls.cls
+@@ -0,0 +1,75 @@
++/*
++
++$Revision$
++$Author$
++$Date$
++$Workfile$
++$Archive$
++
++Структура данных gds:gd:customs-decls:customs-decl в 1С
++
++Автор: Белова Марина
++Дата создания: 31/07/2026
++Author: Belova Marina
++Creation date: 31/07/2026
++
++*/
++block-level on error undo, throw.
++
++using Progress.Lang.*.
++
++
++class ibs.th.bge.1crn.subjects.customs-decls inherits ibs.th.bge.1crn.subjects.asubject:
++  define override public property vss-revision    as character no-undo init "$Revision:$":U get .
++  define override public property vss-author      as character no-undo init "$Author:$":U get.
++  define override public property vss-date        as character no-undo init "$Date:$":U get.
++  define override public property vss-workfile    as character no-undo init "$Workfile:$":U get.
++  define override public property vss-archive     as character no-undo init "$Archive:$":U get.
++   
++  define property num          as character  no-undo get. private set. // 1-1 Номер таможенной декларации 
++  define property country-code as character  no-undo get. private set. // 1-1 Код страны происхождения товара
++  
++  define override property InitTag as character no-undo init "customs-decl"
++    get.
++    
++  &scoped-define attr-str      if inValue >= "" then inValue else ""
++  &scoped-define attr-integer  if inValue >= "" then integer (inValue) else 0
++  &scoped-define attr-dec      if inValue >= "" then decimal (inValue) else 0.0
++  &scoped-define attr-date     if inValue >= "" then date-mth (inValue) else ?
++  method override protected void SetPropProtected (inTag as char, inValue as char):         
++    case inTag:
++      when "num"          then num = {&attr-str} .
++      when "country-code" then country-code = {&attr-str} .
++    end case.
++    catch exProErrors as class Progress.Lang.ProError :
++      case exProErrors:GetMessageNum(1):
++        when 18207 then undo, throw new Progress.Lang.AppError(
++          substitute("Поле <&1> содержит ошибочное значение [&2]", inTag, inValue)
++        ) .
++        otherwise undo, throw new Progress.Lang.AppError(
++          substitute("Ошибка значения для поля <&1>: &2", inTag, exProErrors:GetMessage(1))
++        ) .
++      end case .
++    end catch .
++  end method.
++  
++  method override protected void CheckData ():
++    def var v-str as char no-undo.
++    assign
++      v-str = ",num" when num = ?
++      v-str = v-str + ",country-code" when country-code = ?
++    .
++    v-str = substring(v-str, 2).
++    if v-str > "" then undo, throw new Progress.Lang.AppError(
++      substitute("Теги [&1] отсутствуют в сообщении [&2]", v-str, InitTag)
++    ) .
++  end method .
++      
++  method override protected void ClearSub():
++    assign
++      num = ?
++      country-code = ?
++    .
++  end method .   
++
++end class.
+diff --git a/ibs/th/bge/1crn/subjects/edi-gd.cls b/ibs/th/bge/1crn/subjects/edi-gd.cls
+--- a/ibs/th/bge/1crn/subjects/edi-gd.cls
++++ b/ibs/th/bge/1crn/subjects/edi-gd.cls
+@@ -45,9 +45,12 @@ class ibs.th.bge.1crn.subjects.edi-gd in
+   define property marks            as ibs.th.bge.1crn.subjects.subjects no-undo
+     get. 
+     private set.
++  define property customs-decls    as ibs.th.bge.1crn.subjects.subjects no-undo
++    get. 
++    private set.  
+     
+   constructor public edi-gd ():
+-     InitListTag = "marks".
++     InitListTag = "marks,customs-decl".
+   end constructor.
+ 
+   method private date date-mth (inValue as character):
+@@ -97,8 +100,9 @@ class ibs.th.bge.1crn.subjects.edi-gd in
+     /* вызывается для переприсваивания коллекции после каждого добавления элемента в коллекцию;
+        указатель на объект коллекции приходит с одним и тем же значением */
+      case SubsObj:InitTag:
+-       when "marks"   then marks   = SubsObj.            
+-    end case.
++       when "marks"   then marks   = SubsObj.
++       when "customs-decl" then customs-decls   = SubsObj.            
++    end case.     
+    end method.
+ 
+   method override protected void CheckData ():
+@@ -135,6 +139,7 @@ class ibs.th.bge.1crn.subjects.edi-gd in
+       cert-decl          = ""
+     .
+     if valid-object(marks)        then delete object marks .
++    if valid-object(customs-decls) then delete object customs-decls .
+   end method.
+       
+ end class.
+\ No newline at end of file
+diff --git a/ibs/th/bge/1crn/subjects/goods.cls b/ibs/th/bge/1crn/subjects/goods.cls
+--- a/ibs/th/bge/1crn/subjects/goods.cls
++++ b/ibs/th/bge/1crn/subjects/goods.cls
+@@ -70,6 +70,7 @@ class ibs.th.bge.1crn.subjects.goods inh
+   define property barcode        as subjects     no-undo get. private set.
+   define property unit-add-codes as subjects     no-undo get. private set.
+   define property weighed-product as integer     no-undo get. private set.
++  define property country-code  as character     no-undo get. private set.
+   
+   
+   define override property InitTag as character no-undo init "good"
+@@ -132,6 +133,7 @@ class ibs.th.bge.1crn.subjects.goods inh
+       when "method-flag"   then method-flag   = {&attr-str} .
+       when "production-use" then production-use = {&attr-integer} .
+       when "weighed-product" then weighed-product = {&attr-integer} .
++      when "country-code"    then country-code    = {&attr-str} .
+     end case.
+     catch exProErrors as class Progress.Lang.ProError :
+       case exProErrors:GetMessageNum(1):
+@@ -236,6 +238,7 @@ class ibs.th.bge.1crn.subjects.goods inh
+         code-AIS      = ?
+         production-use = ?
+         weighed-product = ?
++        country-code = ?
+     .   
+     if valid-object(barcode) then delete object barcode .
+     if valid-object(unit-add-codes) then delete object unit-add-codes . 
+diff --git a/ibs/th/bge/1crn/subjects/trn-gd-doc.cls b/ibs/th/bge/1crn/subjects/trn-gd-doc.cls
+--- a/ibs/th/bge/1crn/subjects/trn-gd-doc.cls
++++ b/ibs/th/bge/1crn/subjects/trn-gd-doc.cls
+@@ -474,7 +474,7 @@ class ibs.th.bge.1crn.subjects.trn-gd-do
+           write-data-element ("sum-nds", string-mth (sum-nds)).
+           write-data-element ("sum-s", string-mth (sum_ - sum-nds)).
+         end.
+-        
++                
+         writeprts(buf_doc-line.line-num).
+         Marks(buf_doc-line.line-num) .
+         
+@@ -947,7 +947,8 @@ class ibs.th.bge.1crn.subjects.trn-gd-do
+         write-data-element ("nds-code", string-mth ( round (buf_doc-line.VAT-pc , 0))).
+         write-data-element ("sum-nds", string-mth ( round ((buf_gds-dtl.price-rubl * buf_gds-dtl.fact-qnty * buf_doc-line.VAT-pc) / (100 + buf_doc-line.VAT-pc) , 2))).
+         write-data-element ("sum-s", string-mth (round (buf_doc-line.price-rubl * buf_gds-dtl.fact-qnty / (1 + (buf_doc-line.VAT-pc / 100)), 2))).
+-      
++        if v-doc-type-ERPRN = "2" 
++        then writecustoms(buf_doc-line.line-num). 
+         writeprts(buf_doc-line.line-num).
+         Marks(buf_doc-line.line-num) .
+       sw:end-element ("gd").
+@@ -1273,6 +1274,67 @@ class ibs.th.bge.1crn.subjects.trn-gd-do
+     
+   end.
+   
++  method private void writecustoms (p-line-num as integer):
++        
++    define buffer buf_gen-attr for ub.gen-attr.
++    define buffer buf1_gen-attr for ub.gen-attr.
++    define buffer buf_parts  for ub.parts.
++    
++    define variable vI as int no-undo.
++    define variable vNumList as char no-undo.
++    define variable vCountryList as char no-undo.
++    
++    assign       
++       vNumList = ""
++       vCountryList = ""
++       .
++                   
++    for first buf_doc-line no-lock where buf_doc-line.doc-code = DocCode
++                                     and buf_doc-line.line-num = p-line-num,
++      first buf_goods no-lock where buf_goods.artic = buf_doc-line.artic 
++                                and buf_goods.prod-code = buf_doc-line.prod-code  
++                                and buf_goods.prod-type = buf_doc-line.prod-type  :
++                            
++      for each buf_parts no-lock where buf_parts.out-code  = buf_doc-line.doc-code
++                                   and buf_parts.artic     = buf_doc-line.artic
++                                   and buf_parts.prod-type = buf_doc-line.prod-type
++                                   and buf_parts.prod-code = buf_doc-line.prod-code:
++          find first buf_gen-attr no-lock where buf_gen-attr.table-name = {&table_parts}
++                                      and buf_gen-attr.p-key      = {key/parts.i buf_parts  } 
++                                      and buf_gen-attr.attr-code  = "cst-decl-num"
++           no-error .
++          if avail buf_gen-attr then do:                           
++              find first buf1_gen-attr no-lock where buf1_gen-attr.table-name = {&table_parts}
++                                      and buf1_gen-attr.p-key      = {key/parts.i buf_parts  } 
++                                      and buf1_gen-attr.attr-code  = "cst-country-code"
++              no-error .
++              if vNumList = "" then
++                 assign 
++                   vNumList = buf_gen-attr.attr-value
++                   vCountryList = if avail buf1_gen-attr then buf1_gen-attr.attr-value else ""
++                 .  
++              else if lookup(buf_gen-attr.attr-value,vNumList,{&delim-par}) = 0 then
++                 assign
++                   vNumList = substitute("&1&2&3", vNumList, {&delim-par}, buf_gen-attr.attr-value)
++                   vCountryList = substitute("&1&2&3", vCountryList, {&delim-par}, if avail buf1_gen-attr then buf1_gen-attr.attr-value else "")                    
++                 .              
++          end.                                  
++      end.                                       
++    end.
++    
++    if vNumList <> "" then 
++       sw:start-element ("customs-decls"). 
++    do vI = 1 to num-entries(vNumList,{&delim-par}):
++       sw:start-element ("customs-decl").
++       write-data-element ("num", entry(vI,vNumList,{&delim-par})) .
++       write-data-element ("country-code",  entry(vI,vCountryList,{&delim-par})) .
++       sw:end-element ("customs-decl").
++    end.
++    if vNumList <> "" then
++       sw:end-element ("customs-decls").         
++  end.
++  
++  
+   method private void write-data-element (inTag as char, inValue as char):
+     
+     if inValue = ?
+diff --git a/ibs/th/str/utd/adaputd.p b/ibs/th/str/utd/adaputd.p
+--- a/ibs/th/str/utd/adaputd.p
++++ b/ibs/th/str/utd/adaputd.p
+@@ -309,6 +309,8 @@ do:
+       temp_doc-line.doc-code   = temp_trn-doc.doc-code
+       temp_doc-line.vat-pc     = 100 * sum-vat / (buf_utd-lines.TotalWithVatExcluded / temp_doc-line.cli-qnty)
+       temp_doc-line.isWeight   = vIsWeight
++      temp_doc-line.cst-decl-num = getattrutdlinesex(buf_utd-lines.db-num, buf_utd-lines.doc-id, buf_utd-lines.LineNum, "cst-decl-num", "")
++      temp_doc-line.cst-country-code = getattrutdlinesex(buf_utd-lines.db-num, buf_utd-lines.doc-id, buf_utd-lines.LineNum, "cst-country-code", "")
+     .
+     
+     if buf_utd-lines.TaxRate <> round ( temp_doc-line.vat-pc, 1 )
+diff --git a/ibs/th/str/utd/trn/tt516.i b/ibs/th/str/utd/trn/tt516.i
+--- a/ibs/th/str/utd/trn/tt516.i
++++ b/ibs/th/str/utd/trn/tt516.i
+@@ -83,6 +83,8 @@ define temp-table temp_doc-line no-undo
+   field gtinFactQntyList   as character
+   field isWeight           as logical
+   field gtinline           as character
++  field cst-decl-num       as character
++  field cst-country-code   as character
+   index pi
+   doc-code
+   line-num
+diff --git a/ibs/th/str/utd/trnutd.p b/ibs/th/str/utd/trnutd.p
+--- a/ibs/th/str/utd/trnutd.p
++++ b/ibs/th/str/utd/trnutd.p
+@@ -74,6 +74,12 @@ define temp-table anlz-bc no-undo
+ field b-c as integer
+ index pi b-c.
+ 
++define temp-table tt-parts-cst no-undo
++   field parts-rec as recid
++   field cst-decl-num       as character
++   field cst-country-code   as character
++   index parts-rec parts-rec.
++
+ define variable v-end-message as character no-undo .
+ 
+ define variable v-cntxt-cash-pay as integer   no-undo .
+@@ -172,6 +178,7 @@ define variable bf-handle    as handle  
+ define variable v-doc-rec    as recid   no-undo .
+ define variable varline-rec  as recid   no-undo .
+ 
++define buffer buf_gen-attr for ub.gen-attr.
+ /*define variable objMarks as class excisemarks no-undo.*/
+ 
+ MAIN-BLOCK:
+@@ -1040,7 +1047,7 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+             tt-parts.other-base     = 0
+             tt-parts.other-rubl     = 0
+             tt-parts.purch-code     = new_trn-doc.purch-code
+-            tt-parts.contract-code  = new_trn-doc.contract-code
++            tt-parts.contract-code  = new_trn-doc.contract-code            
+           no-error.
+           if error-status:error then do :
+               v-end-message = substitute(" Ошибка &1 &2 " , error-status :get-message(1)  , return-value) .
+@@ -1048,6 +1055,13 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+               undo, return error v-end-message.
+           end.
+           
++          create tt-parts-cst.
++          assign
++             tt-parts-cst.parts-rec = recid(tt-parts)
++             tt-parts-cst.cst-decl-num = temp_doc-line.cst-decl-num 
++             tt-parts-cst.cst-country-code = temp_doc-line.cst-country-code 
++             .
++          
+           if temp_doc-line.doc-qnty <> temp_doc-line.fact-qnty
+           and temp_doc-line.fact-qnty > 0
+           and vGT > 1
+@@ -1164,13 +1178,20 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+             tt-parts.other-base     = 0
+             tt-parts.other-rubl     = 0
+             tt-parts.purch-code     = new_trn-doc.purch-code
+-            tt-parts.contract-code  = new_trn-doc.contract-code
++            tt-parts.contract-code  = new_trn-doc.contract-code            
+           no-error.
+           if error-status:error then do :
+               v-end-message = substitute(" Ошибка &1 &2 " , error-status :get-message(1)  , return-value) .
+               run pcall-log-file in p-log-handle ( input v-end-message ) .
+               undo, return error v-end-message.
+           end.
++          
++          create tt-parts-cst.
++          assign
++             tt-parts-cst.parts-rec = recid(tt-parts)
++             tt-parts-cst.cst-decl-num = temp_doc-line.cst-decl-num 
++             tt-parts-cst.cst-country-code = temp_doc-line.cst-country-code 
++             .
+               
+           find first ub.utd where 
+                 ub.utd.db-num = temp_doc-line.db-num
+@@ -1406,6 +1427,45 @@ end.
+                 new_parts.pl-code = (if tt-parts.pl-code = ? then 0 else tt-parts.pl-code)
+               .
+             end .
++            find first tt-parts-cst where
++                       tt-parts-cst.parts-rec = recid(tt-parts)
++                       no-error.
++            if available tt-parts-cst and 
++               tt-parts-cst.cst-decl-num <> "" and 
++               tt-parts-cst.cst-country-code <> "" 
++            then do:
++               find first buf_gen-attr exclusive-lock where buf_gen-attr.table-name = {&table_parts}
++                                              and buf_gen-attr.p-key      = {key/parts.i new_parts } 
++                                              and buf_gen-attr.attr-code  = "cst-decl-num"
++               no-error . 
++               if avail buf_gen-attr 
++               then assign buf_gen-attr.attr-value = tt-parts-cst.cst-decl-num.
++               else do:
++                  create buf_gen-attr .
++                  assign
++                     buf_gen-attr.table-name = {&table_parts}
++                     buf_gen-attr.p-key      = {key/parts.i new_parts } 
++                     buf_gen-attr.attr-code  = "cst-decl-num"
++                     buf_gen-attr.attr-value = tt-parts-cst.cst-decl-num
++                     .   
++               end.
++               
++               find first buf_gen-attr exclusive-lock where buf_gen-attr.table-name = {&table_parts}
++                                              and buf_gen-attr.p-key      = {key/parts.i new_parts } 
++                                              and buf_gen-attr.attr-code  = "cst-country-code"
++               no-error . 
++               if avail buf_gen-attr 
++               then assign buf_gen-attr.attr-value = tt-parts-cst.cst-country-code.
++               else do:
++                  create buf_gen-attr .
++                  assign
++                     buf_gen-attr.table-name = {&table_parts}
++                     buf_gen-attr.p-key      = {key/parts.i new_parts } 
++                     buf_gen-attr.attr-code  = "cst-country-code"
++                     buf_gen-attr.attr-value = tt-parts-cst.cst-country-code
++                     .      
++               end.
++            end.
+           end .      
+           vGtinSumDocQnty = 0 .    
+           for each new_parts no-lock where new_parts.out-code = new_doc-line.doc-code
+diff --git a/ref/imp-goods-1C-RN.p b/ref/imp-goods-1C-RN.p
+--- a/ref/imp-goods-1C-RN.p
++++ b/ref/imp-goods-1C-RN.p
+@@ -74,6 +74,7 @@ define buffer buf_tax-rate-attr for ub.t
+ 
+ define buffer buf_gds-season for ub.gds-season .
+ define buffer buf_blob-bind for ub.blob-bind .
++define buffer buf_country for ub.country .
+ 
+ define variable v-barcode as class goods_barcode .
+ define variable v-barcodes as class subjects .
+@@ -152,6 +153,7 @@ run str/imp2cdgeth.p(output mImp2CdH).
+ define variable s-gds-code as integer no-undo init 0 .
+ define variable lns-cnt as integer no-undo .
+ define variable line-rec as recid no-undo .
++define variable v-alpha1 as character no-undo.
+ /* ********************  Preprocessor Definitions  ******************** */
+ 
+ 
+@@ -330,6 +332,18 @@ end.
+       undo, return error v-err-mess .
+         end.     
+     end.    
++    /* определим двухбуквенный код страны */
++    if p-GdsObj:country-code <> ""
++    and p-GdsObj:country-code <> ? 
++    then do:
++        find first buf_country no-lock where
++                   buf_country.alpha2 = p-GdsObj:country-code no-error .                        
++        if available buf_country then do:
++            v-alpha1 = buf_country.alpha1 no-error .
++        end.        
++    end.
++    else v-alpha1 = "RU".    
++
+     run ref/goods01.p (
+                     input parparentproc
+                     , input v-gds-mode
+@@ -356,7 +370,7 @@ end.
+                   , input p-GdsObj:eng-name /*engl-name */
+                   , input p-GdsObj:label-name
+                   , input p-GdsObj:chk-name
+-                  , input "RU" /*buf_temp-goods_.alpha1*/
++                  , input v-alpha1 /*buf_temp-goods_.alpha1*/
+                   , input p-GdsObj:unit-code /*buf_units.unit-name*/
+                   , input v-unit-spl-code /*buf_units-cli.unit-name*/
+                   , input 0 /*p-max-rate*/
+@@ -1171,7 +1185,7 @@ end.
+        or p-GdsObj:weighed-product = ?
+   then do :
+     RUN gds-attr-delete (v-nbc, {&attr-weighed-gds}, output v-attr-del).     
+-  end.
++  end.    
+   
+   /* Картинки */
+   {ref/imagelist.i}
+diff --git a/str/UPD_browse.w b/str/UPD_browse.w
+--- a/str/UPD_browse.w
++++ b/str/UPD_browse.w
+@@ -186,7 +186,7 @@ OPEN QUERY br-utd FOR EACH X_utd-lines n
+     ~{&OPEN-QUERY-br-utd}
+     
+ /* Standard List Definitions                                            */
+-&Scoped-Define ENABLED-OBJECTS b-exit b-cancel b-save b_servis b_error ~
++&Scoped-Define ENABLED-OBJECTS b-exit b-cancel b-save b-cst-decl b_servis b_error ~
+ B_mark B_mark-utd RECT-1 R-TH f-num f-date c-type ~
+ f-obj-type-TH f-obj-code-TH r-obj-TH f-obj-name-TH FILL-IN-1 f-supp-type-TH ~
+ f-supp-code-TH r-supp-TH f-supp-name-TH FILL-IN-2 FILL-IN-3 f-contr-TH ~
+@@ -311,7 +311,7 @@ OPEN QUERY br-utd-nomark FOR EACH X_utd-
+     ~{&OPEN-QUERY-br-utd-nomark}
+ 
+ /* Standard List Definitions                                            */
+-&Scoped-Define ENABLED-OBJECTS b-cancel b-exit b-save b-servis b_error ~
++&Scoped-Define ENABLED-OBJECTS b-cancel b-exit b-save b-cst-decl b-servis b_error ~
+  B_mark RECT-1 R-TH c-type f-num-name f-num f-date-name f-date ~
+ f-num-name-2 f-num-2 f-date-name-2 f-date-2 f-obj-name f-obj-type-TH ~
+ f-obj-code-TH r-obj-TH f-obj-name-TH f-gruz FILL-IN-1 f-supp-type-TH ~
+@@ -379,6 +379,10 @@ DEFINE BUTTON b-save AUTO-GO
+ DEFINE BUTTON b-order 
+    LABEL "Заказ" 
+    SIZE 20 BY 1.
++   
++DEFINE BUTTON b-cst-decl 
++   LABEL "ГТД" 
++   SIZE 5 BY 1.   
+ 
+ DEFINE BUTTON b-servis 
+    LABEL "Сервис" 
+@@ -827,6 +831,7 @@ DEFINE FRAME d-utd
+    b-exit AT ROW 1 COL 2
+    b-save AT ROW 1 COL 17
+    b-order AT ROW 1 COL 79.88 WIDGET-ID 288
++   b-cst-decl AT ROW 1 COL 94.88 WIDGET-ID 288
+    b-servis AT ROW 1 COL 99.88 WIDGET-ID 288
+    b_error AT ROW 1 COL 114.88 WIDGET-ID 282
+ /*   B_BarCode AT ROW 1 COL 148.88 RIGHT-ALIGNED WIDGET-ID 354*/
+@@ -1204,6 +1209,36 @@ END.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
++&Scoped-define SELF-NAME b-cst-decl
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-cst-decl d-utd
++ON CHOOSE OF b-cst-decl IN FRAME d-utd /* Просмотр */
++DO:
++    define variable vDeclNum     as character no-undo.
++    define variable vCountryCode as character no-undo.
++    define variable vUtdInfo     as character no-undo.
++    define variable vSaveCst     as logical   no-undo.
++    
++    if available (X_utd-lines) and
++       available buf_utd
++    then 
++      assign
++        vDeclNum = getAttrUtdLinesEx (X_utd-lines.db-num,X_utd-lines.doc-id,X_utd-lines.LineNum,"cst-decl-num","")
++        vCountryCode = getAttrUtdLinesEx (X_utd-lines.db-num,X_utd-lines.doc-id,X_utd-lines.LineNum,"cst-country-code","")
++        vUtdInfo = substitute("&1, товар &2 &3", buf_utd.DocumentNumber, X_utd-lines.gds-code, X_utd-lines.gds-name).
++    .
++          
++    run str/cst-decl-brw.w (input parparentproc,
++                            input yes,
++                            input vUtdInfo,
++                            input {&lookup},
++                            input-output vDeclNum,
++                            input-output vCountryCode,
++                            output vSaveCst
++                            )  .
++    
++END.
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
+ 
+ &Scoped-define SELF-NAME b-cancel
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-cancel d-utd
+@@ -4077,6 +4112,7 @@ PROCEDURE enable_UI :
+       f-info
+       a-n-c-name
+       a-n-c
++      b-cst-decl
+       b_error
+       with frame {&frame-name} .
+    display
+diff --git a/str/cst-decl-brw.w b/str/cst-decl-brw.w
+new file mode 100644
+--- /dev/null
++++ b/str/cst-decl-brw.w
+@@ -0,0 +1,550 @@
++&ANALYZE-SUSPEND _VERSION-NUMBER AB_v10r12 GUI
++&ANALYZE-RESUME
++/* Connected Databases 
++*/
++&Scoped-define WINDOW-NAME CURRENT-WINDOW
++&Scoped-define FRAME-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
++/*------------------------------------------------------------------------
++/*
++
++$Revision$
++$Author$
++$Date$
++$Workfile$
++$Archive$
++
++Таможенные декларации
++
++Автор: Белова Марина Михайловна
++Дата создания: 17/07/2026
++Author: Belova Marina
++Creation date: 17/07/2026
++
++*/
++------------------------------------------------------------------------*/
++/*          This .W file was created with the Progress AppBuilder.       */
++/*----------------------------------------------------------------------*/
++
++/* ***************************  Definitions  ************************** */
++
++/* Parameters Definitions ---                                           */
++DEFINE INPUT PARAMETER parparentproc AS WIDGET-HANDLE NO-UNDO.
++define input parameter p-utd as logical no-undo.
++define input parameter p-title as character no-undo.
++define input parameter p-mode as character no-undo. /*может быть {&add-def} {&update} {&lookup}*/
++define input-output parameter p-cst-code as character no-undo .
++define input-output parameter p-country-code as character   no-undo .
++define output parameter p-save as logical  no-undo .
++
++define temp-table tt-cst-decl  
++  field cst-code as character
++  field alpha1  as character  
++  field alpha2 as character
++  field short-name as character
++  index cst-code cst-code   
++  .
++  
++/* Local Variable Definitions ---                                       */
++
++define variable vss-revision    as character no-undo init "$Revision$":U .
++define variable vss-author      as character no-undo init "$Author$":U .
++define variable vss-date        as character no-undo init "$Date$":U .
++define variable vss-workfile    as character no-undo init "$Workfile$":U .
++define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-description as character no-undo init "Таможенные декларации".
++/* { cmp/vssrevis.i "substitute('&1',bttns)" } */
++{ cmp/trg-def.i  }
++{ cmp/showinf.i  }
++{ gbl/getcntxt.i def }
++define variable lns-cnt as integer no-undo .
++define variable line-rec as recid no-undo .
++{ ref/cntrlist.i cntrlist def "new shared "}
++{ cmp/mrk-strf.i }
++define variable v-country-recid as recid  no-undo .
++define variable v-rec           as recid no-undo .
++define variable v-rid-list      as character no-undo .
++define variable v-cst-code      as character no-undo.
++define variable v-country-code  as character no-undo.
++
++define buffer buf_country for country.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&ANALYZE-SUSPEND _UIB-PREPROCESSOR-BLOCK 
++
++/* ********************  Preprocessor Definitions  ******************** */
++
++&Scoped-define PROCEDURE-TYPE Dialog-Box
++&Scoped-define DB-AWARE no
++
++/* Name of designated FRAME-NAME and/or first browse and/or first query */
++&Scoped-define FRAME-NAME Dialog-Frame
++&Scoped-define BROWSE-NAME br-cst-decl
++
++/* Internal Tables (found by Frame, Query & Browse Queries)             */
++&Scoped-define INTERNAL-TABLES tt-cst-decl
++
++/* Definitions for BROWSE br-cst-decl                                   */
++&Scoped-define FIELDS-IN-QUERY-br-cst-decl mark-string(recid(tt-cst-decl), v-rid-list) tt-cst-decl.cst-code tt-cst-decl.alpha1 tt-cst-decl.short-name   
++&Scoped-define ENABLED-FIELDS-IN-QUERY-br-cst-decl   
++&Scoped-define SELF-NAME br-cst-decl
++&Scoped-define QUERY-STRING-br-cst-decl FOR EACH tt-cst-decl
++&Scoped-define OPEN-QUERY-br-cst-decl OPEN QUERY {&SELF-NAME} FOR EACH tt-cst-decl.
++&Scoped-define TABLES-IN-QUERY-br-cst-decl tt-cst-decl
++&Scoped-define FIRST-TABLE-IN-QUERY-br-cst-decl tt-cst-decl
++
++
++/* Definitions for DIALOG-BOX Dialog-Frame                              */
++&Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame ~
++    ~{&OPEN-QUERY-br-cst-decl}
++
++/* Standard List Definitions                                            */
++&Scoped-Define ENABLED-OBJECTS B-exit b-quit B-help B-hist b-add b-cng b-del ~
++br-cst-decl 
++
++/* Custom List Definitions                                              */
++/* List-1,List-2,List-3,List-4,List-5,List-6                            */
++
++/* _UIB-PREPROCESSOR-BLOCK-END */
++&ANALYZE-RESUME
++
++
++
++/* ***********************  Control Definitions  ********************** */
++
++/* Define a dialog box                                                  */
++
++/* Definitions of the field level widgets                               */
++DEFINE BUTTON b-add 
++     LABEL "&Добавить" 
++     SIZE 10 BY 1.
++
++DEFINE BUTTON b-cng 
++     LABEL "&Изменить" 
++     SIZE 10 BY 1.
++
++DEFINE BUTTON b-del 
++     LABEL "&Удалить" 
++     SIZE 10 BY 1.
++
++DEFINE BUTTON B-exit AUTO-GO 
++     LABEL "&Выход " 
++     SIZE 10 BY 1
++     BGCOLOR 8 .
++     
++DEFINE BUTTON B-help
++     LABEL "Помо&щь"
++     SIZE 3 BY 1
++     BGCOLOR 8 .
++     
++DEFINE BUTTON B-hist 
++     LABEL "Ис&тория" 
++     SIZE 3 BY 1.
++
++DEFINE BUTTON b-quit AUTO-END-KEY 
++     LABEL "&Отмена" 
++     SIZE 10 BY 1
++     BGCOLOR 8 .
++
++/* Query definitions                                                    */
++&ANALYZE-SUSPEND
++DEFINE QUERY br-cst-decl FOR 
++      tt-cst-decl SCROLLING.
++&ANALYZE-RESUME
++
++/* Browse definitions                                                   */
++DEFINE BROWSE br-cst-decl
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS br-cst-decl Dialog-Frame _FREEFORM
++  QUERY br-cst-decl DISPLAY
++  tt-cst-decl.cst-code COLUMN-LABEL "Номер таможенной деклорации" FORMAT "X(39)":U
++  tt-cst-decl.alpha1 COLUMN-LABEL "Код страны" FORMAT "X(2)":U
++  tt-cst-decl.short-name COLUMN-LABEL "Краткое название страны" FORMAT "X(25)":U
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++    WITH NO-ROW-MARKERS SEPARATORS SIZE 95.5 BY 19.5 FIT-LAST-COLUMN.
++
++
++/* ************************  Frame Definitions  *********************** */
++
++DEFINE FRAME Dialog-Frame
++     B-exit AT ROW 1 COL 1 WIDGET-ID 28
++     b-quit AT ROW 1 COL 11 WIDGET-ID 36
++     B-help AT ROW 1 COL 90.5 WIDGET-ID 24
++     B-hist AT ROW 1 COL 93.5 WIDGET-ID 24
++     b-add AT ROW 2.75 COL 1 WIDGET-ID 14
++     b-cng AT ROW 2.75 COL 11 WIDGET-ID 4
++     b-del AT ROW 2.75 COL 21 WIDGET-ID 22
++     br-cst-decl AT ROW 3.75 COL 1 WIDGET-ID 200
++     SPACE(0.37) SKIP(0.16)
++    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
++         SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
++         TITLE "Таможенная декларация" WIDGET-ID 100.
++
++
++/* *********************** Procedure Settings ************************ */
++
++&ANALYZE-SUSPEND _PROCEDURE-SETTINGS
++/* Settings for THIS-PROCEDURE
++   Type: Dialog-Box
++   Allow: Basic,Browse,DB-Fields,Query
++   Other Settings: COMPILE
++ */
++&ANALYZE-RESUME _END-PROCEDURE-SETTINGS
++
++
++
++/* ***********  Runtime Attributes and AppBuilder Settings  *********** */
++
++&ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
++/* SETTINGS FOR DIALOG-BOX Dialog-Frame
++   FRAME-NAME                                                           */
++/* BROWSE-TAB br-cst-decl b-del Dialog-Frame */
++ASSIGN 
++       FRAME Dialog-Frame:SCROLLABLE       = FALSE
++       FRAME Dialog-Frame:HIDDEN           = TRUE.
++
++/* _RUN-TIME-ATTRIBUTES-END */
++&ANALYZE-RESUME
++
++
++/* Setting information for Queries and Browse Widgets fields            */
++
++&ANALYZE-SUSPEND _QUERY-BLOCK BROWSE br-cst-decl
++/* Query rebuild information for BROWSE br-cst-decl
++     _START_FREEFORM
++OPEN QUERY {&SELF-NAME} FOR EACH tt-cst-decl.
++     _END_FREEFORM
++     _Query            is OPENED
++*/  /* BROWSE br-cst-decl */
++&ANALYZE-RESUME
++
++ 
++
++
++
++/* ************************  Control Triggers  ************************ */
++
++&Scoped-define SELF-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL Dialog-Frame Dialog-Frame
++ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Таможенная декларация */
++DO:
++  APPLY "END-ERROR":U TO SELF.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-add
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-add Dialog-Frame
++ON CHOOSE OF b-add IN FRAME Dialog-Frame /* Добавить */
++DO:
++  /*v-action-mode = {&add-def} .*/
++  define variable v-cst-code as character no-undo.
++  define variable v-alpha1 as character no-undo.
++  define variable v-save as log no-undo.
++  define variable v-rid as rowid no-undo.
++  
++  RUN str\cst-decl-frm.w (parparentproc, 
++                          {&update}, 
++                          input-output v-cst-code, 
++                          input-output v-alpha1,
++                          output v-save) no-error.    
++  IF ERROR-STATUS:ERROR THEN RETURN NO-APPLY.
++  if v-save then do:
++     create tt-cst-decl. 
++     assign
++       tt-cst-decl.cst-code = v-cst-code
++       tt-cst-decl.alpha1 = v-alpha1
++     .
++     find first buf_country no-lock where
++                buf_country.alpha1 = tt-cst-decl.alpha1 no-error.
++     if available buf_country then  
++       assign
++           tt-cst-decl.alpha2 = buf_country.alpha2
++           tt-cst-decl.short-name = buf_country.short-name
++           v-rid = rowid(tt-cst-decl)
++           .
++      
++      {&OPEN-QUERY-{&BROWSE-NAME}}  
++      reposition {&BROWSE-NAME} to rowid v-rid no-error .
++      DISPLAY
++          tt-cst-decl.cst-code 
++          tt-cst-decl.alpha1 
++          tt-cst-decl.short-name  
++          WITH BROWSE {&BROWSE-NAME}.
++      APPLY "value-changed" TO BROWSE {&BROWSE-NAME}.         
++  end.  
++  
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-cng
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-cng Dialog-Frame
++ON CHOOSE OF b-cng IN FRAME Dialog-Frame /* Изменить */
++DO:
++  define variable v-cst-code as character no-undo.
++  define variable v-alpha1 as character no-undo.
++  define variable v-save as log no-undo.
++  define variable v-rid as rowid no-undo.
++  
++  IF NOT AVAILABLE tt-cst-decl  THEN RETURN NO-APPLY.
++  assign
++     v-cst-code = tt-cst-decl.cst-code
++     v-alpha1 = tt-cst-decl.alpha1
++     v-rid = rowid(tt-cst-decl)
++     .
++  RUN str\cst-decl-frm.w (parparentproc, 
++                          {&update}, 
++                          input-output v-cst-code, 
++                          input-output v-alpha1,
++                          output v-save) no-error.
++  IF ERROR-STATUS:ERROR THEN RETURN NO-APPLY.
++  if v-save and 
++     (tt-cst-decl.cst-code <> v-cst-code or
++      tt-cst-decl.alpha1 <> v-alpha1)
++  then do:
++     assign
++       tt-cst-decl.cst-code = v-cst-code
++       tt-cst-decl.alpha1 = v-alpha1
++     .
++     find first buf_country no-lock where
++                buf_country.alpha1 = tt-cst-decl.alpha1 no-error.
++     if available buf_country then  
++       assign
++           tt-cst-decl.alpha2 = buf_country.alpha2
++           tt-cst-decl.short-name = buf_country.short-name
++           . 
++  end. 
++  DISPLAY
++      tt-cst-decl.cst-code 
++      tt-cst-decl.alpha1 
++      tt-cst-decl.short-name  
++      WITH BROWSE {&BROWSE-NAME}.
++  {&OPEN-QUERY-{&BROWSE-NAME}}
++  reposition {&BROWSE-NAME} to rowid v-rid no-error .
++  APPLY "value-changed" TO BROWSE  {&BROWSE-NAME}.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-del
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-del Dialog-Frame
++ON CHOOSE OF b-del IN FRAME Dialog-Frame /* Удалить */
++DO:
++  IF NOT AVAILABLE tt-cst-decl  THEN RETURN NO-APPLY.
++  RUN proc-b-del IN THIS-PROCEDURE NO-ERROR.
++  IF ERROR-STATUS:ERROR THEN RETURN NO-APPLY.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}  
++  APPLY "value-changed" TO BROWSE {&BROWSE-NAME}.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME B-hist
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL B-hist Dialog-Frame
++ON CHOOSE OF B-hist IN FRAME Dialog-Frame /* История */
++DO:
++  DEFINE VARIABLE v-rid-list AS CHARACTER NO-UNDO.
++  IF AVAILABLE tt-cst-decl THEN DO:
++/*
++  run ref/cst-decl-izm.w (
++                    INPUT parParentProc
++                   ,input '':U /*bttns*/
++                   ,input 'one':U /*p-mode*/
++                   ,input /* X_wth-place.obj-type */ ''
++                   ,input /* X_wth-place.obj-code */ 0
++                   ,INPUT sr-izmerenia.node-code
++                   ,INPUT-OUTPUT v-rid-list) NO-ERROR.
++*/
++  END.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME B-exit
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL B-exit Dialog-Frame
++ON CHOOSE OF B-exit IN FRAME Dialog-Frame /* Ввод */
++DO:
++    define variable v-cst-code as character no-undo.
++    define variable v-country-code as character no-undo.
++    
++    assign
++       v-cst-code = ""
++       v-country-code = ""
++       .
++  for each tt-cst-decl:    
++      assign
++         v-cst-code = if v-cst-code = "" then tt-cst-decl.cst-code
++                        else substitute("&2&1&3",{&delim-par},v-cst-code,tt-cst-decl.cst-code)
++         v-country-code = if v-country-code = "" then tt-cst-decl.alpha2
++                        else substitute("&2&1&3",{&delim-par},v-country-code,tt-cst-decl.alpha2)
++         .
++  end.   
++  if p-cst-code <> v-cst-code or 
++     p-country-code <> v-country-code
++  then assign 
++          p-cst-code = v-cst-code 
++          p-country-code = v-country-code
++          p-save = yes
++          .  
++
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define BROWSE-NAME br-cst-decl
++&UNDEFINE SELF-NAME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame 
++
++
++/* ***************************  Main Block  *************************** */
++
++/* Parent the dialog-box to the ACTIVE-WINDOW, if there is no parent.   */
++IF VALID-HANDLE(ACTIVE-WINDOW) AND FRAME {&FRAME-NAME}:PARENT eq ?
++THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
++
++{ gbl/app_help.i }
++{ gbl/brwrepos.i &line-num=10 }
++
++/* Now enable the interface and wait for the exit condition.            */
++/* (NOTE: handle ERROR and END-KEY so cleanup code will always fire.    */
++MAIN-BLOCK:
++DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
++   ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
++  RUN MyEnable .     
++  /*RUN enable_UI.*/
++  WAIT-FOR GO OF FRAME {&FRAME-NAME}.
++END.
++RUN disable_UI.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* **********************  Internal Procedures  *********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
++PROCEDURE disable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     DISABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we clean-up the user-interface by deleting
++               dynamic widgets we have created and/or hide 
++               frames.  This procedure is usually called when
++               we are ready to "clean-up" after running.
++------------------------------------------------------------------------------*/
++  /* Hide all frames. */
++  HIDE FRAME Dialog-Frame.
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE enable_UI Dialog-Frame  _DEFAULT-ENABLE
++PROCEDURE enable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     ENABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we display/view/enable the widgets in the
++               user-interface.  In addition, OPEN all queries
++               associated with each FRAME and BROWSE.
++               These statements here are based on the "Other 
++               Settings" section of the widget Property Sheets.
++------------------------------------------------------------------------------*/
++  ENABLE B-exit b-quit B-help B-hist b-add b-cng b-del br-cst-decl 
++      WITH FRAME Dialog-Frame.
++  VIEW FRAME Dialog-Frame.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE MyEnable Dialog-Frame 
++PROCEDURE MyEnable :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++    define variable vI as int no-undo.
++  
++    for each tt-cst-decl:
++        delete tt-cst-decl.
++    end.    
++    
++    FRAME {&frame-name}:TITLE = substitute("Данные таможенной декларации по: &1 &2", 
++                                           p-title, 
++                                           if p-mode = {&lookup} then "ПРОСМОТР"
++                                                                 else ""
++                                           ).
++    if p-utd then
++    do:                                          
++       hide b-add b-cng b-del b-quit in frame {&frame-name}.                                         
++    end.  
++    if p-mode = {&lookup} then do:
++       disable b-add b-cng b-del b-quit with frame {&frame-name}.
++       hide b-quit in frame {&frame-name}.
++       ENABLE B-exit B-help B-hist br-cst-decl 
++       WITH FRAME {&FRAME-NAME}.
++    end.    
++    else do:
++        b-exit:LABEL = "&Ввод".
++        ENABLE B-exit B-help B-hist b-add b-cng b-del br-cst-decl b-quit
++        WITH FRAME {&FRAME-NAME}.
++    end.    
++    if p-cst-code > "" and num-entries(p-cst-code,{&delim-par}) = num-entries(p-country-code,{&delim-par})  
++    then 
++    do vI = 1 to num-entries(p-cst-code,{&delim-par}):
++        create tt-cst-decl.
++        assign
++           tt-cst-decl.cst-code = entry(vI,p-cst-code,{&delim-par})
++           tt-cst-decl.alpha2 = entry(vI,p-country-code,{&delim-par})           
++           .
++        find first buf_country no-lock where
++                   buf_country.alpha2 = tt-cst-decl.alpha2 no-error.
++        if available buf_country then do: 
++           assign
++               tt-cst-decl.alpha1 = buf_country.alpha1
++               tt-cst-decl.short-name = buf_country.short-name
++               .  
++        end.  
++    end.     
++    
++  VIEW FRAME Dialog-Frame.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}  
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE proc-b-del Dialog-Frame 
++PROCEDURE proc-b-del :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++    if available tt-cst-decl then delete tt-cst-decl.
++  
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+diff --git a/str/cst-decl-frm.w b/str/cst-decl-frm.w
+new file mode 100644
+--- /dev/null
++++ b/str/cst-decl-frm.w
+@@ -0,0 +1,439 @@
++&ANALYZE-SUSPEND _VERSION-NUMBER AB_v10r12 GUI
++&ANALYZE-RESUME
++&Scoped-define WINDOW-NAME CURRENT-WINDOW
++&Scoped-define FRAME-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
++/*------------------------------------------------------------------------
++
++  File: 
++
++  Description: 
++
++  Input Parameters:
++      <none>
++
++  Output Parameters:
++      <none>
++
++  Author: 
++
++  Created: 
++------------------------------------------------------------------------*/
++/*          This .W file was created with the Progress AppBuilder.       */
++/*----------------------------------------------------------------------*/
++
++/* ***************************  Definitions  ************************** */
++
++/* Parameters Definitions ---                                           */
++
++/* Local Variable Definitions ---                                       */
++
++DEFINE INPUT PARAMETER parparentproc AS WIDGET-HANDLE NO-UNDO.
++/* Parameters Definitions ---                                           */
++define input parameter p-mode as character no-undo. /*может быть {&add-def} {&update} {&lookup}*/
++define input-output parameter p-cst-code as character no-undo .
++define input-output parameter p-alpha1 as character   no-undo .
++define output param p-save as logical no-undo.
++
++/* Local Variable Definitions ---                                       */
++define variable vss-revision    as character no-undo init "$Revision$":U .
++define variable vss-author      as character no-undo init "$Author$":U .
++define variable vss-date        as character no-undo init "$Date$":U .
++define variable vss-workfile    as character no-undo init "$Workfile$":U .
++define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-description as character no-undo init "Карточка редактирования страны".
++{ cmp/vssrevis.i }
++{ gbl/waitfram.i }
++{ cmp/str-glbl.i }
++{ cmp/library.i }
++{ cmp/showinf.i }
++
++define buffer buf_country for ub.country.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&ANALYZE-SUSPEND _UIB-PREPROCESSOR-BLOCK 
++
++/* ********************  Preprocessor Definitions  ******************** */
++
++&Scoped-define PROCEDURE-TYPE Dialog-Box
++&Scoped-define DB-AWARE no
++
++/* Name of first Frame and/or Browse and/or first Query                 */
++&Scoped-define FRAME-NAME Dialog-Frame
++
++/* Standard List Definitions                                            */
++&Scoped-Define ENABLED-OBJECTS B-exit b-quit f-cst-code f-alpha1 b-country 
++&Scoped-Define DISPLAYED-OBJECTS f-cst-code f-alpha1 country_name 
++
++/* Custom List Definitions                                              */
++/* List-1,List-2,List-3,List-4,List-5,List-6                            */
++
++/* _UIB-PREPROCESSOR-BLOCK-END */
++&ANALYZE-RESUME
++
++
++
++/* ***********************  Control Definitions  ********************** */
++
++/* Define a dialog box                                                  */
++
++/* Definitions of the field level widgets                               */
++DEFINE BUTTON b-country 
++     IMAGE-UP FILE "btn-down-arrow":U
++     IMAGE-DOWN FILE "btn-down-arrow":U
++     IMAGE-INSENSITIVE FILE "btn-down-arrow":U
++     LABEL "":L 
++     SIZE 3 BY .92.
++
++DEFINE BUTTON B-exit AUTO-GO 
++     LABEL "&Ввод" 
++     SIZE 10 BY 1
++     BGCOLOR 8 .
++
++DEFINE BUTTON b-quit AUTO-END-KEY 
++     LABEL "&Отмена" 
++     SIZE 10 BY 1
++     BGCOLOR 8 .
++
++DEFINE VARIABLE country_name AS CHARACTER FORMAT "X(256)":U 
++      VIEW-AS TEXT 
++     SIZE 40 BY 1 NO-UNDO.
++
++DEFINE VARIABLE f-alpha1 AS CHARACTER FORMAT "X(2)":U 
++     LABEL "Страна" 
++     VIEW-AS FILL-IN 
++     SIZE 7.5 BY 1 NO-UNDO.
++
++DEFINE VARIABLE f-cst-code AS CHARACTER FORMAT "X(29)":U 
++     LABEL "Номер ГТД" 
++     VIEW-AS FILL-IN 
++     SIZE 30 BY 1 NO-UNDO.
++
++
++/* ************************  Frame Definitions  *********************** */
++
++DEFINE FRAME Dialog-Frame
++     B-exit AT ROW 1 COL 1 WIDGET-ID 2
++     b-quit AT ROW 1 COL 11 WIDGET-ID 8
++     f-cst-code AT ROW 3 COL 11.5 COLON-ALIGNED WIDGET-ID 10
++     f-alpha1 AT ROW 4.25 COL 11.5 COLON-ALIGNED WIDGET-ID 12
++     b-country AT ROW 4.25 COL 21 WIDGET-ID 68
++     country_name AT ROW 4.25 COL 24.5 NO-LABEL WIDGET-ID 72
++     SPACE(0.62) SKIP(0.82)
++    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
++         SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
++         TITLE "Таможенная декларация" WIDGET-ID 100.
++
++
++/* *********************** Procedure Settings ************************ */
++
++&ANALYZE-SUSPEND _PROCEDURE-SETTINGS
++/* Settings for THIS-PROCEDURE
++   Type: Dialog-Box
++   Allow: Basic,Browse,DB-Fields,Query
++   Other Settings: COMPILE
++ */
++&ANALYZE-RESUME _END-PROCEDURE-SETTINGS
++
++
++
++/* ***********  Runtime Attributes and AppBuilder Settings  *********** */
++
++&ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
++/* SETTINGS FOR DIALOG-BOX Dialog-Frame
++                                                                        */
++ASSIGN 
++       FRAME Dialog-Frame:SCROLLABLE       = FALSE
++       FRAME Dialog-Frame:HIDDEN           = TRUE.
++
++/* SETTINGS FOR FILL-IN country_name IN FRAME Dialog-Frame
++   NO-ENABLE ALIGN-L                                                    */
++ASSIGN 
++       country_name:READ-ONLY IN FRAME Dialog-Frame        = TRUE.
++
++/* _RUN-TIME-ATTRIBUTES-END */
++&ANALYZE-RESUME
++
++ 
++
++
++
++/* ************************  Control Triggers  ************************ */
++
++&Scoped-define SELF-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL Dialog-Frame Dialog-Frame
++ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Таможенная декларация */
++DO:
++  APPLY "END-ERROR":U TO SELF.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-country
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-country Dialog-Frame
++ON CHOOSE OF b-country IN FRAME Dialog-Frame
++DO:
++    define variable v-rid-list as character no-undo .
++    define buffer buf_country for ub.country.
++    
++    ASSIGN FRAME {&FRAME-NAME}       
++       f-alpha1
++       .
++    find first buf_country no-lock where
++             buf_country.alpha1 = f-alpha1 no-error.
++    if available buf_country then do:
++      v-rid-list = string(recid(buf_country)).
++    end.
++
++    run ref/countris.w (  input parparentproc
++                      ,input "b-sel":U
++                      ,input-output v-rid-list ).
++    if v-rid-list = '' then  do:
++            apply "entry" to f-alpha1 in frame {&frame-name}.
++            return no-apply.
++    end.
++    FIND buf_country NO-LOCK WHERE recid (buf_country) = integer(v-rid-list) NO-ERROR.
++    if available buf_country then 
++       assign 
++          f-alpha1 = buf_country.alpha1
++          country_name = buf_country.short-name
++          .
++          
++    DISPLAY f-alpha1 country_name with frame {&frame-name}.     
++
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-country
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL f-alpha1 Dialog-Frame
++ON LEAVE OF f-alpha1 IN FRAME Dialog-Frame
++DO:
++    define variable v-rid-list as character no-undo .
++    define buffer buf_country for ub.country.
++    
++    ASSIGN FRAME {&FRAME-NAME}       
++       f-alpha1
++       .
++    if f-alpha1 <> "" then do:   
++        find first buf_country no-lock where
++                   buf_country.alpha1 = f-alpha1 
++        no-error.        
++        if available buf_country 
++        then country_name = buf_country.short-name.
++        else do:
++            MESSAGE "Страна с таким кодом отсутствуется в справочнике стран. Укажите другой код."
++            VIEW-AS ALERT-BOX.
++            apply "entry" to f-alpha1 in frame {&frame-name}.
++            return no-apply.
++        end.                                
++    end.
++    else country_name = "" . 
++    DISPLAY country_name with frame {&frame-name}.  
++END.
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-country
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL f-cst-code Dialog-Frame
++ON LEAVE OF f-cst-code IN FRAME Dialog-Frame
++DO:
++    define variable v-rid-list as character no-undo .
++    define buffer buf_country for ub.country.
++    def var ii as int no-undo.
++    def var v_list as char no-undo.
++    
++    v_list = "0,1,2,3,4,5,6,7,8,9,/,-".
++    
++    ASSIGN FRAME {&FRAME-NAME}       
++       f-cst-code
++       .
++    if f-cst-code <> "" then do:   
++        if length (f-cst-code) < 11 or length (f-cst-code) > 29 then do:
++            message "Номер ГТД некорректной длины." view-as alert-box.
++            apply "entry" to f-cst-code in frame {&frame-name}.
++            return no-apply.
++        end.     
++        do ii = 1 to length (f-cst-code):
++          if lookup(substring(f-cst-code, ii, 1), v_list) = 0
++          then do:
++            message "Номер ГТД содержит некорректные символы." view-as alert-box.
++            apply "entry" to f-cst-code in frame {&frame-name}.
++            return no-apply. 
++          end.
++        end.
++    end.       
++END.
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME B-exit
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL B-exit Dialog-Frame
++ON CHOOSE OF B-exit IN FRAME Dialog-Frame /* Ввод */
++DO:  
++    ASSIGN FRAME {&FRAME-NAME}
++       f-cst-code
++       f-alpha1
++       .
++    if f-cst-code = "" then do:
++       MESSAGE "Введите номер ГТД"
++       VIEW-AS ALERT-BOX. 
++       apply "entry" to f-cst-code in frame {&frame-name}.
++       return no-apply.
++    end.      
++    if f-alpha1 = "" then do:
++       MESSAGE "Выберите страну"
++       VIEW-AS ALERT-BOX. 
++       apply "entry" to f-alpha1 in frame {&frame-name}.
++       return no-apply.
++    end.    
++    assign
++       p-cst-code = f-cst-code
++       p-alpha1 = f-alpha1
++       p-save = yes
++      .
++    if error-status:error then return no-apply.
++
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&UNDEFINE SELF-NAME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame 
++
++
++/* ***************************  Main Block  *************************** */
++
++/* Parent the dialog-box to the ACTIVE-WINDOW, if there is no parent.   */
++IF VALID-HANDLE(ACTIVE-WINDOW) AND FRAME {&FRAME-NAME}:PARENT eq ?
++THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
++
++
++/* Now enable the interface and wait for the exit condition.            */
++/* (NOTE: handle ERROR and END-KEY so cleanup code will always fire.    */
++MAIN-BLOCK:
++DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
++   ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
++   if p-mode  <> {&add-def}
++ and p-mode <> {&update}
++ and p-mode <> {&lookup}
++ then do:
++    message
++    vss-workfile vss-revision vss-description skip
++    "Неверное значение параметров вызова p-mode"  p-mode
++    view-as alert-box ERROR.
++    undo, return error.
++ end.
++
++  if p-mode = {&update}
++  or p-mode = {&lookup} then do:
++    assign
++     f-cst-code = p-cst-code  
++     f-alpha1 = p-alpha1
++     .
++     find first buf_country no-lock where
++                buf_country.alpha1 = p-alpha1 
++        no-error.
++     if available buf_country then 
++        country_name = buf_country.short-name.         
++  end.
++  RUN MyEnable.
++  RUN enable_UI.
++  WAIT-FOR GO OF FRAME {&FRAME-NAME}.
++END.
++RUN disable_UI.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* **********************  Internal Procedures  *********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
++PROCEDURE disable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     DISABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we clean-up the user-interface by deleting
++               dynamic widgets we have created and/or hide 
++               frames.  This procedure is usually called when
++               we are ready to "clean-up" after running.
++------------------------------------------------------------------------------*/
++  /* Hide all frames. */
++  HIDE FRAME Dialog-Frame.
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE enable_UI Dialog-Frame  _DEFAULT-ENABLE
++PROCEDURE enable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     ENABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we display/view/enable the widgets in the
++               user-interface.  In addition, OPEN all queries
++               associated with each FRAME and BROWSE.
++               These statements here are based on the "Other 
++               Settings" section of the widget Property Sheets.
++------------------------------------------------------------------------------*/
++  DISPLAY f-cst-code f-alpha1 country_name 
++      WITH FRAME Dialog-Frame.
++  ENABLE B-exit b-quit f-cst-code f-alpha1 b-country 
++      WITH FRAME Dialog-Frame.
++  VIEW FRAME Dialog-Frame.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE MyEnable Dialog-Frame 
++PROCEDURE MyEnable :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++
++DISPLAY
++    f-cst-code
++    f-alpha1
++    country_name
++WITH FRAME {&frame-name}.
++
++ENABLE
++    B-exit WHEN p-mode <> {&lookup}
++    b-quit
++    f-alpha1    WHEN p-mode <> {&lookup}
++    f-cst-code  WHEN p-mode <> {&lookup}
++WITH FRAME {&frame-name}.
++
++VIEW FRAME {&frame-name}.
++
++CASE p-mode:
++  WHEN {&LOOKUP} THEN DO:
++    HIDE b-exit IN FRAME {&frame-name}.
++    ASSIGN
++    b-quit:LABEL = "&Выход".
++
++  END.
++END CASE.
++
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+diff --git a/str/in-doc.w b/str/in-doc.w
+--- a/str/in-doc.w
++++ b/str/in-doc.w
+@@ -545,7 +545,12 @@ FUNCTION get-vat-sum RETURNS decimal
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+-
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD get-gtdsts d-in-doc 
++FUNCTION get-gtdsts RETURNS CHARACTER
++(buffer local-doc-line for doc-line ) FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
+ 
+ /* ***********************  Control Definitions  ********************** */
+ 
+@@ -906,7 +911,7 @@ DEFINE FRAME d-in-doc
+           SIZE 4 BY .92
+           FGCOLOR 4
+      t-doc.exch-date AT ROW 3.04 COL 29.38 COLON-ALIGNED
+-          LABEL "ГТД"
++          LABEL "Дата"
+           VIEW-AS FILL-IN
+           SIZE 9 BY .92 TOOLTIP "Дата таможни"
+           FGCOLOR 4
+@@ -6841,12 +6846,12 @@ if lookup( fnc, "enable" ) > 0 then do:
+          ub.doc-line.wt-brutto :read-only in browse {&BROWSE-NAME} = yes
+          ub.doc-line.num-place :read-only in browse {&BROWSE-NAME} = yes
+       .
+-      if parext-doc-mode = "vsd_corr-parts"
++      /*if parext-doc-mode = "vsd_corr-parts"
+       or parext-doc-mode = "vsd"
+       or parext-doc-mode = "corr-parts"
+       then do :
+         enable t-doc.cst-code with frame {&frame-name}.
+-      end .
++      end .*/
+     end.
+     when {&update} then do:
+       /* Пересчитаем документ, потому что например НДС может быть приведен к НДС
+@@ -7015,7 +7020,7 @@ if lookup( fnc, "enable" ) > 0 then do:
+           hide r-acc r-currency in frame {&frame-name}.
+         end.
+ 
+-        enable t-doc.cst-code t-doc.ord-num with frame {&frame-name}.
++        enable /*t-doc.cst-code*/ t-doc.ord-num with frame {&frame-name}.
+         
+         enable b-marks with frame {&frame-name}.
+ 
+@@ -7044,9 +7049,9 @@ if lookup( fnc, "enable" ) > 0 then do:
+       else do:
+          define variable varhold-doc as logical no-undo.
+          { gbl/hold-doc.i t-doc.doc-code varhold-doc }
+-         if varhold-doc then do:
++         /*if varhold-doc then do:
+            enable t-doc.cst-code with frame {&frame-name}.
+-         end.
++         end.*/
+          enable b-revis t-doc.ord-num with frame {&frame-name}.
+       end.
+       
+@@ -7220,7 +7225,7 @@ display t-doc.ship-num   when inv-shipva
+      ov-pc            when is-ovvalue     <> "no"
+      t-doc.VAT-type
+      t-doc.slt-type
+-     t-doc.cst-code
++    /* t-doc.cst-code */
+      t-doc.wrkr
+      t-doc.agnt
+      t-doc.boss
+@@ -7263,6 +7268,9 @@ if t-doc.out-code <> ? or t-doc.out-code
+   .
+   display t-doc.reason-code rsn-name with frame {&FRAME-NAME}.
+ 
++disable t-doc.cst-code with frame {&frame-name} .
++hide t-doc.cst-code in frame {&frame-name} .
++
+ {&OPEN-QUERY-{&browse-name}-default}
+ if pardoc-mode = {&lookup} then do:
+   if line-rec <> ? then reposition {&browse-name} to recid line-rec no-error.
+@@ -8089,6 +8097,9 @@ FUNCTION get-vsdsts RETURNS CHARACTER
+   
+ end function.
+ 
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION get-vat-sum d-in-doc 
+ FUNCTION get-vat-sum RETURNS decimal
+ (buffer local-doc-line for doc-line ):
+@@ -8101,19 +8112,77 @@ end function.
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION get-gtd-sts d-in-doc 
++FUNCTION get-gtd-sts RETURNS logical
++(buffer local-doc-line for ub.doc-line ):
++  
++   def var v-gtd-sts as logical no-undo.
++   define buffer bf_goods for ub.goods.
++   define buffer bf-cst_parts for ub.parts.
++   define buffer buf_utd for ub.utd.
++   define buffer buf_gen-attr for ub.gen-attr.
++   
++   /* определяем страну товара */  
++   find first bf_goods no-lock where 
++              bf_goods.artic     = local-doc-line.artic     and
++              bf_goods.prod-type = local-doc-line.prod-type and
++              bf_goods.prod-code = local-doc-line.prod-code 
++   no-error.
++   /* если товар импортный */
++   if available  bf_goods and bf_goods.alpha1 <> "ru"
++   then do :
++       /* ищем партию товара */
++      find first bf-cst_parts
++            where bf-cst_parts.obj-type  = local-doc-line.obj-type   and
++                  bf-cst_parts.obj-code  = local-doc-line.obj-code   and
++                  bf-cst_parts.prod-type = local-doc-line.prod-type and
++                  bf-cst_parts.prod-code = local-doc-line.prod-code and
++                  bf-cst_parts.artic     = local-doc-line.artic     and
++                  bf-cst_parts.out-code  = local-doc-line.doc-code   
++         no-lock no-error.
++      if available bf-cst_parts 
++      then do :                          
++        /* проверка, что нет связи с УПД */
++        find first buf_utd no-lock 
++             where buf_utd.doc-code = bf-cst_parts.out-code
++           no-error .
++        if not available buf_utd then do:                            
++            /* ищем на партии номер ГТД */
++            find first buf_gen-attr no-lock where buf_gen-attr.table-name = {&table_parts}
++                                              and buf_gen-attr.p-key      = {key/parts.i bf-cst_parts } 
++                                              and buf_gen-attr.attr-code  = "cst-decl-num"
++               no-error .
++            if not available buf_gen-attr 
++            then v-gtd-sts = yes.
++        end.     
++      end.          
++   end.
++   return v-gtd-sts.
++  
++end function.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE rowdisp d-in-doc 
+ procedure rowdisp :
+   
+   def var v-vsdsts-fail as logical no-undo. 
++  def var v-gtd-fail as logical no-undo.
++  
+   assign
+-    v-vsdsts-fail = (get-vsdsts(buffer ub.doc-line) = "-").
++    v-vsdsts-fail = (get-vsdsts(buffer ub.doc-line) = "-")
++    v-gtd-fail = get-gtd-sts(buffer ub.doc-line)
++    .
+   
+-  if v-vsdsts-fail
++  if v-vsdsts-fail or
++     v-gtd-fail
+   then do ii = 1 to extent (bcol):  
+     if valid-handle (bcol[ii]) 
+     then do:
+       assign
+-        bcol[ii]:bgcolor = RED_COLOR.
++        bcol[ii]:bgcolor = if v-vsdsts-fail then RED_COLOR else YELLOW_COLOR.
+     end.
+   end.
+   
+diff --git a/str/in-line.w b/str/in-line.w
+--- a/str/in-line.w
++++ b/str/in-line.w
+@@ -4858,6 +4858,7 @@ else do:
+     display tt-fr-doc-line.cst-code with frame {&frame-name}.
+   end.
+ end.
++
+ /*Выводим номер договора*/
+ find first bf_parts where bf_parts.obj-type  = t-doc.obj-type           and
+                           bf_parts.obj-code  = t-doc.obj-code           and
+@@ -5237,6 +5238,8 @@ if is-petrolium = yes and is-pieces = no
+     with frame {&frame-name}.
+   hide tt-fr-doc-line.cli-base-rate tt-fr-doc-line.temperature tt-fr-doc-line.doc-density in frame {&frame-name}.
+ end.
++disable tt-fr-doc-line.cst-code with frame {&frame-name}.
++hide tt-fr-doc-line.cst-code in frame {&frame-name}.
+ end procedure. /* ui-on */
+ 
+ procedure check-frame:
+diff --git a/str/out-prt.w b/str/out-prt.w
+--- a/str/out-prt.w
++++ b/str/out-prt.w
+@@ -820,6 +820,11 @@ DO:
+   define variable v-new-fact-qnty         like ub.doc-line.fact-qnty    no-undo .
+   define variable v-new-density           like ub.doc-line.fact-density no-undo .
+   define variable v-new-cli-fact-qnty     like ub.doc-line.fact-qnty    no-undo .
++  
++  define buffer buf1_gen-attr for ub.gen-attr .
++  
++  define variable vGetnAttrList as character no-undo init "cst-decl-num,cst-country-code".
++  define variable vNumAttr      as integer no-undo.
+ 
+   if prt-mode = {&lookup} then do:
+     return no-apply.
+@@ -1335,8 +1340,28 @@ DO:
+             buf_gen-attr.p-key      = {key/parts.i out_parts }
+             buf_gen-attr.attr-code  = "in-part-key"          
+             buf_gen-attr.attr-value = {key/parts.i in_parts }
+-          .
+-        end .                                  
++          .          
++        end .
++        do vNumAttr = 1 to num-entries(vGetnAttrList,","): 
++           find first buf1_gen-attr no-lock where buf1_gen-attr.table-name = {&table_parts}
++                                              and buf1_gen-attr.p-key      = {key/parts.i in_parts }
++                                              and buf1_gen-attr.attr-code  = entry(vNumAttr,vGetnAttrList,",")
++           no-error .
++           if available buf1_gen-attr 
++           then do:
++              find first buf_gen-attr exclusive-lock where buf_gen-attr.table-name = {&table_parts}
++                                              and buf_gen-attr.p-key      = {key/parts.i out_parts }
++                                              and buf_gen-attr.attr-code  = entry(vNumAttr,vGetnAttrList,",")
++              no-error . 
++              if not avail buf_gen-attr 
++              then do:
++                  create buf_gen-attr.
++                  buffer-copy buf1_gen-attr except p-key to buf_gen-attr.
++                  buf_gen-attr.p-key = {key/parts.i out_parts } .                  
++              end.   
++              else buf_gen-attr.attr-value = buf1_gen-attr.attr-value.                               
++           end.
++        end.                                     
+       end .
+     end .
+ 
+diff --git a/str/parts-f.w b/str/parts-f.w
+--- a/str/parts-f.w
++++ b/str/parts-f.w
+@@ -180,7 +180,7 @@ define variable v-marking-type          
+ /* Definitions for DIALOG-BOX Dialog-Frame                              */
+ &Scoped-define FIELDS-IN-QUERY-Dialog-Frame parts.PS parts.cli-qnty ~
+ parts.cli-base-rate parts.qnty parts.fact-qnty parts.part-code ~
+-parts.cst-code parts.supp-type parts.supp-code parts.last-date ~
++parts.supp-type parts.supp-code parts.last-date ~
+ parts.price-cli parts.exch-code parts.price-rubl parts.price-base
+ &Scoped-define ENABLED-FIELDS-IN-QUERY-Dialog-Frame parts.PS ~
+ parts.supp-type parts.supp-code parts.last-date
+@@ -207,7 +207,7 @@ fi-unit fi-unit-2 fi-vat-type fi-slt-typ
+ FI-label-cena FI-label-summa FI-label-val val-price-cli val-rubl-code ~
+ val-price-rubl val-base-code val-price-base
+ &Scoped-Define DISPLAYED-FIELDS parts.PS parts.cli-qnty parts.cli-base-rate ~
+-parts.qnty parts.fact-qnty parts.part-code parts.cst-code parts.supp-type ~
++parts.qnty parts.fact-qnty parts.part-code parts.supp-type ~
+ parts.supp-code parts.last-date parts.price-cli parts.exch-code ~
+ parts.price-rubl parts.price-base
+ &Scoped-define DISPLAYED-TABLES parts
+@@ -255,10 +255,6 @@ DEFINE BUTTON b-choose-last-date
+      LABEL "b-choose-last-date"
+      SIZE 3 BY .88 TOOLTIP "Годен до".
+ 
+-DEFINE BUTTON b-cst
+-     LABEL "Г&ТД"
+-     SIZE 6 BY 1.
+-
+ DEFINE BUTTON b-del
+      LABEL "&Удалить"
+      SIZE 9 BY 1.
+@@ -530,8 +526,7 @@ DEFINE FRAME Dialog-Frame
+      b-add AT ROW 1 COL 28
+      b-del AT ROW 1 COL 37
+      b-save AT ROW 1 COL 46
+-     b-rest AT ROW 1 COL 57
+-     b-cst AT ROW 1 COL 70
++     b-rest AT ROW 1 COL 57     
+      b-dop AT ROW 1 COL 76 WIDGET-ID 6
+      b-marking AT ROW 1 COL 86 WIDGET-ID 10
+      b-alc-attr AT ROW 1 COL 86
+@@ -557,10 +552,7 @@ DEFINE FRAME Dialog-Frame
+      ub.parts.part-code AT ROW 10.83 COL 13.5 COLON-ALIGNED FORMAT "X(20)"
+           VIEW-AS FILL-IN
+           SIZE 23 BY 1
+-     fi-vat-pc AT ROW 11 COL 65.5 COLON-ALIGNED
+-     ub.parts.cst-code AT ROW 12 COL 13.5 COLON-ALIGNED
+-          VIEW-AS FILL-IN
+-          SIZE 32 BY 1
++     fi-vat-pc AT ROW 11 COL 65.5 COLON-ALIGNED     
+      fi-slt-pc AT ROW 12.08 COL 65.5 COLON-ALIGNED
+      ub.parts.supp-type AT ROW 13.17 COL 13.5 COLON-ALIGNED
+           VIEW-AS FILL-IN
+@@ -661,8 +653,6 @@ ASSIGN
+ 
+ /* SETTINGS FOR BUTTON b-add IN FRAME Dialog-Frame
+    NO-ENABLE                                                            */
+-/* SETTINGS FOR BUTTON b-cst IN FRAME Dialog-Frame
+-   NO-ENABLE                                                            */
+ /* SETTINGS FOR BUTTON b-del IN FRAME Dialog-Frame
+    NO-ENABLE                                                            */
+ /* SETTINGS FOR BUTTON b-dop IN FRAME Dialog-Frame
+@@ -681,8 +671,6 @@ ASSIGN
+    NO-ENABLE                                                            */
+ /* SETTINGS FOR FILL-IN ub.parts.cli-qnty IN FRAME Dialog-Frame
+    NO-ENABLE                                                            */
+-/* SETTINGS FOR FILL-IN ub.parts.cst-code IN FRAME Dialog-Frame
+-   NO-ENABLE                                                            */
+ /* SETTINGS FOR FILL-IN ub.parts.exch-code IN FRAME Dialog-Frame
+    NO-ENABLE EXP-LABEL                                                  */
+ /* SETTINGS FOR FILL-IN ub.parts.fact-qnty IN FRAME Dialog-Frame
+@@ -958,123 +946,6 @@ END.
+ &ANALYZE-RESUME
+ 
+ 
+-&Scoped-define SELF-NAME b-cst
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-cst Dialog-Frame
+-ON CHOOSE OF b-cst IN FRAME Dialog-Frame /* ГТД */
+-DO:
+-  { gbl/stdbtn.i }
+-
+-  define buffer buf_parts for ub.parts .
+-
+-  define variable v-create-part     as logical   no-undo .
+-  define variable v-create-obj      as logical   no-undo .
+-  define variable v-cst-code-format as character no-undo .
+-  define variable v-parts-cst-code  as character no-undo .
+-  define variable v-ok              as logical   no-undo .
+-
+-  if p-mode <> {&update}
+-  and v-parts-recid <> ?
+-  then do:
+-    find first buf_parts no-lock
+-      where recid(buf_parts) = v-parts-recid
+-      no-error .
+-    if available buf_parts
+-    then do:
+-
+-      assign
+-        v-parts-cst-code = buf_parts.cst-code
+-      .
+-
+-/*      run gbl/fldfrmt.p          */
+-/*        (input  "parts":U        */
+-/*        ,input  "cst-code":U     */
+-/*        ,output v-cst-code-format*/
+-/*        ) .                      */
+-
+-      run gbl/d-prompt.w
+-        ( 'title=':U + "Введите новый ГТД" + '\':U
+-        + 'text1=':U + "Документ " + str-encode(buf_parts.in-code, "", '\=':U )
+-          + {&space-char} + "Номер " + str-encode(buf_parts.part-code, "", '\=':U ) + '\':U
+-        + 'text2=' + "Артикул " + str-encode(buf_parts.artic, "", '\=':U )
+-          + {&space-char} + string(buf_parts.prod-type)
+-          + {&space-char} + string(buf_parts.prod-code) + '\':U
+-        + 'format=' + 'X(60)' + '\':U
+-        + 'type=character':U
+-        ,input-output v-parts-cst-code
+-        ).
+-      if return-value = 'false':U
+-      then do:
+-        return . /* --->>>--- */
+-      end.
+-
+-      define variable v-warning as character no-undo .
+-      define buffer buf_db for ub.db .
+-      find first buf_db no-lock
+-        where buf_db.db-num <> 0
+-        no-error .
+-      if available buf_db
+-      then do:
+-        assign
+-          v-warning = "ВНИМАНИЕ! Изменения не будут переданы в другие базы данных"
+-        .
+-      end.
+-
+-      assign
+-        v-ok = false
+-      .
+-      message
+-        "Будет изменен ГТД партии товара" skip
+-        "во всех документах текущей базы данных" skip
+-        "Документ" buf_parts.in-code skip
+-        "Номер " buf_parts.part-code skip
+-        "Артикул" buf_parts.artic buf_parts.prod-type buf_parts.prod-code skip
+-        "Старый ГТД" buf_parts.cst-code skip
+-        "" skip
+-        "Новый ГТД" v-parts-cst-code skip
+-        "" skip
+-        v-warning skip
+-        "Продолжить?" skip
+-        view-as alert-box question buttons yes-no update v-ok .
+-      if v-ok <> true
+-      then do:
+-        return . /* --->>>--- */
+-      end.
+-
+-      run trg/partcst.p
+-        (input v-parts-cst-code    /* p-cst-code  */
+-        ,input buf_parts.in-code   /* p-in-code   */
+-        ,input buf_parts.artic     /* p-artic     */
+-        ,input buf_parts.prod-type /* p-prod-type */
+-        ,input buf_parts.prod-code /* p-prod-code */
+-        ,input buf_parts.part-code /* p-part-code */
+-        ) .
+-
+-      if valid-handle(h-call-prog)
+-      then do:
+-        run reopen-query in h-call-prog no-error .
+-        if error-status :error
+-        then do:
+-          message
+-            vss-workfile vss-revision vss-description skip
+-            "Ошибка при переоткрытии браузера в" h-call-prog :file-name skip
+-            view-as alert-box error .
+-        end.
+-      end.
+-
+-      message
+-        "Изменение ГТД завершено" skip
+-        "ГТД" v-parts-cst-code skip
+-        view-as alert-box information .
+-    end.
+-
+-    run display-fields .
+-  end.
+-END.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
+-
+-
+ &Scoped-define SELF-NAME b-del
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-del Dialog-Frame
+ ON CHOOSE OF b-del IN FRAME Dialog-Frame /* Удалить */
+@@ -1662,21 +1533,6 @@ END.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+-
+-&Scoped-define SELF-NAME ub.parts.cst-code
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL ub.parts.cst-code Dialog-Frame
+-ON RETURN OF ub.parts.cst-code IN FRAME Dialog-Frame /* Номер ГТД */
+-DO:
+-  run apply-focus-next-entry in this-procedure
+-    (input {&self-name}:handle
+-    ).
+-  return no-apply .
+-END.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
+-
+-
+ &Scoped-define SELF-NAME ub.parts.exch-code
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL ub.parts.exch-code Dialog-Frame
+ ON LEAVE OF ub.parts.exch-code IN FRAME Dialog-Frame /* Валюта */
+@@ -2566,9 +2422,7 @@ PROCEDURE apply-focus-next-entry :
+     &scop widget parts.fact-qnty
+     {&apply_focus}
+     &scop widget parts.part-code
+-    {&apply_focus}
+-    &scop widget parts.cst-code
+-    {&apply_focus}
++    {&apply_focus}    
+     &scop widget parts.supp-type
+     {&apply_focus}
+     &scop widget parts.supp-code
+@@ -3067,8 +2921,7 @@ PROCEDURE disable-fields :
+     .
+ 
+     assign
+-      parts.part-code      :sensitive = false
+-      parts.cst-code       :sensitive = false
++      parts.part-code      :sensitive = false      
+       parts.last-date      :sensitive = false
+       b-choose-last-date   :sensitive = false
+       fi-last-date-offset  :sensitive = false
+@@ -3248,8 +3101,7 @@ PROCEDURE display-fields :
+       parts.qnty              :screen-value = ""
+       parts.fact-qnty         :screen-value = ""
+       parts.cli-base-rate     :screen-value = ""
+-      parts.part-code         :screen-value = ""
+-      parts.cst-code          :screen-value = ""
++      parts.part-code         :screen-value = ""      
+       parts.last-date         :screen-value = ""
+       fi-last-date-offset     :screen-value = ""
+       parts.PS                :screen-value = ""
+@@ -3408,9 +3260,7 @@ PROCEDURE display-fields :
+         parts.fact-qnty     :screen-value = string(buf_parts.fact-qnty
+                                                       ,parts.fact-qnty :format)
+         parts.cli-base-rate :screen-value = string(buf_parts.cli-base-rate
+-                                                      ,parts.cli-base-rate :format)
+-        parts.cst-code      :screen-value = string(buf_parts.cst-code
+-                                                      ,parts.cst-code :format)
++                                                      ,parts.cli-base-rate :format)        
+         parts.last-date     :screen-value = string(buf_parts.last-date
+                                                       ,parts.last-date :format)
+         fi-vat-type         :screen-value = string(buf_parts.vat-type
+@@ -3873,11 +3723,9 @@ PROCEDURE display-fields :
+ /*          parts.fact-qnty     :screen-value = string(buf_doc-line.fact-qnty*/
+ /*                                                        ,parts.fact-qnty:format)*/
+ /*          parts.part-code     :screen-value = string(buf_parts.part-code*/
+-/*                                                        ,parts.part-code:format)*/
+-          parts.cst-code      :screen-value = string(buf_trn-doc.cst-code
+-                                                        ,parts.cst-code:format)
++/*                                                        ,parts.part-code:format)*/          
+           parts.last-date     :screen-value = string(?  /* для партий по умолчанию "Годен до" не задан */
+-                                                        ,parts.cst-code:format)
++                                                        ,parts.last-date :format)
+           parts.supp-type     :screen-value = string( { trg/partsprm.i "supp-type" "buf_trn-doc." }
+                                                         , parts.supp-type :format )
+           parts.supp-code     :screen-value = string( { trg/partsprm.i "supp-code" "buf_trn-doc." }
+@@ -4254,8 +4102,7 @@ PROCEDURE enable-fields :
+         .
+       end.
+ 
+-      assign
+-        parts.cst-code      :sensitive = v-can-change-part-code
++      assign        
+         parts.last-date     :sensitive = v-can-change-part-code
+         b-choose-last-date  :sensitive = v-can-change-part-code
+         fi-last-date-offset :sensitive = v-can-change-part-code
+@@ -4451,8 +4298,7 @@ PROCEDURE enable-fields :
+ 
+ 
+       assign
+-        parts.part-code      :modified = false
+-        parts.cst-code       :modified = false
++        parts.part-code      :modified = false        
+         parts.last-date      :modified = false
+         fi-last-date-offset  :modified = false
+         parts.price-base     :modified = false
+@@ -4568,10 +4414,7 @@ PROCEDURE enable-fields :
+     else do:
+       /*
+       Теперь можно в утилите корректировки ВП
+-      */
+-      assign
+-        b-cst :sensitive = true
+-      .
++      */      
+       if v-pharm = true then do:
+           assign
+             b-dop :sensitive = true
+@@ -4579,8 +4422,7 @@ PROCEDURE enable-fields :
+       end.
+       else do:
+          hide b-dop in frame {&frame-name} .
+-      end.
+-      /* hide b-cst in frame {&frame-name} . */
++      end.      
+ 
+          if parts.price-cli:visible then
+          assign
+@@ -4639,7 +4481,7 @@ PROCEDURE enable_UI :
+       WITH FRAME Dialog-Frame.
+   IF AVAILABLE parts THEN
+     DISPLAY parts.PS parts.cli-qnty parts.cli-base-rate parts.qnty parts.fact-qnty
+-          parts.part-code parts.cst-code parts.supp-type parts.supp-code
++          parts.part-code parts.supp-type parts.supp-code
+           parts.last-date parts.price-cli parts.exch-code parts.price-rubl
+           parts.price-base
+       WITH FRAME Dialog-Frame.
+@@ -5095,18 +4937,7 @@ PROCEDURE record-modified :
+         return . /* --->>>--- */
+       end.
+     end.
+-
+-    if parts.cst-code :sensitive
+-    then do:
+-      if parts.cst-code :modified = true
+-      then do:
+-        assign
+-          p-record-modified = true
+-        .
+-        return . /* --->>>--- */
+-      end.
+-    end.
+-
++    
+     if parts.last-date :sensitive
+     then do:
+       if parts.last-date :modified = true
+@@ -5941,7 +5772,7 @@ PROCEDURE update-record :
+         ,input  (input frame {&frame-name} parts.supp-type)  /* p-supp-type        */
+         ,input  (input frame {&frame-name} parts.supp-code)  /* p-supp-code        */
+         ,input  v-new-parts-part-code                        /* p-part-code        */
+-        ,input  (input frame {&frame-name} parts.cst-code )  /* p-cst-code         */
++        ,input  ""                                           /* p-cst-code         */
+         ,input  (input frame {&frame-name} parts.PS)         /* p-ps               */
+         ,input  substitute("&1;&2"
+             , decimal(fi-price-prod :screen-value) * decimal(parts.cli-base-rate :screen-value)
+@@ -6111,14 +5942,7 @@ PROCEDURE update-record :
+           buf_parts.supp-code = integer(parts.supp-code :screen-value)
+           buf_parts.is-supp   = v-create-old-return
+         .
+-      end.
+-
+-      if parts.cst-code :sensitive
+-      then do:
+-        assign
+-          buf_parts.cst-code = string(parts.cst-code :screen-value)
+-        .
+-      end.
++      end.      
+ 
+       if parts.last-date :sensitive
+       then do:
+diff --git a/str/parts-l.w b/str/parts-l.w
+--- a/str/parts-l.w
++++ b/str/parts-l.w
+@@ -105,6 +105,7 @@ define variable vartype as character no-
+ define variable v-ext-mode as character no-undo .
+ define variable v-sum-parts-qnty as decimal no-undo .
+ define variable v-is-return as logical init no .
++define variable v-show-gtd as logical no-undo .
+ 
+ { gbl/objsrv.i }
+ define variable EDOParSec as class ibs.th.gbl.env.prmtrs.edo .
+@@ -373,7 +374,7 @@ parts.fact-qnty
+ 
+ /* Standard List Definitions                                            */
+ &Scoped-Define ENABLED-OBJECTS b-exit b-quit b-mark b-sel b-lkp b-add b-chg ~
+-b-del b-sch b-print b-help RECT-4 RECT-7 b-doc b-b-alt b-pl rs-parts ~
++b-del b-sch b-cst-decl b-print b-help RECT-4 RECT-7 b-doc b-b-alt b-pl rs-parts ~
+ rs-one-all R-find s-code br-parts b-income-in-code b-in b-contract ~
+ FI_price-doc
+ &Scoped-Define DISPLAYED-OBJECTS rs-parts rs-one-all R-find s-code ~
+@@ -498,6 +499,10 @@ DEFINE BUTTON b-mark
+ DEFINE BUTTON b-marking 
+      LABEL "&Марки" 
+      SIZE 10 BY 1 TOOLTIP "Марки".
++     
++DEFINE BUTTON b-cst-decl
++     LABEL "&ГТД" 
++     SIZE 5 BY 1 TOOLTIP "ГТД".     
+ 
+ DEFINE BUTTON b-pl 
+      LABEL "&Место"
+@@ -837,7 +842,8 @@ DEFINE FRAME Dialog-Frame
+      b-b-alt AT ROW 2 COL 34
+      b-pl AT ROW 2 COL 44
+      b-alc-attr AT ROW 2 COL 54
+-     b-marking AT ROW 2 COL 54 
++     b-marking AT ROW 2 COL 54
++     b-cst-decl AT ROW 2 COL 64
+      rs-parts AT ROW 3.13 COL 10 NO-LABEL
+      rs-one-all AT ROW 3.92 COL 10 NO-LABEL
+      R-find AT ROW 3.92 COL 65.5 NO-LABEL WIDGET-ID 6
+@@ -1864,7 +1870,168 @@ end.
+         empty temp-table tt-marking-lines .
+         
+ END.
+-
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&Scoped-define SELF-NAME b-cst-decl
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-cst-decl Dialog-Frame
++ON CHOOSE OF b-cst-decl IN FRAME Dialog-Frame /* ГТД */
++DO:
++    { gbl/stdbtn.i }
++   
++    define variable p-mode as char no-undo.
++    define variable vDeclNum     as character no-undo.
++    define variable vCountryCode as character no-undo.
++    define variable vTitle       as character no-undo.
++    define variable vSaveCst     as logical   no-undo.
++    define variable vTrnCode     as character no-undo.
++    define variable vchgf        as logical   no-undo.
++    
++    define buffer buf_goods      for ub.goods .
++    define buffer buf_gen-attr   for ub.gen-attr .
++    define buffer buf_trn-doc    for ub.trn-doc .
++    define buffer buf_utd        for ub.utd .       
++    
++    if not available parts then do: 
++        message 
++        "Нет партий по товару"
++        view-as alert-box.
++        return no-apply.
++    end.
++    p-mode = {&lookup}.
++    vSaveCst = no.
++    
++    { gbl/chk-actg.i
++        v-cntxt-db-num
++        v-cntxt-userid
++        {&action-head-code-main}
++        'actn_income_chgfact':U
++        {&cntxt-object}
++        parts.host-code
++        parts.obj-type
++        parts.obj-code
++        0
++        0
++        0
++        true
++        vchgf
++      }
++                     
++    find first buf_gen-attr no-lock where buf_gen-attr.table-name = {&table_parts}
++                                      and buf_gen-attr.p-key      = {key/parts.i parts } 
++                                      and buf_gen-attr.attr-code  = "cst-decl-num"
++       no-error .
++    if available buf_gen-attr then
++       vDeclNum =  buf_gen-attr.attr-value .
++    
++    find first buf_gen-attr no-lock where buf_gen-attr.table-name = {&table_parts}
++                                      and buf_gen-attr.p-key      = {key/parts.i parts } 
++                                      and buf_gen-attr.attr-code  = "cst-country-code"
++       no-error .
++    if available buf_gen-attr then
++       vCountryCode =  buf_gen-attr.attr-value .
++             
++    find first buf_goods no-lock where buf_goods.artic = parts.artic and 
++                                       buf_goods.prod-code = parts.prod-code and 
++                                       buf_goods.prod-type = parts.prod-type 
++       no-error .
++    if available buf_goods then do:    
++        vTitle = substitute("партия № &1, товар &2 &3", parts.part-code, buf_goods.gds-code, buf_goods.gds-name).
++        /* если товар импортный, проверяем, можно ли редактировать ГТД */
++        if buf_goods.alpha1 <> "RU" then do:
++            if v-edit-parts and vchgf then do:    
++                /* позволяем редактировать только для ручных накладных прихода */        
++                find first buf_trn-doc no-lock
++                  where buf_trn-doc.doc-code = parts.out-code
++                  no-error .       
++                if available buf_trn-doc
++                then do:  
++                    vTrnCode = parts.out-code.
++                    /* проверка, что нет связи с УПД */
++                    find first buf_utd no-lock 
++                         where buf_utd.doc-code = parts.out-code
++                       no-error .
++                    if not available buf_utd then       
++                       p-mode = {&update}. 
++                end.  
++            end.
++        end.    
++    end.    
++    if vTrnCode > "" then vTitle = substitute("накл №&1, &2",vTrnCode,vTitle).
++  
++    run str/cst-decl-brw.w (input parparentproc,
++                            input no,
++                            input vTitle,
++                            input p-mode,
++                            input-output vDeclNum,
++                            input-output vCountryCode,
++                            output vSaveCst
++                            )  .
++    if error-status :error
++    then do:
++      if error-status :get-message(1) <> '':u
++      then do:
++        message
++          vss-workfile vss-revision vss-description skip
++          "Ошибка при вызове процедуры cst-decl-brw.w" skip
++          error-status :get-message(1) skip
++          return-value skip
++          view-as alert-box error .
++      end.
++      undo, return no-apply .
++    end.                      
++    if p-mode = {&update} and vSaveCst then 
++    do:
++       if vDeclNum = "" or vCountryCode = "" then do:
++           find first buf_gen-attr exclusive-lock where buf_gen-attr.table-name = {&table_parts}
++                                          and buf_gen-attr.p-key      = {key/parts.i parts } 
++                                          and buf_gen-attr.attr-code  = "cst-decl-num"
++           no-error . 
++           if avail buf_gen-attr 
++           then delete buf_gen-attr.
++           find first buf_gen-attr exclusive-lock where buf_gen-attr.table-name = {&table_parts}
++                                          and buf_gen-attr.p-key      = {key/parts.i parts } 
++                                          and buf_gen-attr.attr-code  = "cst-country-code"
++           no-error . 
++           if avail buf_gen-attr 
++           then delete buf_gen-attr.
++       end.
++       else do:     
++           find first buf_gen-attr exclusive-lock where buf_gen-attr.table-name = {&table_parts}
++                                          and buf_gen-attr.p-key      = {key/parts.i parts } 
++                                          and buf_gen-attr.attr-code  = "cst-decl-num"
++           no-error . 
++           if avail buf_gen-attr 
++           then assign buf_gen-attr.attr-value = vDeclNum.
++           else do:
++              create buf_gen-attr .
++              assign
++                 buf_gen-attr.table-name = {&table_parts}
++                 buf_gen-attr.p-key      = {key/parts.i parts } 
++                 buf_gen-attr.attr-code  = "cst-decl-num"
++                 buf_gen-attr.attr-value = vDeclNum
++                 .   
++           end.
++           
++           find first buf_gen-attr exclusive-lock where buf_gen-attr.table-name = {&table_parts}
++                                          and buf_gen-attr.p-key      = {key/parts.i parts } 
++                                          and buf_gen-attr.attr-code  = "cst-country-code"
++           no-error . 
++           if avail buf_gen-attr 
++           then assign buf_gen-attr.attr-value = vCountryCode.
++           else do:
++              create buf_gen-attr .
++              assign
++                 buf_gen-attr.table-name = {&table_parts}
++                 buf_gen-attr.p-key      = {key/parts.i parts } 
++                 buf_gen-attr.attr-code  = "cst-country-code"
++                 buf_gen-attr.attr-value = vCountryCode
++                 .      
++           end. 
++       end.
++    end.                           
++    
++END.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+@@ -3400,6 +3567,14 @@ PROCEDURE display-parts-info :
+           end.
+         end.
+       end.
++      define buffer buf_gen-attr for ub.gen-attr. 
++      if available buf_goods 
++         and buf_goods.alpha1 = "RU" 
++         and  not can-find(first buf_gen-attr no-lock where buf_gen-attr.table-name = {&table_parts}
++                                                        and buf_gen-attr.p-key      = {key/parts.i parts } 
++                                                        and buf_gen-attr.attr-code  = "cst-decl-num") 
++          then v-show-gtd = no.
++      else v-show-gtd = yes.
+ 
+       display
+         FI_parts_orig-in-code
+@@ -3439,6 +3614,14 @@ PROCEDURE display-parts-info :
+           enable b-vsd with frame {&frame-name}.
+         end .
+       end .
++      if v-show-gtd then do:          
++         enable b-cst-decl with frame {&frame-name}.
++         /*view b-cst-decl in frame {&frame-name}.*/
++      end.   
++      else do:
++         /*hide b-cst-decl in frame {&frame-name}.*/
++         disable b-cst-decl with frame {&frame-name}.
++      end.   
+     end.
+ 
+   end. /* do with frame */
+@@ -3467,7 +3650,7 @@ PROCEDURE enable_UI :
+           FI_parts_cli-base-rate FI_parts_SLT-type FI_parts_SLT-pc
+           FI_country-name FI_purch-code FI_contract-prn-code
+       WITH FRAME Dialog-Frame.
+-  ENABLE b-exit b-quit b-mark b-sel b-lkp b-add b-chg b-del b-sch b-print
++  ENABLE b-exit b-quit b-mark b-sel b-lkp b-add b-chg b-del b-sch b-cst-decl b-print
+          b-help RECT-4 RECT-7 b-doc b-b-alt b-pl rs-parts rs-one-all R-find
+          s-code br-parts b-income-in-code b-in b-contract FI_price-doc
+       WITH FRAME Dialog-Frame.
+@@ -3689,7 +3872,7 @@ PROCEDURE main-block-procedure :
+         view-as alert-box information .
+       undo, return error .
+     end.
+-
++        
+     { gbl/gdscdat.i
+       buf_goods.gds-code
+       "'alcohol-prod=request':u"
+@@ -4067,6 +4250,7 @@ PROCEDURE main-block-procedure :
+       b-alc-attr when v-alcohol-prod = yes
+       b-vsd when v-mercury-prod = yes
+       b-marking when v-marking = yes
++      b-cst-decl when v-show-gtd = yes
+       WITH FRAME {&frame-name}.
+ 
+     assign
+@@ -4902,7 +5086,7 @@ run get-sort-column-phrase in this-proce
+ assign
+   del-list = ""
+ .
+-disable b-add b-chg b-del b-mark with frame {&frame-name}.
++disable b-add b-chg b-del b-mark with frame {&frame-name}. 
+ 
+ 
+ &scop flt-open-open-query open query br-parts for each parts no-lock
+@@ -5359,7 +5543,7 @@ PROCEDURE ui-on-03 :
+                 b-chg
+                 b-b-alt
+                 b-pl
+-                b-mark
++                b-mark                
+                 with frame {&frame-name}.
+             end.
+           end.
+@@ -5406,7 +5590,7 @@ PROCEDURE ui-on-03 :
+               b-chg
+               b-b-alt
+               b-pl
+-              b-mark
++              b-mark              
+               with frame {&frame-name}.
+           end.
+           if buf_trn-doc.ext-doc-type = {&TDEDT_Inv}      or
+@@ -5538,7 +5722,7 @@ PROCEDURE ui-on-03 :
+               b-chg
+               b-b-alt
+               b-pl
+-              b-mark
++              b-mark              
+               with frame {&frame-name}.
+           end.
+           define buffer buf_clients for ub.clients .
+@@ -5796,7 +5980,7 @@ PROCEDURE ui-on-03 :
+               b-chg
+               b-b-alt
+               b-pl
+-              b-mark
++              b-mark              
+               with frame {&frame-name}.
+           end.
+           if buf_trn-doc.status_ <> {&permitted}
+diff --git a/str/trn-stat.p b/str/trn-stat.p
+--- a/str/trn-stat.p
++++ b/str/trn-stat.p
+@@ -112,6 +112,8 @@ define buffer buf_cash-pay-attr for ub.c
+ define buffer bf_utd            for ub.utd.
+ define buffer bf_utd-l          for ub.utd-lines.
+ define buffer sep_auto-tank-attr  for ub.auto-tank-attr.
++define buffer buf_utd             for ub.utd.
++define buffer buf_gen-attr        for ub.gen-attr .
+ 
+ define variable inv-shipvalue                as   logical                     no-undo.
+ define variable par-gen-mrgn-ie              as   character                   no-undo.
+@@ -259,6 +261,10 @@ define variable v-expense-return as logi
+ 
+ {str/tt-nomark.i}
+ 
++function is-foreign-goods returns logical 
++   (input p-artic as character,
++    input p-prod-type as character,
++    input p-prod-code as integer) forward.
+ 
+ define stream str-err.
+ 
+@@ -2008,8 +2014,8 @@ vartechproliv = no
+             undo, return error return-value .
+           end.
+         end.
+-        if varstatus = {&fact} then do :
+-            run adm/shattri.p (
++        if varstatus = {&fact} then do :            
++             run adm/shattri.p (
+                 input "get":U
+                 ,input bf_trn-doc.obj-type
+                 ,input bf_trn-doc.obj-code
+@@ -2022,15 +2028,16 @@ vartechproliv = no
+                 ,output v-value-logical
+                 ,output par-type
+                 ,INPUT-OUTPUT TABLE thbjattr_thbj-attr
+-                ) no-error .
+-            if not error-status :error and v-value-logical = true then do :
++                ) no-error .                
++            do: 
+               for each bf_doc-line no-lock
+                  where bf_doc-line.obj-code = bf_trn-doc.obj-code
+                    and bf_doc-line.obj-type = bf_trn-doc.obj-type
+                    and bf_doc-line.doc-code = bf_trn-doc.doc-code
+                    :
+-                   run clntattr-value in this-procedure ( input bf_doc-line.prod-type, input bf_doc-line.prod-code, input {&attr-foreign-producer}, output v-attr-value, output v-attr-type ) .
+-                   assign v-is-foreign-producer = logical( v-attr-value ) .
++                   v-is-foreign-producer = is-foreign-goods ( bf_doc-line.artic,
++                                                              bf_doc-line.prod-type, 
++                                                              bf_doc-line.prod-code ) .                                                                                                      
+                    if v-is-foreign-producer = true then do :
+                       find first bf-cst_parts
+                             where bf-cst_parts.obj-type  = bf_trn-doc.obj-type   and
+@@ -2039,12 +2046,37 @@ vartechproliv = no
+                                   bf-cst_parts.prod-code = bf_doc-line.prod-code and
+                                   bf-cst_parts.artic     = bf_doc-line.artic     and
+                                   bf-cst_parts.out-code  = bf_trn-doc.doc-code   no-lock no-error.
+-                      if available bf-cst_parts and ( bf-cst_parts.cst-code = "" or bf-cst_parts.cst-code = ? )
+-                      then do :
+-                        undo, return error substitute ("Закрытие накладной по ФАКТУ невозможно. Для товара &1 &2 &3 не указан номер ГТД."  ,
+-                                                        bf_doc-line.artic     ,
+-                                                        bf_doc-line.prod-type ,
+-                                                        bf_doc-line.prod-code ) .
++                      if available bf-cst_parts 
++                      then do :                          
++                        /* проверка, что нет связи с УПД */
++                        find first buf_utd no-lock 
++                             where buf_utd.doc-code = bf-cst_parts.out-code
++                           no-error .
++                        if not available buf_utd then do:                            
++                            /* ищем на партии номер ГТД */
++                            find first buf_gen-attr no-lock where buf_gen-attr.table-name = {&table_parts}
++                                                              and buf_gen-attr.p-key      = {key/parts.i bf-cst_parts } 
++                                                              and buf_gen-attr.attr-code  = "cst-decl-num"
++                               no-error .
++                            if not available buf_gen-attr then do:                                  
++                              if parmessage = yes and not v-value-logical 
++                              then do:
++                                assign
++                                  varlog = no.
++                                message
++                                "Внимание! В поставке присутствуют товары имортного производства с не введенными данными ГТД."
++                                "Продолжить закрытие документа?"
++                                view-as alert-box buttons yes-no update varlog.
++                                if varlog <> yes
++                                then do:
++                                  run waitfram-hide in this-procedure no-error.
++                                  undo, return error.
++                                end.
++                              end.
++                              else
++                                undo, return error "Внимание! В поставке присутствуют товары имортного производства. Для таких товаров необходимо добавить номер ГТД.".                                                    
++                            end.                                
++                        end.                                                            
+                       end.
+                    end.
+               end.
+@@ -2892,11 +2924,11 @@ vartechproliv = no
+           assign
+             bf_trn-doc.status_ = varstatus
+             bf_trn-doc.flag_   = varflag.
+-            if     bf_trn-doc.status_ eq {&fact} 
++            /*if     bf_trn-doc.status_ eq {&fact} 
+                    and bf_trn-doc.flag_
+             then do:
+                crUtdReturn(bf_trn-doc.doc-code).
+-            end.
++            end.*/
+            /* На внутренний приходный запрос создадим внутренний расходный запрос Если Контрагент АКТИВЕН
+              , если нет то  и в новостях */
+            if bf_trn-doc.ext-doc-type = {&TDEDT_Pri_Perem } and
+@@ -3291,11 +3323,11 @@ vartechproliv = no
+                   bf_trn-doc.status_ = varstatus
+                   bf_trn-doc.flag_   = fact-ok
+                 .
+-                if     bf_trn-doc.status_ eq {&fact} 
++                /*if     bf_trn-doc.status_ eq {&fact} 
+                    and bf_trn-doc.flag_
+                 then do:
+                    crUtdReturn(bf_trn-doc.doc-code).
+-                end.
++                end.*/
+                 run cus/rcvsttr.p  ( parparentproc , recid(bf_trn-doc) ) no-error .
+                 if error-status :error
+                 then do:
+@@ -4903,4 +4935,23 @@ define variable v-uh as handle no-undo .
+   end.
+   end.
+ 
+-end procedure. /* need-ver-spec */
+\ No newline at end of file
++end procedure. /* need-ver-spec */
++
++function is-foreign-goods returns logical
++   (input p-artic as character,
++    input p-prod-type as character,
++    input p-prod-code as integer):
++        
++   define variable v-frg as logical no-undo.
++   define buffer bf_goods for ub.goods.
++     
++   find first bf_goods no-lock where 
++              bf_goods.artic     = p-artic     and
++              bf_goods.prod-type = p-prod-type and
++              bf_goods.prod-code = p-prod-code 
++   no-error.
++   if available  bf_goods and bf_goods.alpha1 <> "ru"
++   then  v-frg = yes.
++   return v-frg.
++                                         
++end function.                                        
+\ No newline at end of file
+diff --git a/trg/partcopy.i b/trg/partcopy.i
+--- a/trg/partcopy.i
++++ b/trg/partcopy.i
+@@ -72,12 +72,15 @@ procedure partcopy :
+   define buffer buf_goods for ub.goods .
+   define buffer buf_trn-doc for ub.trn-doc .
+   define buffer pri_trn-doc for ub.trn-doc .
+-  define buffer buf_chk-doc for ub.chk-doc .
++  define buffer buf_chk-doc for ub.chk-doc .    
++  
++  define variable vGetnAttrList as character no-undo init "cst-decl-num,cst-country-code".
++  define variable vNumAttr as integer no-undo.
+ 
+   /* процедура создания партии в свободной или расходной зоне */
+   do
+   on error undo, return error return-value
+-  :
++  :      
+     if p-free-output-copy = true
+     then do:
+       if  p-out-code <> {&free-code}
+@@ -138,7 +141,6 @@ procedure partcopy :
+           buf_parts.cli-qnty  = 0
+         .
+         
+-
+         /* сделаем партию доступной для поиска через первичный индекс */
+         /* todo - возможно это не нужно, так как блок выделен в отдельную процедуру */
+         validate buf_parts .
+@@ -151,6 +153,26 @@ procedure partcopy :
+                                         ,input (buffer buf_parts:handle)
+                                         ,output part-key-rec).
+                                         
++      do vNumAttr = 1 to num-entries(vGetnAttrList,","): 
++           find first buf1_gen-attr no-lock where buf1_gen-attr.table-name = {&table_parts}
++                                              and buf1_gen-attr.p-key      = orig-part-key-rec
++                                              and buf1_gen-attr.attr-code  = entry(vNumAttr,vGetnAttrList,",")
++           no-error .
++           if available buf1_gen-attr 
++           then do:
++              find first buf_gen-attr no-lock where buf_gen-attr.table-name = {&table_parts}
++                                              and buf_gen-attr.p-key      = part-key-rec
++                                              and buf_gen-attr.attr-code  = entry(vNumAttr,vGetnAttrList,",")
++              no-error . 
++              if not avail buf_gen-attr 
++              then do:
++                  create buf_gen-attr.
++                  buffer-copy buf1_gen-attr except p-key to buf_gen-attr.
++                  buf_gen-attr.p-key = part-key-rec .                  
++              end.                                  
++           end.
++      end.                                  
++                                        
+       for each ub.gen-attr no-lock where ub.gen-attr.table-name = {&excise-mark}
+             and ub.gen-attr.p-key =  orig-part-key-rec:
+         
+@@ -2128,6 +2150,11 @@ procedure partcopy-update-parts-delete :
+                                                         and del_marking-lines.prt-code = buf_parts.prt-code:
+               delete del_marking-lines .
+             end.
++            for each buf1_gen-attr exclusive-lock where buf1_gen-attr.table-name = {&table_parts}
++                                                    and buf1_gen-attr.p-key      = part-key-rec
++            :
++                delete buf1_gen-attr.
++            end.                                      
+             delete buf_parts .
+             
+           end.
+@@ -2430,6 +2457,11 @@ procedure partcopy-update-parts-delete :
+               find current buf1_gen-attr exclusive-lock.                                                   
+               delete buf1_gen-attr .
+             end.
++            for each buf1_gen-attr exclusive-lock where buf1_gen-attr.table-name = {&table_parts}
++                                                    and buf1_gen-attr.p-key      = part-key-rec
++            :
++                delete buf1_gen-attr.
++            end.   
+             delete buf_parts .
+           end.
+         end.
+diff --git a/upd/000000045.xml b/upd/000000045.xml
+new file mode 100644
+--- /dev/null
++++ b/upd/000000045.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="windows-1251"?>
++<Root>
++   <After-Imp-Run After-Imp-Run-Procedure= "upd/26000521.p">
++   </After-Imp-Run>
++</Root>
+diff --git a/upd/26000521.p b/upd/26000521.p
+new file mode 100644
+--- /dev/null
++++ b/upd/26000521.p
+@@ -0,0 +1,69 @@
++block-level on error undo, throw.
++{ cmp/trg-def.i  }
++
++define input  parameter parparentproc as handle no-undo.
++define input  parameter iparam        as character no-undo.
++define output parameter oOk           as logical no-undo.
++/*
++define var oOk           as logical no-undo.*/
++define temp-table x_thbj-attr no-undo like ub.thbj-attr.
++
++function ThbjattrUpd return logical
++    (input p-prop-code as character,
++     input p-prop-val as LOGICAL):
++     
++    define variable vOk as logical no-undo.    
++    define buffer buf_thbj-attr for ub.thbj-attr.
++    
++    vOk = true.
++
++    for each x_thbj-attr:           
++        FIND FIRST buf_thbj-attr EXCLUSIVE-LOCK WHERE  
++                               buf_thbj-attr.upper-prop-code eq {&attr-nakl_par}
++                           and buf_thbj-attr.obj-type        eq x_thbj-attr.obj-type
++                           and buf_thbj-attr.obj-code        eq x_thbj-attr.obj-code
++                           and buf_thbj-attr.prop-code       eq p-prop-code                          
++        NO-WAIT NO-ERROR.                       
++        IF AVAILABLE buf_thbj-attr 
++           AND buf_thbj-attr.property-value-logical <> p-prop-val 
++        THEN DO:                                   
++           buf_thbj-attr.property-value-logical = p-prop-val.           
++        end.           
++    end.
++    return vOk.
++end.
++
++PROCEDURE ObjCodeList:
++   define buffer buf_thbj-attr for ub.thbj-attr.
++   for each buf_thbj-attr no-lock where                           
++            buf_thbj-attr.upper-prop-code = {&attr-nakl_par}
++        and buf_thbj-attr.prop-code       = '' :                   
++      if (g#db-num = 0 and 
++          (buf_thbj-attr.obj-type = {&db} or 
++          (buf_thbj-attr.obj-type = "" and buf_thbj-attr.obj-code = 0)))
++          or
++          (g#db-num <> 0 and 
++           buf_thbj-attr.obj-type = {&shop} and 
++           buf_thbj-attr.obj-code = g#db-num)
++      then do:         
++          find first x_thbj-attr where
++              x_thbj-attr.obj-type = buf_thbj-attr.obj-type and
++              x_thbj-attr.obj-code = buf_thbj-attr.obj-code no-error .   
++          if not available x_thbj-attr then do:
++            create  x_thbj-attr.
++            buffer-copy buf_thbj-attr to X_thbj-attr.                    
++          end.    
++      end.
++   end.          
++END PROCEDURE. 
++
++/* собираем список локальных секций */
++run ObjCodeList.
++   
++/* Ищем в секции параметр и создаем, если его нет */
++oOk = ThbjattrUpd({&attr-nakl_par_gtd-to-imp-prod},YES).
++
++
++
++
++  

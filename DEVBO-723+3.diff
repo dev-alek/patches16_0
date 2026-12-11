@@ -1,0 +1,62 @@
+# HG changeset patch
+# User EShklyar
+# Parent  154064ace35eba9961dbbd0223326b16285ef424
+refs #DEVBO-723 Сохранение СО на кассе и передача в TH
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-723
+
+переименование Отчет о незавершенных операциях
+
+diff --git a/str/rep-slips.w b/str/rep-slips.w
+--- a/str/rep-slips.w
++++ b/str/rep-slips.w
+@@ -98,7 +98,7 @@ function func-kind returns character
+         when 2 then 
+             return "Отчет ТУ" .
+         when 3 then 
+-            return "Кассовый отчет о незавершенных возвратах" .
++            return "Отчет о незавершенных операциях" .
+         when 4 then 
+             return "Финансовый отчет" .
+         when 5 then 
+@@ -162,7 +162,7 @@ DEFINE VARIABLE v-kind     AS INTEGER FO
+     LIST-ITEM-PAIRS "Все",0,
+     "Z-отчет",1,
+     "Отчет ТУ",2,
+-    "Кассовый отчет о незавершенных возвратах",3,
++    "Отчет о незавершенных операциях",3,
+     "Финансовый отчет",4,
+     "Отчет по топливу и платежам",5,
+     "Отчет по услугам",6,
+@@ -454,13 +454,13 @@ ON value-changed OF v-src IN FRAME Dialo
+                     Kind_ = "Все" + {&comma-char} + '0':U + {&comma-char} + 
+                         "Z-отчет" + {&comma-char} + '1':U + {&comma-char} + 
+                         "Отчет ТУ" + {&comma-char} + '2':U + {&comma-char} + 
+-                        /*              "Кассовый отчет о незавершенных возвратах" + {&comma-char} + '3':U + {&comma-char} +*/
++                        "Отчет о незавершенных операциях" + {&comma-char} + '3':U + {&comma-char} +
+                         "Финансовый отчет" + {&comma-char} + '4':U + {&comma-char} + 
+                         "Отчет по топливу и платежам" + {&comma-char} + '5':U + {&comma-char} + 
+                         "Отчет по услугам" + {&comma-char} + '6':U + {&comma-char} + 
+                         "Отчет по аннуляциям" + {&comma-char} + '7':U + {&comma-char} + 
+                         "Отчет по сбросам и переливам" + {&comma-char} + '8':U + {&comma-char} + 
+-                        "Отчет по товароам" + {&comma-char} + '9':U + {&comma-char} + 
++                        "Отчет по товарам" + {&comma-char} + '9':U + {&comma-char} + 
+                         "Сменный отчет АСУ Заправщик" + {&comma-char} + '10':U .          
+                 end.
+             when 1 then 
+@@ -473,12 +473,13 @@ ON value-changed OF v-src IN FRAME Dialo
+                 end.
+             when 3 then 
+                 do:
+-                    Kind_ = "Финансовый отчет" + {&comma-char} + '4':U + {&comma-char} + 
++                    Kind_ = "Отчет о незавершенных операциях" + {&comma-char} + '3':U + {&comma-char} +
++                        "Финансовый отчет" + {&comma-char} + '4':U + {&comma-char} + 
+                         "Отчет по топливу и платежам" + {&comma-char} + '5':U + {&comma-char} + 
+                         "Отчет по услугам" + {&comma-char} + '6':U + {&comma-char} + 
+                         "Отчет по аннуляциям" + {&comma-char} + '7':U + {&comma-char} + 
+                         "Отчет по сбросам и переливам" + {&comma-char} + '8':U + {&comma-char} + 
+-                        "Отчет по товароам" + {&comma-char} + '9':U .             
++                        "Отчет по товарам" + {&comma-char} + '9':U .             
+                 end.
+             when 4 then 
+                 do:

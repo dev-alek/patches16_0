@@ -1,0 +1,1970 @@
+# HG changeset patch
+# Parent  3234b08fcdc5382201c4200a91345880caf6bb70
+refs #DEVBO-817 ПРОЦЕДУРА ОПРЕДЕЛЕНИЯ НАЛИЧИЯ РАСХОЖДЕНИЙ
+3.1.3.1	Процедура проверки и анализа расхождений
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-817
+
+diff --git a/bge/bge-shd.p b/bge/bge-shd.p
+--- a/bge/bge-shd.p
++++ b/bge/bge-shd.p
+@@ -822,6 +822,23 @@ on error undo, return error
+             end.
+         end.        /* if v-exp-fo = yes  */
+     end.        /* NOT ( if v-incr = no  ) */
++    
++    if p-db-num <> 0 then
++    do:
++      run write-to-log ( vss-workfile + {&space-char} + " Запуск процедуры определения наличия расхождений. " ) .
++      run bge/bge-shift-diff.p (p-db-num) no-error.
++      if error-status:error then
++      do:
++        run write-to-log ( vss-workfile + {&space-char}
++                         + substitute( " Ошибка при выполнении процедуры определения наличия расхождений. &1 "
++                           , if return-value <> "" then return-value else error-status:get-message(1)
++                           )
++                         ) .
++        undo, return error .
++      end.
++    end.
++    
++    
+ end.
+ 
+ /*==========================================================================*/
+diff --git a/bge/bge-shift-diff.p b/bge/bge-shift-diff.p
+new file mode 100644
+--- /dev/null
++++ b/bge/bge-shift-diff.p
+@@ -0,0 +1,299 @@
++block-level on error undo, throw.
++/*
++
++$Revision$
++$Author$
++$Date$
++$Workfile$
++$Archive$
++
++Процедура определения наличия асхождений
++
++Автор: Ростовцев Александр
++Дата создания: 05/11/2026
++Author: Aleksandr Rostovtsev
++Creation date: 05/11/2026
++
++
++*/
++using ibs.th.str.*.
++define input parameter p-db-num as integer no-undo .
++
++define variable vss-revision    as char no-undo init "$Revision$":U .
++define variable vss-author      as char no-undo init "$Author$":U .
++define variable vss-date        as char no-undo init "$Date$":U .
++define variable vss-workfile    as char no-undo init "$Workfile$":U .
++define variable vss-archive     as char no-undo init "$Archive$":U .
++define variable vss-description as char no-undo init "Процедура определения наличия расхождений".
++
++{ cmp/trg-def.i }
++{ cmp/library.i }
++{ gbl/getcntxt.i def }
++{ gbl/ptrlprop.i def}
++{ gbl/key-rec.i }
++
++define temp-table tt-shift-diff like ub.shift-diff
++  field trkVal  as decimal
++  field diff1   as decimal
++  field diff2   as decimal
++  field diff3   as decimal
++  field isIcnt  as logical
++.
++define variable vPrevShiftDate  as date    no-undo. 
++define variable vPrevShiftNum   as integer no-undo. 
++
++define buffer buf_clients    for ub.clients.
++define buffer shift-obj      for ub.shift-obj.
++define buffer shift-diff     for ub.shift-diff.
++define buffer rvs-doc        for ub.rvs-doc.
++define buffer rvs-line-pump  for ub.rvs-line-pump.
++define buffer goods          for ub.goods.
++define buffer next_shift-obj for ub.shift-obj.
++
++define stream prt.
++{ bge/shift-diff.i }
++
++output stream prt to shift-diff.txt.
++
++define variable vCalcDate as date no-undo.
++vCalcDate = today.
++/* для отладки */
++/*vCalcDate = 11/12/2026.*/
++
++FOR EACH buf_clients WHERE
++         buf_clients.db-num   = p-db-num
++     AND buf_clients.obj-type = {&shop}
++:
++/* определим включена ли функция автоматического создания документа        */
++/* инвентаризации счетчиков ТРК при переходе значения счетчиков через ноль */
++{ gbl/ptrlprop.i run buf_clients.obj-type buf_clients.obj-code}
++_SHIFT_OBJ:
++for each shift-obj no-lock where
++         shift-obj.obj-type   =  buf_clients.obj-type
++     and shift-obj.obj-code   =  buf_clients.obj-code
++     and shift-obj.shift-date <= vCalcDate
++     and shift-obj.shift-date >= vCalcDate - 3
++     and shift-obj.status_    =  {&sht-closed}
++    by shift-obj.shift-date desc by shift-obj.shift-num desc 
++:  /* идем по сменам за 3 предыдущих дня */
++  for first shift-diff no-lock where
++            shift-diff.obj-type   =  buf_clients.obj-type
++        and shift-diff.obj-code   =  buf_clients.obj-code
++        and shift-diff.shift-date =  shift-obj.shift-date
++        and shift-diff.shift-num  =  shift-obj.shift-num
++  :
++    /*  если уже находили расхождений по смены, то пропускаем */
++    next _SHIFT_OBJ.  
++  end.
++
++  _NOZZLE:
++  for first rvs-doc no-lock where
++            rvs-doc.obj-type   = buf_clients.obj-type
++        and rvs-doc.obj-code   = buf_clients.obj-code
++        and rvs-doc.status_    = {&fact}
++        and rvs-doc.shift-date = shift-obj.shift-date
++        and rvs-doc.shift-num  = shift-obj.shift-num
++        and rvs-doc.rvs-type   = {&rvs-shift},
++      each  rvs-line-pump no-lock where
++            rvs-line-pump.rvs-code = rvs-doc.rvs-code,
++      first goods no-lock where
++            goods.gds-code = rvs-line-pump.gds-code
++      by rvs-line-pump.pump-code by rvs-line-pump.nozzle-code
++  :  /* идем по в сем ТРК и пистолетам сверок текущей смены */
++    
++    create tt-shift-diff.
++    assign
++      tt-shift-diff.obj-type    = buf_clients.obj-type
++      tt-shift-diff.obj-code    = buf_clients.obj-code
++      tt-shift-diff.shift-date  = shift-obj.shift-date
++      tt-shift-diff.shift-num   = shift-obj.shift-num
++      tt-shift-diff.pump-code   = rvs-line-pump.pump-code
++      tt-shift-diff.nozzle-code = rvs-line-pump.nozzle-code
++      tt-shift-diff.gds-code    = goods.gds-code
++      tt-shift-diff.gds-name    = goods.gds-name
++      tt-shift-diff.trkVal      = rvs-line-pump.state-el-cnt
++    .
++    
++    /* 3.1.3.4 Проверка обнуления счетчиков ТРК */
++    if not ptrlprop-avtinvpm then
++    do:
++      run chkResetTrk in this-procedure (
++         input buf_clients.obj-type 
++        ,input buf_clients.obj-code
++        ,input shift-obj.shift-date
++        ,input shift-obj.shift-num
++        ,input rvs-line-pump.pump-code
++        ,input rvs-line-pump.nozzle-code
++        ,output tt-shift-diff.diff
++      ).
++      if tt-shift-diff.diff < 0 then 
++      do:
++        tt-shift-diff.description = "Расхождение возникло из-за обнуления счетчика".
++        next _NOZZLE.
++      end.
++      tt-shift-diff.diff = 0.
++    end.
++
++    /* 3.1.3.2 */  
++    run chkDiffByCheckAndTrk in this-procedure (
++       input buf_clients.obj-type 
++      ,input buf_clients.obj-code
++      ,input shift-obj.shift-date 
++      ,input shift-obj.shift-num 
++      ,input rvs-line-pump.pump-code 
++      ,input rvs-line-pump.nozzle-code 
++      ,output tt-shift-diff.diff
++    ).
++    if tt-shift-diff.diff = 0 then next _NOZZLE.
++    
++    /* 3.1.3.3  пп.1  Анализ компенсирующих расхождений c предыдущей сменой */
++    /* ищем предыдущую смену */
++    run getPrevShift in this-procedure (
++       input buf_clients.obj-type
++      ,input buf_clients.obj-code
++      ,input shift-obj.shift-date
++      ,input shift-obj.shift-num
++      ,output vPrevShiftDate
++      ,output vPrevShiftNum
++    ).
++  
++    if vPrevShiftDate <> ? then
++    do:
++      run chkDiffByCheckAndTrk in this-procedure (
++         input buf_clients.obj-type 
++        ,input buf_clients.obj-code
++        ,input vPrevShiftDate
++        ,input vPrevShiftNum
++        ,input rvs-line-pump.pump-code
++        ,input rvs-line-pump.nozzle-code
++        ,output tt-shift-diff.diff1
++      ).
++      if tt-shift-diff.diff + tt-shift-diff.diff1 = 0 then
++      do:
++        tt-shift-diff.description = substitute(
++          "Расхождение компенсируется со сменой № &1 от &2",
++          vPrevShiftNum,
++          string(vPrevShiftDate,"99.99.9999")
++        ).     
++        next _NOZZLE.
++      end.
++    end.
++
++    /* 3.1.3.3  пп.2 Определение компенсирующего расхождения с следующей сменой. */
++    for first next_shift-obj no-lock where 
++              next_shift-obj.obj-type = buf_clients.obj-type
++          and next_shift-obj.obj-code = buf_clients.obj-code
++          and ((next_shift-obj.shift-date = shift-obj.shift-date and
++                next_shift-obj.shift-num > shift-obj.shift-num)
++           or
++              next_shift-obj.shift-date > shift-obj.shift-date)
++          and next_shift-obj.status_    =  {&sht-closed}
++    : 
++      run chkDiffByCheckAndTrk in this-procedure (
++         input buf_clients.obj-type 
++        ,input buf_clients.obj-code
++        ,input next_shift-obj.shift-date
++        ,input next_shift-obj.shift-num 
++        ,input rvs-line-pump.pump-code 
++        ,input rvs-line-pump.nozzle-code 
++        ,output tt-shift-diff.diff1
++      ).
++      if tt-shift-diff.diff + tt-shift-diff.diff1 = 0 then
++      do:
++        tt-shift-diff.description = substitute(
++          "Расхождение компенсируется со сменой № &1 от &2",
++          next_shift-obj.shift-num,
++          string(next_shift-obj.shift-date,"99.99.9999")
++        ).     
++        next _NOZZLE.
++      end.
++    end.
++
++    
++    /* 3.1.3.3  пп.3 Определение потенциального-компенсирующего расхождения со следующей сменой */
++    for first next_shift-obj no-lock where 
++              next_shift-obj.obj-type = buf_clients.obj-type
++          and next_shift-obj.obj-code = buf_clients.obj-code
++          and ((next_shift-obj.shift-date = shift-obj.shift-date and
++                next_shift-obj.shift-num > shift-obj.shift-num)
++           or
++              next_shift-obj.shift-date > shift-obj.shift-date)
++          and next_shift-obj.status_    =  {&sht-current}
++    : 
++      run checkDiffNextShift in this-procedure (
++         input buf_clients.obj-type 
++        ,input buf_clients.obj-code
++        ,input shift-obj.shift-date 
++        ,input shift-obj.shift-num 
++        ,input rvs-line-pump.pump-code 
++        ,input rvs-line-pump.nozzle-code 
++        ,output tt-shift-diff.diff3
++      ).
++      if abs(tt-shift-diff.diff) = abs(tt-shift-diff.diff3) then
++      do:
++        tt-shift-diff.description = "Расхождение потенциально компенсируется со следующей сменой".
++        next _NOZZLE.
++      end.
++    end.
++    
++    /* 3.1.3.5  Анализ расхождения счетчиков в документе инвентаризации счетчиков ТРК */
++    run checkIcntDoc in this-procedure (
++       input buf_clients.obj-type 
++      ,input buf_clients.obj-code
++      ,input shift-obj.shift-date 
++      ,input shift-obj.shift-num 
++      ,input rvs-line-pump.pump-code 
++      ,input rvs-line-pump.nozzle-code 
++      ,input tt-shift-diff.diff
++      ,output tt-shift-diff.isIcnt
++    ).
++    if tt-shift-diff.isIcnt then
++    do:
++      tt-shift-diff.description = "Расхождение возникло из-за инвентаризации счетчиков ТРК".
++      next _NOZZLE.
++    end.
++    
++    if abs(tt-shift-diff.diff) < 1 then
++    do:
++      tt-shift-diff.description = "Объем расхождения не превышает 1 л".
++      next _NOZZLE.
++    end.
++
++  end.  /* for first rvs-doc */
++  
++end.
++END.
++
++put stream prt unformatted
++  " " skip(1).
++for each tt-shift-diff no-lock
++    break by tt-shift-diff.shift-date desc by tt-shift-diff.shift-num desc
++    by tt-shift-diff.pump-code by tt-shift-diff.nozzle-code:
++  if last-of(tt-shift-diff.shift-num) then
++    put stream prt unformatted fill("-",70) skip.
++  put stream prt unformatted
++    tt-shift-diff.shift-date format "99.99.9999" "/"
++    tt-shift-diff.shift-num format "9"
++    tt-shift-diff.pump-code format ">>9"
++    tt-shift-diff.nozzle-code format ">>9" " "
++    tt-shift-diff.gds-name format "X(20)" " "
++    tt-shift-diff.diff format "->>>>>>>>>>>9.99"
++    tt-shift-diff.trkVal format ">>>>>>>>>>>9.99" " "
++    tt-shift-diff.description format "X(60)"
++    skip
++  .
++end.
++output stream prt close.
++
++for each tt-shift-diff no-lock where
++         tt-shift-diff.diff <> 0
++on error undo, return error:
++  create shift-diff.
++  buffer-copy tt-shift-diff to shift-diff no-error.
++  if error-status:error then
++  do:
++    undo, return error "Ошибка записи в БД: " + error-status:get-message(1).
++  end.
++end.
++
++return.
+\ No newline at end of file
+diff --git a/bge/shift-diff-prev.i b/bge/shift-diff-prev.i
+new file mode 100644
+--- /dev/null
++++ b/bge/shift-diff-prev.i
+@@ -0,0 +1,66 @@
++/* показание счётчика ТРК на конец смены  */
++procedure getValueTrk:
++  define input  parameter iObjType      as   character           no-undo .
++  define input  parameter iObjCode      as   integer             no-undo .
++  define input  parameter iShiftDate    as   date                no-undo .
++  define input  parameter iShiftNum     as   integer             no-undo .
++  define input  parameter iPumpCode     as   integer             no-undo .
++  define input  parameter iNozzleCode   as   integer             no-undo .
++  define output parameter oCountValue   as   decimal             no-undo .
++  define output parameter oRvsCode      as   character           no-undo .
++
++  define buffer rvs-doc       for ub.rvs-doc.
++  define buffer rvs-line-pump for ub.rvs-line-pump.
++
++
++  /* ищем предыдущую сверку и берем там значение на конец смены */
++  for first rvs-doc no-lock where
++            rvs-doc.obj-type   = iObjType
++        and rvs-doc.obj-code   = iObjCode
++        and rvs-doc.shift-date = iShiftDate
++        and rvs-doc.shift-num  = iShiftNum
++        and rvs-doc.status_    = {&fact}
++        and rvs-doc.rvs-type   = {&rvs-shift}
++  :
++    for first rvs-line-pump no-lock where
++              rvs-line-pump.rvs-code    = rvs-doc.rvs-code
++          and rvs-line-pump.pump-code   = iPumpCode
++          and rvs-line-pump.nozzle-code = iNozzleCode
++    : 
++      assign
++        oCountValue = rvs-line-pump.state-el-cnt
++        oRvsCode    = rvs-doc.rvs-code
++      .
++    end.
++  end.
++
++  return.
++end procedure.
++
++/* поиск предыдущей смены */
++procedure getPrevShift:
++  define input  parameter iObjType      as   character           no-undo .
++  define input  parameter iObjCode      as   integer             no-undo .
++  define input  parameter iShiftDate    as   date                no-undo .
++  define input  parameter iShiftNum     as   integer             no-undo .
++  define output parameter oShiftDate    as   date                no-undo .
++  define output parameter oShiftNum     as   integer             no-undo .
++
++  define buffer prev_shift-obj     for ub.shift-obj.
++
++  for last prev_shift-obj no-lock where 
++           prev_shift-obj.obj-type = iObjType
++       and prev_shift-obj.obj-code = iObjCode
++       and ((prev_shift-obj.shift-date = iShiftDate and
++             prev_shift-obj.shift-num < iShiftNum)
++           or
++             prev_shift-obj.shift-date < iShiftDate)
++       and prev_shift-obj.status_    =  {&sht-closed}
++  :  
++    assign
++      oShiftDate = prev_shift-obj.shift-date
++      oShiftNum  = prev_shift-obj.shift-num
++    .
++  end.
++  return.
++end procedure.
+diff --git a/bge/shift-diff.i b/bge/shift-diff.i
+new file mode 100644
+--- /dev/null
++++ b/bge/shift-diff.i
+@@ -0,0 +1,273 @@
++{ bge\shift-diff-prev.i }
++
++/* Расчет расхождения объема по кассовым чекам и счетчикам ТРК. */
++procedure chkDiffByCheckAndTrk:
++  define input  parameter iObjType      as   character           no-undo .
++  define input  parameter iObjCode      as   integer             no-undo .
++  define input  parameter iShiftDate    as   date                no-undo .
++  define input  parameter iShiftNum     as   integer             no-undo .
++  define input  parameter iPumpCode     as   integer             no-undo .
++  define input  parameter iNozzleCode   as   integer             no-undo .
++  define output parameter oRes          as   decimal             no-undo .
++    
++  define buffer buf_chk-doc        for ub.chk-doc.
++  define buffer buf_chk-gds        for ub.chk-gds.
++  
++  define variable vTrkValueBeg    as decimal   no-undo. 
++  define variable vTrkValueEnd    as decimal   no-undo. 
++  define variable vWasSaled       as decimal   no-undo. 
++  define variable vPrevShiftDate  as date      no-undo. 
++  define variable vPrevShiftNum   as integer   no-undo. 
++  define variable vRvsCode        as character no-undo. 
++  
++  /* ищем предыдущую смену */
++  run getPrevShift in this-procedure (
++     input iObjType
++    ,input iObjCode
++    ,input iShiftDate
++    ,input iShiftNum 
++    ,output vPrevShiftDate
++    ,output vPrevShiftNum
++  ).
++  
++  if vPrevShiftDate <> ? then
++  do:
++    /* Получаем значение ТРК на начало смены */
++    run getValueTrk in this-procedure (
++       input iObjType
++      ,input iObjCode
++      ,input vPrevShiftDate
++      ,input vPrevShiftNum
++      ,input iPumpCode
++      ,input iNozzleCode
++      ,output vTrkValueBeg
++      ,output vRvsCode
++    ).
++  end.
++  
++  /* Получаем значение ТРК на конец смены */
++  run getValueTrk in this-procedure (
++     input iObjType
++    ,input iObjCode
++    ,input iShiftDate
++    ,input iShiftNum
++    ,input iPumpCode
++    ,input iNozzleCode
++    ,output vTrkValueEnd
++    ,output vRvsCode
++  ).
++  
++/*  run gbl/inidebug.p.            */
++  for each buf_chk-doc no-lock where
++           buf_chk-doc.obj-type   = iObjType
++       and buf_chk-doc.obj-code   = iObjCode
++       and buf_chk-doc.shift-date = iShiftDate
++       and buf_chk-doc.shift-num  = iShiftNum
++     ,each buf_chk-gds no-lock where 
++           buf_chk-gds.doc-code    = buf_chk-doc.doc-code
++       and buf_chk-gds.pump        = iPumpCode 
++       and buf_chk-gds.nozzle-code = iNozzleCode 
++  :
++    case buf_chk-doc.chk-type:
++      when integer({&rcpt-sale}) or 
++      when integer({&rcpt-tech-refuell}) then
++      do:
++        vWasSaled = vWasSaled + buf_chk-gds.doc-qnty.
++      end.
++      when integer({&rcpt-return}) then
++      do:
++        vWasSaled = vWasSaled - buf_chk-gds.doc-qnty.
++      end.
++    end case.
++  end.
++  
++  oRes = (vTrkValueEnd - vTrkValueBeg) - vWasSaled.
++
++/*  if iPumpCode = 1 and iNozzleCode = 1 then*/
++  put stream prt unformatted
++    iShiftDate format "99/99/9999" "/" iShiftNum format "9" " "
++    iPumpCode format ">>9"
++    iNozzleCode format ">>9"
++    vTrkValueBeg format ">>>>>>>>>>>9.99"
++    vTrkValueEnd format ">>>>>>>>>>>9.99"
++    vWasSaled format "->>>>>>>>>>>9.99"
++    oRes format "->>>>>>>>>>>9.99"
++    skip
++  .
++  return.
++end procedure.
++
++/* 3.1.3.4  Проверка обнуления счетчиков ТРК */
++procedure chkResetTrk:
++  define input  parameter iObjType      as   character           no-undo .
++  define input  parameter iObjCode      as   integer             no-undo .
++  define input  parameter iShiftDate    as   date                no-undo .
++  define input  parameter iShiftNum     as   integer             no-undo .
++  define input  parameter iPumpCode     as   integer             no-undo .
++  define input  parameter iNozzleCode   as   integer             no-undo .
++  define output parameter oRes          as   decimal             no-undo .
++
++  define variable vTrkValueBeg    as decimal   no-undo. 
++  define variable vTrkValueEnd    as decimal   no-undo. 
++  define variable vPrevShiftDate  as date      no-undo. 
++  define variable vPrevShiftNum   as integer   no-undo. 
++  define variable vRvsCode        as character no-undo. 
++  
++  /* ищем предыдущую смену */
++  run getPrevShift in this-procedure (
++     input iObjType
++    ,input iObjCode
++    ,input iShiftDate
++    ,input iShiftNum 
++    ,output vPrevShiftDate
++    ,output vPrevShiftNum
++  ).
++  
++  if vPrevShiftDate <> ? then
++  do:
++    /* Получаем значение ТРК на начало смены */
++    run getValueTrk in this-procedure (
++       input iObjType
++      ,input iObjCode
++      ,input vPrevShiftDate
++      ,input vPrevShiftNum
++      ,input iPumpCode
++      ,input iNozzleCode
++      ,output vTrkValueBeg
++      ,output vRvsCode
++    ).
++  end.
++  
++  /* Получаем значение ТРК на конец смены */
++  run getValueTrk in this-procedure (
++     input iObjType
++    ,input iObjCode
++    ,input iShiftDate
++    ,input iShiftNum
++    ,input iPumpCode
++    ,input iNozzleCode
++    ,output vTrkValueEnd
++    ,output vRvsCode
++  ).
++
++  oRes = vTrkValueEnd - vTrkValueBeg.
++
++end procedure.
++
++/* 2.   Определение потенциального-компенсирующего расхождения со следующей сменой */
++procedure checkDiffNextShift:
++  define input  parameter iObjType      as   character           no-undo .
++  define input  parameter iObjCode      as   integer             no-undo .
++  define input  parameter iShiftDate    as   date                no-undo .
++  define input  parameter iShiftNum     as   integer             no-undo .
++  define input  parameter iPumpCode     as   integer             no-undo .
++  define input  parameter iNozzleCode   as   integer             no-undo .
++  define output parameter oRes          as   decimal             no-undo .
++  
++  define buffer prev_rvs-doc       for ub.rvs-doc.
++  define buffer prev_rvs-line-pump for ub.rvs-line-pump.
++  define buffer clos_chk-doc        for ub.chk-doc.
++  define buffer buf_chk-doc        for ub.chk-doc.
++  define buffer buf_chk-gds        for ub.chk-gds.
++
++  define variable vWasSaled       as decimal no-undo. 
++
++  for last prev_rvs-doc no-lock where
++           prev_rvs-doc.obj-type   = iObjType
++       and prev_rvs-doc.obj-code   = iObjCode
++       and prev_rvs-doc.shift-date = iShiftDate
++       and prev_rvs-doc.shift-num  = iShiftNum
++       and prev_rvs-doc.status_    = {&fact}
++       and prev_rvs-doc.rvs-type   = {&rvs-control}
++  :
++    for each clos_chk-doc no-lock where
++             clos_chk-doc.obj-type   = iObjType
++         and clos_chk-doc.obj-code   = iObjCode
++         and clos_chk-doc.shift-date = iShiftDate
++         and clos_chk-doc.shift-num  = iShiftNum
++         and clos_chk-doc.chk-type   = {&bef-rcpt-shft-close}
++    :
++      for each buf_chk-doc no-lock where
++               buf_chk-doc.obj-type   =  iObjType
++           and buf_chk-doc.obj-code   =  iObjCode
++           and buf_chk-doc.chk-date   =  clos_chk-doc.chk-date
++           and buf_chk-doc.chk-time   >= prev_rvs-doc.fact-time
++           and buf_chk-doc.chk-time   <= clos_chk-doc.chk-time
++           and buf_chk-doc.pay-desk   =  clos_chk-doc.pay-desk
++         ,each buf_chk-gds no-lock where 
++               buf_chk-gds.doc-code    = buf_chk-doc.doc-code
++           and buf_chk-gds.pump        = iPumpCode 
++           and buf_chk-gds.nozzle-code = iNozzleCode 
++      :
++            
++        case buf_chk-doc.chk-type:
++          when integer({&rcpt-sale}) or 
++          when integer({&rcpt-tech-refuell}) then
++          do:
++            vWasSaled = vWasSaled + buf_chk-gds.doc-qnty.
++          end.
++          when integer({&rcpt-return}) then
++          do:
++            vWasSaled = vWasSaled - buf_chk-gds.doc-qnty.
++          end.
++        end case.
++      end.
++      
++    end.
++  end. /* for last prev_shift-obj */
++  oRes = vWasSaled.  
++end procedure.
++
++/* 3.1.3.5  Анализ расхождения счетчиков в документе инвентаризации счетчиков ТРК */
++procedure checkIcntDoc:
++  define input  parameter iObjType      as   character           no-undo .
++  define input  parameter iObjCode      as   integer             no-undo .
++  define input  parameter iShiftDate    as   date                no-undo .
++  define input  parameter iShiftNum     as   integer             no-undo .
++  define input  parameter iPumpCode     as   integer             no-undo .
++  define input  parameter iNozzleCode   as   integer             no-undo .
++  define input  parameter iShiftDiff    as   decimal             no-undo .
++  define output parameter oRes          as   logical             no-undo .
++  
++  
++  define buffer icnt-doc      for ub.icnt-doc.
++  define buffer icnt-line     for ub.icnt-line.  
++  define buffer rvs-doc       for ub.rvs-doc.
++  define buffer rvs-line-pump for ub.rvs-line-pump.
++  
++  define variable vDiffIcnt       as decimal no-undo. 
++  define variable vDiffRvs        as decimal no-undo. 
++
++
++  for last icnt-doc no-lock where
++           icnt-doc.obj-type   = iObjType
++       and icnt-doc.obj-code   = iObjCode
++       and icnt-doc.shift-date = iShiftDate
++       and icnt-doc.shift-num  = iShiftNum
++       and icnt-doc.status_    = {&fact}
++     ,first icnt-line no-lock where
++            icnt-line.doc-code    = icnt-doc.doc-cod
++        and icnt-line.pump-code   = iPumpCode 
++        and icnt-line.nozzle-code = iNozzleCode
++  :
++    vDiffIcnt = icnt-doc.state-el-cnt - icnt-doc.state-mh-cnt.
++  end.
++  for first rvs-doc no-lock where
++            rvs-doc.obj-type   = iObjType
++        and rvs-doc.obj-code   = iObjCode
++        and rvs-doc.shift-date = iShiftDate
++        and rvs-doc.shift-num  = iShiftNum
++        and rvs-doc.status_    = {&fact}
++        and rvs-doc.rvs-type   = {&rvs-shift}
++     ,first rvs-line-pump no-lock where
++            rvs-line-pump.rvs-code    = rvs-doc.rvs-code
++        and rvs-line-pump.pump-code   = iPumpCode
++        and rvs-line-pump.nozzle-code = iNozzleCode
++  :               
++    vDiffRvs = rvs-line-pump.state-el-cnt - rvs-line-pump.state-mh-cnt.
++  end. 
++  
++  oRes = abs(iShiftDiff) = abs(vDiffIcnt) and
++         abs(vDiffIcnt) <> abs(vDiffRvs). 
++  
++end procedure.
+\ No newline at end of file
+diff --git a/cmp/26111601.df b/cmp/26111601.df
+new file mode 100644
+--- /dev/null
++++ b/cmp/26111601.df
+@@ -0,0 +1,140 @@
++ADD TABLE "shift-diff"
++  AREA "Primary_data"
++  CAN-CREATE "!,!odbc,*"
++  CAN-DELETE "!,!odbc,*"
++  CAN-READ "!,*"
++  CAN-WRITE "!,!odbc,*"
++  CAN-DUMP "!,!odbc,*"
++  CAN-LOAD "!,!odbc,*"
++  LABEL "Журнал заключений"
++  DESCRIPTION "Журнал заключений по расхождениям за смену"
++  DUMP-NAME "shift-diff"
++  TABLE-TRIGGER "DELETE" OVERRIDE PROCEDURE "trg/shftdifd.p" CRC "?" 
++  TABLE-TRIGGER "WRITE" OVERRIDE PROCEDURE "trg/shftdifw.p" CRC "?" 
++
++ADD FIELD "shift-date" OF "shift-diff" AS date 
++  FORMAT "99/99/9999"
++  INITIAL ?
++  LABEL "Дата смены"
++  POSITION 2
++  MAX-WIDTH 4
++  COLUMN-LABEL "Дата смены"
++  ORDER 10
++  MANDATORY
++
++ADD FIELD "shift-num" OF "shift-diff" AS integer 
++  FORMAT ">>>>>9"
++  INITIAL "0"
++  LABEL "Номер смены"
++  POSITION 3
++  MAX-WIDTH 4
++  COLUMN-LABEL "№ смены"
++  ORDER 20
++  MANDATORY
++
++ADD FIELD "obj-type" OF "shift-diff" AS character 
++  FORMAT "x(8)"
++  INITIAL ""
++  LABEL "Тип объекта"
++  POSITION 4
++  MAX-WIDTH 16
++  COLUMN-LABEL "Объект"
++  ORDER 30
++  MANDATORY
++
++ADD FIELD "obj-code" OF "shift-diff" AS integer 
++  FORMAT ">,>>9"
++  INITIAL "0"
++  LABEL "Номер объекта"
++  POSITION 5
++  MAX-WIDTH 4
++  COLUMN-LABEL "Номер объекта"
++  ORDER 40
++  MANDATORY
++
++ADD FIELD "pump-code" OF "shift-diff" AS integer 
++  FORMAT ">9"
++  INITIAL "0"
++  LABEL "Номер ТРК"
++  POSITION 6
++  MAX-WIDTH 4
++  COLUMN-LABEL "ТРК"
++  ORDER 50
++  MANDATORY
++
++ADD FIELD "nozzle-code" OF "shift-diff" AS integer 
++  FORMAT ">9"
++  INITIAL "0"
++  LABEL "Номер пистолета"
++  POSITION 7
++  MAX-WIDTH 4
++  COLUMN-LABEL "Номер пистолета"
++  ORDER 60
++  MANDATORY
++
++ADD FIELD "diff" OF "shift-diff" AS decimal 
++  FORMAT "->>>,>>>,>>9.99"
++  INITIAL "0"
++  LABEL "Расхождение"
++  POSITION 8
++  MAX-WIDTH 17
++  COLUMN-LABEL "Расхождение"
++  DECIMALS 2
++  ORDER 70
++
++ADD FIELD "description" OF "shift-diff" AS character 
++  FORMAT "x(256)"
++  INITIAL ""
++  LABEL "Заключение"
++  POSITION 9
++  MAX-WIDTH 512
++  COLUMN-LABEL "Заключение"
++  ORDER 80
++
++ADD FIELD "gds-code" OF "shift-diff" AS integer 
++  FORMAT "9999999999"
++  INITIAL "0"
++  LABEL "Код товара"
++  POSITION 10
++  MAX-WIDTH 4
++  COLUMN-LABEL "Код товара"
++  ORDER 90
++
++ADD FIELD "gds-name" OF "shift-diff" AS character 
++  FORMAT "x(50)"
++  INITIAL ""
++  LABEL "Наименование товара"
++  POSITION 11
++  MAX-WIDTH 100
++  COLUMN-LABEL "Наименование товара"
++  ORDER 100
++
++ADD INDEX "pi" ON "shift-diff" 
++  AREA "Primary_index"
++  UNIQUE
++  PRIMARY
++  INDEX-FIELD "obj-type" ASCENDING 
++  INDEX-FIELD "obj-code" ASCENDING 
++  INDEX-FIELD "shift-date" ASCENDING 
++  INDEX-FIELD "shift-num" ASCENDING 
++  INDEX-FIELD "pump-code" ASCENDING 
++  INDEX-FIELD "nozzle-code" ASCENDING 
++
++ADD INDEX "description" ON "shift-diff" 
++  AREA "Primary_index"
++  INDEX-FIELD "description" ASCENDING 
++
++ADD INDEX "obj-date" ON "shift-diff" 
++  AREA "Primary_index"
++  INDEX-FIELD "obj-code" ASCENDING 
++  INDEX-FIELD "shift-date" ASCENDING 
++
++ADD INDEX "shift-date" ON "shift-diff" 
++  AREA "Primary_index"
++  INDEX-FIELD "shift-date" ASCENDING 
++
++.
++PSC
++cpstream=1251
++.
++0000003028
+diff --git a/cmp/menu.txt b/cmp/menu.txt
+--- a/cmp/menu.txt
++++ b/cmp/menu.txt
+@@ -1,4 +1,4 @@
+-"664"
++"665"
+ "menu-group"
+ "all" "Полное меню"            "Показать полное меню"                           ""            "cmp/btn-all.bmp"                "chk-usr-numa-no"     "int,m__menu-all-exe"
+ "menu-group"
+@@ -751,6 +751,7 @@ m-i "Системные справочники"                                  "int,m-code-ref"                                               "m-code-ref"               "m_ref"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
+ m-i "Отчет по анализу параметров АРМ Кассира"                "int,m-cashp-rep"                                              "m-cashp-rep"              "m_rep"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
+ m-i "История действий пользователей"                         "par,rep/g-user_hist.p"                                        "m-hsys-sch"               "m_rep"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
+ m-i "Отчет о версионности ТСД"                               "par,rep/g-TSDVersion.w"                                       "m-TSD-vers"               "m_rep"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
++m-i "Журнал заключений по расхождениям"                      "par,str/shift-diff.w"                                         "m-shift-diff"             "m_rep"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
+ m-i "Начальные настройки для объектов"                       "int,m-obj-init-exe"                                           "m-obj-init"               "m_ref"                    "chk-db-num-0,chk-user-adm"                                       "global"  ""                                                                               "all,adm"                                  ""  ""
+ m-i "Настройки и &конфигурация системы"                      "par,adm/b-config.w"                                           "m-sys-conf"               "m_ref"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
+ m-i "История кон&фигурации системы"                          "par,adm/all-cfgh.p"                                           "m-sys-cnfh"               "m_ref"                    "chk-user-adm"                                                    "global"  ""                                                                               "all,adm"                                  ""  ""
+diff --git a/cmp/tbl-name.i b/cmp/tbl-name.i
+--- a/cmp/tbl-name.i
++++ b/cmp/tbl-name.i
+@@ -1167,6 +1167,7 @@ Creation date: 04/05/06
+ &glob table_shift-attr 'shift-attr':U
+ &glob table_shift-cash 'shift-cash':U
+ &glob table_shift-cash-attr 'shift-cash-attr':U
++&glob table_shift-diff 'shift-diff':U
+ &glob table_shift-obj 'shift-obj':U
+ &glob table_shift-obj-attr 'shift-obj-attr':U
+ &glob table_shift-period 'shift-period':U
+diff --git a/ibs/th/adm/upd/observupd.cls b/ibs/th/adm/upd/observupd.cls
+--- a/ibs/th/adm/upd/observupd.cls
++++ b/ibs/th/adm/upd/observupd.cls
+@@ -79,7 +79,7 @@ class ibs.th.adm.upd.observupd:
+   
+   define public variable pwd as character no-undo.
+ 
+-  &scop NumWorkBase 55
++  &scop NumWorkBase 56
+   define public property  m-upd-list-df      as character extent {&NumWorkBase} no-undo
+     initial ["cmp/18051601.df"  
+             ,"cmp/18062801.df"
+@@ -136,6 +136,7 @@ class ibs.th.adm.upd.observupd:
+             ,"cmp/26070601.df"             /*  53 */
+             ,"cmp/26062901.df"             /*  54 */
+             ,"cmp/26110401.df"             /*  55 */
++            ,"cmp/26111601.df"             /*  56 */
+             ] 
+      get.
+   define public property m-upd-list-chk      as character extent {&NumWorkBase} no-undo
+@@ -194,6 +195,7 @@ class ibs.th.adm.upd.observupd:
+             ,"FIELD:chk-slip-head.CashShiftNum"     /* 53 */
+             ,"FIELD:cash-desk.device-kind"          /* 54 */
+             ,"TABLE:pump-atd"                       /* 55 */ 
++            ,"TABLE:shift-diff"                     /* 56 */ 
+             ] 
+     get.
+   define public property  upd-all-list-df      as character  no-undo /* список df файлов которые грузятся всегда. */ 
+diff --git a/ibs/th/bge/execlimpexp.cls b/ibs/th/bge/execlimpexp.cls
+--- a/ibs/th/bge/execlimpexp.cls
++++ b/ibs/th/bge/execlimpexp.cls
+@@ -25,6 +25,7 @@ class ibs.th.bge.execlimpexp inherits ob
+    define override public property vss-archive     as character no-undo init "$Archive:$":U get. 
+    define override public property  vss-description as character no-undo init "Класс импорта экспорта Эксель" get.
+    &scop FieldCount "NumLine_"
++   &scop NotView    "not_view"
+    /*------------------------------------------------------------------------------
+     Purpose:
+     Notes:
+@@ -89,7 +90,7 @@ class ibs.th.bge.execlimpexp inherits ob
+          ' <tr class="set_columns">' skip.
+       do vItm = 1 to vhBuffer:num-fields:
+          vhField = vhBuffer:buffer-field(vItm).
+-         if vhField:name ne {&FieldCount}
++         if vhField:name ne {&FieldCount} and vhField:help <> {&NotView}
+          then /* width: ' + formatToPx(vhField:format) + 'px; */
+             put stream OutStr-html unformatted
+             ' <td style="width:' + formatToPx(vhField:format, length (getFieldName(vhField))) + 'px"></td>' skip.
+@@ -100,7 +101,7 @@ class ibs.th.bge.execlimpexp inherits ob
+          '<tr>' skip.
+       do vItm = 1 to vhBuffer:num-fields:
+          vhField = vhBuffer:buffer-field(vItm).
+-         if vhField:name ne {&FieldCount}
++         if vhField:name ne {&FieldCount} and vhField:help <> {&NotView}
+          then /* width: ' + formatToPx(vhField:format) + 'px; */
+             put stream OutStr-html unformatted
+               '<td text_wrap="true" style=" text-align: center; border: 1px solid black;">' + getFieldName(vhField) + '</td>' skip.
+@@ -126,7 +127,7 @@ class ibs.th.bge.execlimpexp inherits ob
+             '<tr>' skip.
+          do vItm = 1 to vhBuffer:num-fields:
+             vhField = vhBuffer:buffer-field(vItm).
+-            if vhField:name ne {&FieldCount}
++            if vhField:name ne {&FieldCount} and vhField:help <> {&NotView}
+             then
+                put stream OutStr-html unformatted
+                   '<td text_wrap="true"  style="vertical-align: top;">' vhField:buffer-value '</td>' skip.
+diff --git a/nws/call-nws.i b/nws/call-nws.i
+--- a/nws/call-nws.i
++++ b/nws/call-nws.i
+@@ -310,6 +310,7 @@ define variable v-rdb-0-not-news as char
+ ,chk-slip-head~
+ ,chk-slip-string~
+ ,cash-param-hist~
++,shift-diff~
+ ":U.
+ 
+ 
+@@ -431,6 +432,7 @@ define variable v-0-rdb_rbd-0-not-news a
+ ,marking-attr~
+ ,code~
+ ,c-code~
++,shift-diff~
+ ":U.
+ 
+ 
+@@ -1069,7 +1071,7 @@ v-custom-except-list-erprn =
+ ,order-doc~
+ ,order-line~
+ ,order-doc-attr~
+-,order-line-attr~
++,order-line-attr
+ ":U.
+ 
+ /*-------------на параметре is-erpRN таблицы будут ходить только из ГБД*/
+diff --git a/nws/nws-tabs.i b/nws/nws-tabs.i
+--- a/nws/nws-tabs.i
++++ b/nws/nws-tabs.i
+@@ -248,6 +248,7 @@ abc-analysis-attr~
+ ,reportShift~
+ ,shift-param~
+ ,susp-chk~
++,shift-diff~
+ ':U .
+ 
+ 
+@@ -703,6 +704,7 @@ abc-analysis~
+ ,sert~
+ ,c-sert~
+ ,sert-join~
++,shift-diff~
+ ,shift-obj~
+ ,c-shift-obj~
+ ,shift-period~
+diff --git a/str/shift-diff.w b/str/shift-diff.w
+new file mode 100644
+--- /dev/null
++++ b/str/shift-diff.w
+@@ -0,0 +1,920 @@
++&ANALYZE-SUSPEND _VERSION-NUMBER AB_v10r12 GUI
++&ANALYZE-RESUME
++/* Connected Databases 
++*/
++&Scoped-define WINDOW-NAME CURRENT-WINDOW
++&Scoped-define FRAME-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
++DEFINE INPUT PARAMETER parparentproc AS WIDGET-HANDLE NO-UNDO .
++DEFINE VARIABLE vss-revision    AS CHARACTER NO-UNDO INIT "$Revision: d3f7ea4aa09e, 3307, rls $":U .
++DEFINE VARIABLE vss-author      AS CHARACTER NO-UNDO INIT "$Author: DRuban $":U .
++DEFINE VARIABLE vss-date        AS CHARACTER NO-UNDO INIT "$Date: 2023/05/19 13:37:07 $":U .
++DEFINE VARIABLE vss-workfile    AS CHARACTER NO-UNDO INIT "$Workfile: g-TSDVersion.p $":U .
++DEFINE VARIABLE vss-archive     AS CHARACTER NO-UNDO INIT "$Archive: rep/g-TSDVersion.p $":U .
++DEFINE VARIABLE vss-description AS CHARACTER NO-UNDO INIT "Отчет по версионности ТСД".
++
++{ cmp\vssrevis.i }
++
++{ cmp\str-glbl.i }
++{ cmp\library.i }
++{ gbl\sel-date.i }
++{ bge\shift-diff-prev.i }
++{ gbl\getcntxt.i def }
++{ str\trkpump.i}
++
++{ gbl\getcntxt.i get }
++
++define temp-table tt-shift-diff
++  field shift-date  as date      format "99/99/9999"      label "Дата смены"
++  field shift-num   as integer   format ">9"              label "№ смены"
++  field pump-code   as integer   format ">9"              label "ТРК"
++  field nozzle-code as integer   format ">9"              label "№ пистолета"
++  field gds-name    as character format "X(22)"           label "Вид топлива"
++  field diff        as decimal   format "->>>,>>>,>>9.99" label "Расхождение"
++  field description as character format "X(80)"          label "Зключение"
++  field obj-type    as character help "not_view"
++  field obj-code    as integer   help "not_view"
++  field gds-code    as integer   help "not_view"
++.
++  
++
++define temp-table tt-revise
++  field check-date   as date      format "99/99/9999"      label "Дата"
++  field check-time-s as character format "X(8)"            label "Время"
++  field pump         as integer   format ">9"              label "ТРК"
++  field nozzle       as integer   format ">9"              label "Пистолет"
++  field trk-val      as decimal   format "->>>,>>>,>>9.99" label "Показания счетчика ТРК"
++  field check-val    as decimal   format "->>>,>>>,>>9.99" label "По чеку"
++  field itog         as decimal   format "->>>,>>>,>>9.99" label "Всего по чекам"
++  field diff         as decimal   format "->>>,>>>,>>9.99" label "Разница"
++  field check-num    as character format "X(12)"           label "Номер чека"
++  field check-time   as integer   help "not_view"
++  index check-dt check-date check-time
++  index pump pump nozzle
++.
++
++define temp-table tt-for-excel like tt-revise.
++
++define stream prt.
++
++&scoped-define PRT_OPEN  output stream prt to check-trk.txt
++&scoped-define PRT_CLOSE output stream prt close
++&scoped-define PRT_PUT   put stream prt unformatted
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&ANALYZE-SUSPEND _UIB-PREPROCESSOR-BLOCK 
++
++/* ********************  Preprocessor Definitions  ******************** */
++
++&Scoped-define PROCEDURE-TYPE Dialog-Box
++&Scoped-define DB-AWARE no
++
++/* Name of designated FRAME-NAME and/or first browse and/or first query */
++&Scoped-define FRAME-NAME Dialog-Frame
++&Scoped-define BROWSE-NAME br-shift-diff
++
++/* Internal Tables (found by Frame, Query & Browse Queries)             */
++&Scoped-define INTERNAL-TABLES tt-shift-diff
++
++/* Definitions for BROWSE br-shift-diff                                 */
++&Scoped-define FIELDS-IN-QUERY-br-shift-diff tt-shift-diff.shift-date tt-shift-diff.shift-num tt-shift-diff.pump-code tt-shift-diff.nozzle-code tt-shift-diff.gds-name tt-shift-diff.diff tt-shift-diff.description   
++&Scoped-define ENABLED-FIELDS-IN-QUERY-br-shift-diff   
++&Scoped-define SELF-NAME br-shift-diff
++&Scoped-define QUERY-STRING-br-shift-diff FOR EACH tt-shift-diff NO-LOCK INDEXED-REPOSITION
++&Scoped-define OPEN-QUERY-br-shift-diff OPEN QUERY {&SELF-NAME} FOR EACH tt-shift-diff NO-LOCK INDEXED-REPOSITION.
++&Scoped-define TABLES-IN-QUERY-br-shift-diff tt-shift-diff
++&Scoped-define FIRST-TABLE-IN-QUERY-br-shift-diff tt-shift-diff
++
++
++/* Definitions for DIALOG-BOX Dialog-Frame                              */
++&Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame ~
++    ~{&OPEN-QUERY-br-shift-diff}
++
++/* Standard List Definitions                                            */
++&Scoped-Define ENABLED-OBJECTS b-exit b-excel b-trk f-date b-date f-shop ~
++br-shift-diff 
++&Scoped-Define DISPLAYED-OBJECTS f-date f-shop 
++
++/* Custom List Definitions                                              */
++/* List-1,List-2,List-3,List-4,List-5,List-6                            */
++
++/* _UIB-PREPROCESSOR-BLOCK-END */
++&ANALYZE-RESUME
++
++
++
++/* ***********************  Control Definitions  ********************** */
++
++/* Define a dialog box                                                  */
++
++/* Definitions of the field level widgets                               */
++DEFINE BUTTON b-date 
++     IMAGE-UP FILE "btn-down-arrow":U
++     IMAGE-DOWN FILE "btn-down-arrow":U
++     IMAGE-INSENSITIVE FILE "btn-down-arrow":U
++     LABEL "..." 
++     SIZE 3.6 BY 1.05.
++
++DEFINE BUTTON b-excel 
++     LABEL "Сохранить в Excel" 
++     SIZE 22 BY 1.14.
++
++DEFINE BUTTON b-exit AUTO-GO 
++     LABEL "Выход" 
++     SIZE 15 BY 1.14.
++
++DEFINE BUTTON b-trk 
++     LABEL "Сверка с ТРК" 
++     SIZE 21 BY 1.14 TOOLTIP "Сверка с ТРК".
++
++DEFINE VARIABLE f-shop AS CHARACTER FORMAT "X(256)":U INITIAL "Все" 
++     LABEL "АЗК" 
++     VIEW-AS COMBO-BOX INNER-LINES 5
++     LIST-ITEMS "Все" 
++     DROP-DOWN-LIST
++     SIZE 16 BY 1 NO-UNDO.
++
++DEFINE VARIABLE f-date AS DATE FORMAT "99/99/99":U 
++     LABEL "Дата" 
++     VIEW-AS FILL-IN 
++     SIZE 14 BY 1 NO-UNDO.
++
++/* Query definitions                                                    */
++&ANALYZE-SUSPEND
++DEFINE QUERY br-shift-diff FOR 
++      tt-shift-diff SCROLLING.
++&ANALYZE-RESUME
++
++/* Browse definitions                                                   */
++DEFINE BROWSE br-shift-diff
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS br-shift-diff Dialog-Frame _FREEFORM
++  QUERY br-shift-diff NO-LOCK DISPLAY
++      tt-shift-diff.shift-date
++      tt-shift-diff.shift-num
++      tt-shift-diff.pump-code
++      tt-shift-diff.nozzle-code
++      tt-shift-diff.gds-name
++      tt-shift-diff.diff
++      tt-shift-diff.description
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++    WITH NO-ROW-MARKERS SEPARATORS SIZE 135.2 BY 20.24 ROW-HEIGHT-CHARS .71 FIT-LAST-COLUMN.
++
++
++/* ************************  Frame Definitions  *********************** */
++
++DEFINE FRAME Dialog-Frame
++     b-exit AT ROW 1.48 COL 4 WIDGET-ID 2
++     b-excel AT ROW 1.48 COL 21 WIDGET-ID 4
++     b-trk AT ROW 1.48 COL 118 WIDGET-ID 10
++     f-date AT ROW 3.14 COL 10 COLON-ALIGNED WIDGET-ID 6
++     b-date AT ROW 3.14 COL 26.2 WIDGET-ID 252
++     f-shop AT ROW 3.14 COL 37 COLON-ALIGNED WIDGET-ID 8
++     br-shift-diff AT ROW 4.57 COL 3.8 WIDGET-ID 200
++     SPACE(2.19) SKIP(1.13)
++    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
++         SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
++         TITLE "Журнал заключений по расхождениям"
++         CANCEL-BUTTON b-exit WIDGET-ID 100.
++
++
++/* *********************** Procedure Settings ************************ */
++
++&ANALYZE-SUSPEND _PROCEDURE-SETTINGS
++/* Settings for THIS-PROCEDURE
++   Type: Dialog-Box
++   Allow: Basic,Browse,DB-Fields,Query
++ */
++&ANALYZE-RESUME _END-PROCEDURE-SETTINGS
++
++
++
++/* ***********  Runtime Attributes and AppBuilder Settings  *********** */
++
++&ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
++/* SETTINGS FOR DIALOG-BOX Dialog-Frame
++   FRAME-NAME                                                           */
++/* BROWSE-TAB br-shift-diff f-shop Dialog-Frame */
++ASSIGN 
++       FRAME Dialog-Frame:SCROLLABLE       = FALSE.
++
++/* _RUN-TIME-ATTRIBUTES-END */
++&ANALYZE-RESUME
++
++
++/* Setting information for Queries and Browse Widgets fields            */
++
++&ANALYZE-SUSPEND _QUERY-BLOCK BROWSE br-shift-diff
++/* Query rebuild information for BROWSE br-shift-diff
++     _START_FREEFORM
++OPEN QUERY {&SELF-NAME} FOR EACH tt-shift-diff NO-LOCK INDEXED-REPOSITION.
++     _END_FREEFORM
++     _Options          = "NO-LOCK INDEXED-REPOSITION"
++     _Where[1]         = "obj-type = v-cntxt-obj-type and
++obj-code = v-cntxt-obj-code and 
++(if f-date = ? then true else shift-date = f-date)
++and
++(if f-shop = ""Все"" then true else obj-code = integer(f-shop))"
++     _Query            is OPENED
++*/  /* BROWSE br-shift-diff */
++&ANALYZE-RESUME
++
++ 
++
++
++
++/* ************************  Control Triggers  ************************ */
++
++&Scoped-define SELF-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL Dialog-Frame Dialog-Frame
++ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Журнал заключений по расхождениям */
++DO:
++  APPLY "END-ERROR":U TO SELF.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-date
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-date Dialog-Frame
++ON CHOOSE OF b-date IN FRAME Dialog-Frame /* ... */
++DO:
++  run sel-date in this-procedure (
++     input f-date :handle
++    ,input ""
++  ) .
++  
++  assign f-date .  
++  run Reopen in this-procedure.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-excel
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-excel Dialog-Frame
++ON CHOOSE OF b-excel IN FRAME Dialog-Frame /* Сохранить в Excel */
++DO:
++  define variable vFile as character no-undo.
++  
++  run outToExcel in this-procedure 
++    (input temp-table tt-shift-diff:handle, output vFile).
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-trk
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-trk Dialog-Frame
++ON CHOOSE OF b-trk IN FRAME Dialog-Frame /* Сверка с ТРК */
++DO:
++  if not avail tt-shift-diff then return no-apply.
++
++  define variable vTrkValueBeg as decimal  no-undo.
++  define variable vTrkDateBeg  as date     no-undo.
++  define variable vTrkTimeBeg  as integer  no-undo.
++  define variable vTrkDateEnd  as date     no-undo.
++  define variable vTrkTimeEnd  as integer  no-undo.
++  
++  define buffer pump-atd for ub.pump-atd.
++
++{&PRT_OPEN}.
++{&PRT_CLOSE}.
++  
++  empty temp-table tt-revise.
++  empty temp-table tt-for-excel.
++  
++  create tt-TrkPump.
++  assign
++    tt-TrkPump.trk  = tt-shift-diff.pump-code
++    tt-TrkPump.pump = tt-shift-diff.nozzle-code
++  .
++
++  run getParams in this-procedure (
++     output vTrkValueBeg
++    ,output vTrkDateBeg
++    ,output vTrkTimeBeg
++    ,output vTrkDateEnd
++    ,output vTrkTimeEnd
++  ) no-error.
++  if error-status:error then do:
++    message return-value view-as alert-box.
++    return no-apply.
++  end.
++
++  run str/send-pump.p(
++     parparentproc 
++    ,datetime(vTrkDateBeg, vTrkTimeBeg * 1000)
++    ,datetime(vTrkDateEnd, vTrkTimeEnd * 1000)
++    ,table tt-TrkPump
++    ,false
++  ) no-error.
++  if error-status:error then
++    do:
++    message 
++      "Не удалось загрузить счетчики ТРК" skip
++      return-value skip
++      error-status:get-message(1)
++    view-as alert-box.
++    return no-apply.
++  end.
++  if not can-find (
++         first pump-atd no-lock where
++               pump-atd.ReferenceTime >= datetime(vTrkDateBeg, vTrkTimeBeg * 1000)
++           and pump-atd.ReferenceTime <= datetime(vTrkDateEnd, vTrkTimeEnd * 1000)
++         ) then
++  do:
++    message 
++      "Не удалось загрузить счетчики ТРК" skip
++    view-as alert-box.
++    return no-apply.
++  end.
++
++  run checkTrk in this-procedure (
++     input vTrkValueBeg
++    ,input vTrkDateBeg
++    ,input vTrkTimeBeg
++    ,input vTrkDateEnd
++    ,input vTrkTimeEnd
++  ) no-error.
++  if error-status:error then
++  do:
++    message "Ошибка:" return-value "." view-as alert-box.
++    return no-apply.
++  end.
++
++  run outTrk2Excel in this-procedure.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define BROWSE-NAME br-shift-diff
++&Scoped-define SELF-NAME br-shift-diff
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL br-shift-diff Dialog-Frame
++ON ALT-CTRL-D OF br-shift-diff IN FRAME Dialog-Frame
++DO:
++  define buffer shift-diff for ub.shift-diff.
++
++  message "Вы хотите безвозвратно очистить содержимое таблицы?" 
++    view-as alert-box question buttons yes-no
++    update vOK as logical.
++    
++  if vOK then
++  do:
++    for each tt-shift-diff no-lock:
++      for first shift-diff exclusive-lock where
++                shift-diff.obj-type    = tt-shift-diff.obj-type
++            and shift-diff.obj-code    = tt-shift-diff.obj-code
++            and shift-diff.shift-date  = tt-shift-diff.shift-date
++            and shift-diff.shift-num   = tt-shift-diff.shift-num
++            and shift-diff.pump-code   = tt-shift-diff.pump-code
++            and shift-diff.nozzle-code = tt-shift-diff.nozzle-code
++      :
++        delete shift-diff.
++      end.
++    end.  
++  end.
++  
++  run Reopen in this-procedure.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME f-date
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL f-date Dialog-Frame
++ON LEAVE OF f-date IN FRAME Dialog-Frame /* Дата */
++DO:
++  
++  if trim(trim(f-date:screen-value,"/")," ") = "" then
++    f-date:screen-value = "".
++  assign f-date.
++  
++  run Reopen in this-procedure.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME f-shop
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL f-shop Dialog-Frame
++ON VALUE-CHANGED OF f-shop IN FRAME Dialog-Frame /* АЗК */
++DO:
++  assign f-shop.
++  run Reopen in this-procedure.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&UNDEFINE SELF-NAME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame 
++
++
++/* ***************************  Main Block  *************************** */
++
++/* Parent the dialog-box to the ACTIVE-WINDOW, if there is no parent.   */
++IF VALID-HANDLE(ACTIVE-WINDOW) AND FRAME {&FRAME-NAME}:PARENT eq ?
++THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
++
++
++/* Now enable the interface and wait for the exit condition.            */
++/* (NOTE: handle ERROR and END-KEY so cleanup code will always fire.    */
++MAIN-BLOCK:
++DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
++   ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
++  run getTT    in this-procedure.
++  run getShops in this-procedure.
++  
++  RUN enable_UI.
++  
++  apply "entry":U to br-shift-diff in frame {&frame-name}.
++  if v-cntxt-db-num = 0 then
++    disable b-trk with frame {&frame-name}.
++  WAIT-FOR GO OF FRAME {&FRAME-NAME}.
++END.
++RUN disable_UI.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* **********************  Internal Procedures  *********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE checkTrk Dialog-Frame 
++PROCEDURE checkTrk :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++  define input parameter iTrkValueBeg    as decimal   no-undo. 
++  define input parameter iDateBeg        as date      no-undo. 
++  define input parameter iTimeBeg        as integer   no-undo. 
++  define input parameter iDateEnd        as date      no-undo. 
++  define input parameter iTimeEnd        as integer   no-undo. 
++  
++  define variable vPrevItog as decimal   no-undo.
++  define variable vPrevVal  as decimal   no-undo.
++  
++  define buffer pump-atd   for ub.pump-atd.
++  define buffer chk-doc    for ub.chk-doc.
++  define buffer chk-gds    for ub.chk-gds.
++  define buffer buf_revise for tt-revise.
++
++  for each pump-atd no-lock where
++           pump-atd.pump   = tt-shift-diff.pump-code
++       and pump-atd.nozzle = tt-shift-diff.nozzle-code
++       and pump-atd.ReferenceTime >= datetime(iDateBeg,iTimeBeg * 1000)
++       and pump-atd.ReferenceTime <= datetime(iDateEnd,iTimeEnd * 1000)
++  :
++    {&PRT_OPEN} append.
++    {&PRT_PUT}
++      pump-atd.ReferenceTime " "
++      tt-shift-diff.pump-code   format ">9"
++      tt-shift-diff.nozzle-code format ">9"
++      pump-atd.volume           format ">>>,>>>,>>9.99" skip
++      fill("-",25) skip
++    .
++    {&PRT_CLOSE}.
++    create tt-revise.
++    assign
++      tt-revise.check-date = date(pump-atd.ReferenceTime)
++      tt-revise.check-time = truncate(mtime(pump-atd.ReferenceTime) / 1000,0)
++      tt-revise.pump       = pump-atd.pump
++      tt-revise.nozzle     = pump-atd.nozzle
++      tt-revise.trk-val    = pump-atd.volume
++    .
++  end.
++  
++  for each chk-doc no-lock where
++           chk-doc.obj-type =  v-cntxt-obj-type
++       and chk-doc.obj-code =  v-cntxt-obj-code
++       and chk-doc.chk-date >= iDateBeg
++         and chk-doc.chk-date <= iDateEnd
++       ,each chk-gds no-lock where 
++             chk-gds.doc-code    = chk-doc.doc-code
++         and chk-gds.pump        = tt-shift-diff.pump-code 
++         and chk-gds.nozzle-code = tt-shift-diff.nozzle-code 
++  :
++    if ((chk-doc.chk-date = iDateBeg and chk-doc.chk-time >= iTimeBeg)
++         or chk-doc.chk-date > iDateBeg) 
++       and 
++       ((chk-doc.chk-date = iDateEnd and chk-doc.chk-time <= iTimeEnd)
++         or chk-doc.chk-date < iDateEnd) then
++    do:
++      if chk-doc.chk-type = integer({&rcpt-sale}) or 
++         chk-doc.chk-type = integer({&rcpt-tech-refuell}) or
++         chk-doc.chk-type = integer({&rcpt-return}) then
++      do:
++        {&PRT_OPEN} append.
++        {&PRT_PUT}
++          chk-doc.chk-date    format "99/99/9999" " "
++          string(chk-doc.chk-time,"HH:MM:SS") " "
++          chk-gds.pump        format ">9"
++          chk-gds.nozzle-code format ">9" " "
++          "type=" string(chk-doc.chk-type) " "
++          chk-doc.doc-code    format "X(20)"
++          chk-gds.doc-qnty    format ">>>,>>9.99" skip
++          fill("-",25) skip
++        .
++        {&PRT_CLOSE}.
++        create tt-revise.
++        assign
++          tt-revise.check-date = chk-doc.chk-date
++          tt-revise.check-time = chk-doc.chk-time
++          tt-revise.pump       = chk-gds.pump
++          tt-revise.nozzle     = chk-gds.nozzle-code
++          tt-revise.check-val  = chk-gds.doc-qnty 
++                               * (if chk-doc.chk-type = integer({&rcpt-return}) then -1 else 1)
++          tt-revise.check-num  = chk-doc.doc-code
++        .
++      end.
++    end.
++  end.
++
++  for each tt-revise
++      by tt-revise.check-date by tt-revise.check-time
++  :
++    if tt-revise.trk-val = 0 then
++    do: 
++      for first buf_revise no-lock where
++                (buf_revise.check-date = tt-revise.check-date
++                 and buf_revise.check-time > tt-revise.check-time)
++             or buf_revise.check-date > tt-revise.check-date
++      :
++        tt-revise.trk-val = buf_revise.trk-val.
++      end.
++    end.
++    assign
++      tt-revise.itog         = vPrevItog + tt-revise.check-val
++      tt-revise.diff         = tt-revise.trk-val - iTrkValueBeg - tt-revise.itog
++      vPrevVal               = tt-revise.trk-val
++      vPrevItog              = tt-revise.itog
++      tt-revise.check-time-s = string(tt-revise.check-time,"HH:MM:SS")
++    no-error.
++    if error-status:error then
++      return error error-status:get-message(1).
++  end.
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
++PROCEDURE disable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     DISABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we clean-up the user-interface by deleting
++               dynamic widgets we have created and/or hide 
++               frames.  This procedure is usually called when
++               we are ready to "clean-up" after running.
++------------------------------------------------------------------------------*/
++  /* Hide all frames. */
++  HIDE FRAME Dialog-Frame.
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE enable_UI Dialog-Frame  _DEFAULT-ENABLE
++PROCEDURE enable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     ENABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we display/view/enable the widgets in the
++               user-interface.  In addition, OPEN all queries
++               associated with each FRAME and BROWSE.
++               These statements here are based on the "Other 
++               Settings" section of the widget Property Sheets.
++------------------------------------------------------------------------------*/
++  DISPLAY f-date f-shop 
++      WITH FRAME Dialog-Frame.
++  ENABLE b-exit b-excel b-trk f-date b-date f-shop br-shift-diff 
++      WITH FRAME Dialog-Frame.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE getControlValueTime Dialog-Frame 
++PROCEDURE getControlValueTime :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++  define input  parameter iRvsCode        as character no-undo. 
++  define output parameter oTrkValue       as decimal   no-undo. 
++  define output parameter oDate           as date      no-undo. 
++  define output parameter oTime           as integer   no-undo. 
++  
++  define variable vRvsControl        as character no-undo. 
++
++  define buffer rvs-doc       for ub.rvs-doc.
++  define buffer rvs-line-pump for ub.rvs-line-pump.
++  
++  find first rvs-doc no-lock where
++             rvs-doc.rvs-code = iRvsCode 
++       no-error.
++  /* По сменной сверке вычисляем контрольную */
++  if num-entries(rvs-doc.ps,"№") = 2 then
++  do:
++    vRvsControl = right-trim(trim(entry(2,rvs-doc.ps,"№")),".").
++    if vRvsControl <> "" then
++    do:
++      for first rvs-doc no-lock where
++                rvs-doc.rvs-code = vRvsControl
++         ,first rvs-line-pump no-lock where
++                rvs-line-pump.rvs-code    = rvs-doc.rvs-code
++            and rvs-line-pump.pump-code   = tt-shift-diff.pump-code
++            and rvs-line-pump.nozzle-code = tt-shift-diff.nozzle-code
++      : 
++        assign
++          oTrkValue = rvs-line-pump.state-el-cnt
++          oDate     = rvs-doc.fact-date
++          oTime     = rvs-doc.fact-time
++        .
++      end. 
++    end.
++  end.
++
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE getParams Dialog-Frame 
++PROCEDURE getParams :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++  /* Возвращает начальной значение счетчика и временной интервал */
++  define output parameter oTrkValueBeg    as decimal   no-undo. 
++  define output parameter oDateBeg        as date      no-undo. 
++  define output parameter oTimeBeg        as integer   no-undo. 
++  define output parameter oDateEnd        as date      no-undo. 
++  define output parameter oTimeEnd        as integer   no-undo. 
++  
++  define variable vPrevShiftDate  as date      no-undo. 
++  define variable vPrevShiftNum   as integer   no-undo. 
++  define variable vRvsCode        as character no-undo. 
++  define variable vTrkValueEnd    as decimal   no-undo. 
++
++
++  define buffer rbs-doc       for ub.rvs-doc.
++  define buffer rbs-line-pump for ub.rvs-line-pump.
++  define buffer pump-atd for ub.pump-atd.
++  
++  /* ищем предыдущую смену */
++  run getPrevShift in this-procedure (
++     input v-cntxt-obj-type
++    ,input v-cntxt-obj-code
++    ,input tt-shift-diff.shift-date
++    ,input tt-shift-diff.shift-num 
++    ,output vPrevShiftDate
++    ,output vPrevShiftNum
++  ).
++  
++  if vPrevShiftDate <> ? then
++  do:
++    /* Получаем сменную сверку предыдущей смены */
++    run getValueTrk in this-procedure (
++       input v-cntxt-obj-type
++      ,input v-cntxt-obj-code
++      ,input vPrevShiftDate
++      ,input vPrevShiftNum
++      ,input tt-shift-diff.pump-code
++      ,input tt-shift-diff.nozzle-code
++      ,output oTrkValueBeg
++      ,output vRvsCode
++    ).
++    run getControlValueTime in this-procedure (
++       input vRvsCode
++      ,output oTrkValueBeg
++      ,output oDateBeg
++      ,output oTimeBeg
++    ).
++  end.
++  if oDateBeg = ? then
++  do:
++    return error 
++      substitute("Не найдена контрольная сверка для сменной сверки &1 предыдущей смены.", vRvsCode).
++  end.
++
++  /* Получаем сменную сверку текущей смены */
++  run getValueTrk in this-procedure (
++     input v-cntxt-obj-type
++    ,input v-cntxt-obj-code
++    ,input tt-shift-diff.shift-date
++    ,input tt-shift-diff.shift-num
++    ,input tt-shift-diff.pump-code
++    ,input tt-shift-diff.nozzle-code
++    ,output vTrkValueEnd
++    ,output vRvsCode
++  ).
++  run getControlValueTime in this-procedure (
++     input vRvsCode
++    ,output vTrkValueEnd
++    ,output oDateEnd
++    ,output oTimeEnd
++  ).
++  if oDateBeg = ? then
++  do:
++    return error 
++      substitute("Не найдена контрольная сверка для сменной сверки &1 анализируемой смену.", vRvsCode).
++  end.
++
++  {&PRT_OPEN} append.
++  {&PRT_PUT}
++    oTrkValueBeg skip
++    datetime(oDateBeg, oTimeBeg * 1000) skip
++    datetime(oDateEnd, oTimeEnd * 1000) skip
++    fill("-",25) skip
++  .
++  {&PRT_CLOSE}.
++
++  return.
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE getShops Dialog-Frame 
++PROCEDURE getShops :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++define buffer shop for ub.shop.
++
++for each shop no-lock:
++  f-shop:add-last(string(shop.obj-code)) in frame {&frame-name}.       
++end.
++
++
++
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE getTT Dialog-Frame 
++PROCEDURE getTT :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++define buffer shift-diff for ub.shift-diff.
++
++empty temp-table tt-shift-diff.
++
++for each shift-diff no-lock where
++         shift-diff.obj-type = v-cntxt-obj-type 
++     and shift-diff.obj-code = v-cntxt-obj-code 
++     and (if f-date = ? then true else shift-diff.shift-date = f-date)
++     and (if f-shop = "Все" then true else shift-diff.obj-code = integer(f-shop))
++    by shift-diff.shift-date desc by shift-diff.shift-num desc
++:
++  create tt-shift-diff.
++  buffer-copy shift-diff to tt-shift-diff.
++  
++end.
++
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE outToExcel Dialog-Frame 
++PROCEDURE outToExcel :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++  define input  parameter iTT   as handle    no-undo.
++  define output parameter oFile as character no-undo.    
++  
++  define variable vOK       as logical   no-undo.
++  define variable vFileName as character no-undo.
++  
++  system-dialog get-file        vFileName
++              title             "Сохранить как"
++              filters           "Файл Excel (*.xls)" "*.xls"
++              ask-overwrite
++              create-test-file
++              save-as
++              use-filename
++              default-extension "txt"
++              update            vOK
++  .
++              
++  if vOK <> yes then return.
++  vFileName = trim(vFileName).
++  if index(vFileName," ") > 0 then 
++  do:
++  message "Имя файла не может содержать пробелы." 
++      view-as alert-box.
++  return no-apply.
++  end.
++  define variable exlim as class ibs.th.bge.execlimpexp no-undo.
++  exlim = new ibs.th.bge.execlimpexp ().
++  entry(2,vFileName,".")  = "".
++  exlim:expToExcel(iTT, vFileName + "html" ).
++  delete object exlim.           
++  
++  oFile = vFileName + "xlsx".
++  if search(oFile) = ? then
++    message "Неизвестная ошибка при выгрузке." view-as alert-box.
++
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE outTrk2Excel Dialog-Frame 
++PROCEDURE outTrk2Excel :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++define variable vFile as character no-undo.
++define variable vExcelApp  as component-handle no-undo.
++
++{&PRT_OPEN} append.
++/* пересортируем данные для вывода */
++for each tt-revise no-lock
++    by tt-revise.check-date 
++    by tt-revise.check-time
++:
++  create tt-for-excel.  
++  buffer-copy tt-revise to tt-for-excel.
++  export stream prt tt-for-excel.
++end.
++{&PRT_CLOSE}.
++
++run outToExcel in this-procedure 
++  (input temp-table tt-for-excel:handle, output vFile).
++
++  
++if vFile <> "" and search(vFile) <> ? then do:
++  create "Excel.Application":U vExcelApp no-error.
++  if error-status :error then do:
++    message "Не удалось открыть выгруженный файл" vFile "." view-as alert-box.
++  end.    
++  else do:
++    vExcelApp:Workbooks:Open(vFile).
++    vExcelApp:Visible = TRUE.
++    release object vExcelApp.
++  end.  
++end.  
++    
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE Reopen Dialog-Frame 
++PROCEDURE Reopen :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++do with frame {&frame-name}:
++  close query br-shift-diff.
++  run getTT    in this-procedure.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++  
++  if can-find(first tt-shift-diff) then
++  do:
++    reposition br-shift-diff to row 1.
++    apply "entry":U to br-shift-diff.
++  end.
++end.
++
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+diff --git a/trg/shftdifd.p b/trg/shftdifd.p
+new file mode 100644
+--- /dev/null
++++ b/trg/shftdifd.p
+@@ -0,0 +1,17 @@
++block-level on error undo, throw.
++
++&scoped-define main-tbl shift-diff
++TRIGGER PROCEDURE FOR DELETE OF ub.{&main-tbl}.
++
++define variable vss-revision    as character no-undo initial "$Revision$":U .
++define variable vss-author      as character no-undo initial "$Author$":U .
++define variable vss-date        as character no-undo initial "$Date$":U .
++define variable vss-workfile    as character no-undo initial "$Workfile$":U .
++define variable vss-archive     as character no-undo initial "$Archive$":U .
++define variable vss-description as character no-undo init "Тригер удаления {&main-tbl}". 
++
++{ trg/trghistnws.i 
++  &nws = yes 
++  &del  = yes
++  &nobufhist  = yes
++}
+diff --git a/trg/shftdifw.p b/trg/shftdifw.p
+new file mode 100644
+--- /dev/null
++++ b/trg/shftdifw.p
+@@ -0,0 +1,19 @@
++block-level on error undo, throw.
++
++&scoped-define main-tbl shift-diff
++TRIGGER PROCEDURE FOR WRITE OF ub.{&main-tbl}
++  new buffer new-{&main-tbl}
++  old buffer old-{&main-tbl}
++.
++
++define variable vss-revision    as character no-undo init "$Revision$":U .
++define variable vss-author      as character no-undo init "$Author$":U .
++define variable vss-date        as character no-undo init "$Date$":U .
++define variable vss-workfile    as character no-undo init "$Workfile$":U .
++define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-description as character no-undo init "Триггер на изменение таблицы {&main-tbl}".
++
++{ trg/trghistnws.i 
++  &nws = yes 
++  &nobufhist  = yes
++}
+diff --git a/utl/rgds-tbl.i b/utl/rgds-tbl.i
+--- a/utl/rgds-tbl.i
++++ b/utl/rgds-tbl.i
+@@ -19,7 +19,8 @@ Creation date: 12/04/07
+ define variable vss-include-info{&vssseq} as character format "x(65)" no-undo initial "@(#)$Workfile$ $Revision$".
+ 
+ &glob TABLE-RGDS_IGNORE "~
+-shift-period~
++shift-diff~
++,shift-period~
+ ":U
+ 
+ &glob TABLE-RGDS_SPECIAL "~
+diff --git a/utlcomp/pikey.i b/utlcomp/pikey.i
+--- a/utlcomp/pikey.i
++++ b/utlcomp/pikey.i
+@@ -1143,6 +1143,7 @@
+ &glob sert-join_primary_key cli-type cli-code sert-code b-code 
+ &glob sert-join-attr_primary_key cli-type cli-code sert-code b-code attr-code 
+ &glob shift-attr_primary_key obj-type obj-code shift-date shift-num attr-code 
++&glob shift-diff_primary_key obj-type obj-code shift-date shift-num pump-code nozzle-code 
+ &glob shift-cash_primary_key obj-type obj-code cash-num shift-date shift-num src-shift-name 
+ &glob shift-cash-attr_primary_key obj-type obj-code cash-num shift-date shift-num src-shift-name attr-code 
+ &glob shift-obj_primary_key obj-type obj-code shift-date shift-num 

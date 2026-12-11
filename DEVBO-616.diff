@@ -1,0 +1,433 @@
+# HG changeset patch
+# User DARuban
+# Parent  3f5e5d0d179b8c426e8cfabaa7cdde757e8f58ab
+refs #DEVBO-616 Передача данных на Тсд по коробам
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-616
+
+diff --git a/ibs/th/skt/Commands/IResponse.cls b/ibs/th/skt/Commands/IResponse.cls
+--- a/ibs/th/skt/Commands/IResponse.cls
++++ b/ibs/th/skt/Commands/IResponse.cls
+@@ -151,6 +151,7 @@ class ibs.th.skt.Commands.IResponse abst
+       or when "xml"  then vConType = "text/xml".
+          when "json" then vConType = "application/json".
+          when "html" then vConType = "text/html".
++         when "csv"  then vConType = "text/csv".
+          otherwise vConType = "raw".
+       end.
+       set-size(Content) = 0.
+diff --git a/ibs/th/skt/Commands/TSDCommand.cls b/ibs/th/skt/Commands/TSDCommand.cls
+--- a/ibs/th/skt/Commands/TSDCommand.cls
++++ b/ibs/th/skt/Commands/TSDCommand.cls
+@@ -167,7 +167,7 @@ class ibs.th.skt.Commands.TSDCommand inh
+        os-delete value (search (vdir + "\MT_documentsSend.txt")) no-error.
+        os-delete value (search (vdir + "\MT_lineSend.txt")) no-error.
+        os-delete value (search (vdir + "\MT_MarkLinesSend.txt")) no-error.
+-       os-delete value (search (vdir + "\MT_documentsSend.json")) no-error.  
++       os-delete value (search (vdir + "\MT_documentsSend.csv")) no-error.  
+        
+        startStep('Начало выгрузка из базы ТСД').
+              
+@@ -330,21 +330,21 @@ class ibs.th.skt.Commands.TSDCommand inh
+        run gbl/pause.p( 1000).
+        endStep('Завершена выгрузка из базы ТСД').
+        startStep('Начало загрузки документов.').
+-       if (vProt = "1.0" or vProt = "2.0" or vProt eq "")
+-       then do:
++/*       if (vProt = "1.0" or vProt = "2.0" or vProt eq "")*/
++/*       then do:                                          */
+           if not parseCSV(vdir)
+           then do:
+-             resp:condition = resp:STSlist:ReciveCommand:NameProp.
+-             return.
++/*             resp:condition = resp:STSlist:ReciveCommand:NameProp.*/
++/*             return.                                              */
+           end.
+-       end.
+-       else do:
+-          if not tsd:parseCSV(vdir)
+-          then do:
+-             resp:condition = resp:STSlist:ReciveCommand:NameProp.
+-             return.
+-          end.
+-       end.
++/*       end.                                                       */
++/*       else do:                                                   */
++/*          if not tsd:parseJson(vdir)                              */
++/*          then do:                                                */
++/*             resp:condition = resp:STSlist:ReciveCommand:NameProp.*/
++/*             return.                                              */
++/*          end.                                                    */
++/*       end.                                                       */
+        endStep('Завершена загрузки документов.').
+        startStep('Начало выгрузки накладных.').
+        tsd:clear().
+@@ -361,8 +361,12 @@ class ibs.th.skt.Commands.TSDCommand inh
+           tsd:docLineMarkPrint(vdir).
+        end.
+        else do:
+-          tsd:docPrint("json","utf-8").
+-          tsd:writeResult(vdir + "\MT_documents.json","utf-8").
++          tsd:docPrint("csv","utf-8",1).
++          tsd:writeResult(vdir + "\MT_documents.csv","utf-8").
++          tsd:docPrint("csv","utf-8",3).
++          tsd:writeResult(vdir + "\MT_line.csv","utf-8").
++          tsd:docPrint("csv","utf-8",4).
++          tsd:writeResult(vdir + "\MT_MarkLines.csv","utf-8").
+        end.
+        startStep('Начало загрузки документов в ТСД.').
+        os-delete value(vdir + "\documents_new.s3db").
+@@ -502,7 +506,10 @@ class ibs.th.skt.Commands.TSDCommand inh
+       end.
+       else if tsd:ResType eq "json"
+       then
+-       resp:Content-Type = "application/json; charset=" + tsd:CP.  
++       resp:Content-Type = "application/json; charset=" + tsd:CP.
++      else if tsd:ResType eq "csv"
++      then
++       resp:Content-Type = "text/csv; charset=" + tsd:CP.  
+         
+     hndlsocket = req:HndlSocket.
+     case tsd:ReqType :
+@@ -570,7 +577,7 @@ class ibs.th.skt.Commands.TSDCommand inh
+           vProtocol = req:HeadHTTP:getValue("TSD-protocol").
+           if (vProtocol ne "1.0" and vProtocol ne "2.0" and vProtocol ne "")
+           then do:
+-             tsd:ResType = "json".
++             tsd:ResType = "csv".
+           end.
+           define variable vdir as character no-undo.
+           vdir = crDir().
+@@ -778,7 +785,7 @@ class ibs.th.skt.Commands.TSDCommand inh
+       if     resp:condition ne resp:STSlist:WriteStatusAndWait:NameProp
+          and resp:condition ne resp:STSlist:WaitResult:NameProp
+       then do:
+-      if tsd:ResType eq "xml" or tsd:ResType eq "json" 
++      if tsd:ResType eq "xml" or tsd:ResType eq "json" or tsd:ResType eq "csv" 
+       then do:
+          resp:condition = resp:STSlist:WriteResponse:NameProp.
+          resp:ConvertPage = tsd:CP.
+@@ -819,36 +826,56 @@ class ibs.th.skt.Commands.TSDCommand inh
+     empty temp-table TempTrnLineMT.
+     empty temp-table TempMarkLineMT.
+     vFilename = idir + "\MT_documentsSend.txt".
++    if SearchFile(vFilename) eq ? 
++    then
++       vFilename = idir + "\MT_documentsSend.csv".
+     if SearchFile(vFilename) ne ? 
+     then do:
+        input from value(SearchFile(vFilename)) convert source "UTF-8". 
+        repeat:  
+          create TempTrnDocMT.
+          import TempTrnDocMT no-error.
++         if error-status:error
++         then
++            delete TempTrnDocMT.
+        end. 
+        input close.
+     end.
+ 
+     vFilename = idir + "\MT_lineSend.txt".
++    if SearchFile(vFilename) eq ?
++    then
++       vFilename = idir + "\MT_lineSend.csv".
+     if SearchFile(vFilename) ne ?
+     then do:
+        input from value(SearchFile(vFilename)) convert source "UTF-8".
+        repeat:  
+          create TempTrnLineMT.
+          import TempTrnLineMT no-error.
+-         if TempTrnLineMT.goodsid = 0 then TempTrnLineMT.NotDict = true .
+-         else TempTrnLineMT.NotDict = false .
++         if error-status:error
++         then
++            delete TempTrnLineMT.
++         else do:
++            if TempTrnLineMT.goodsid = 0 then TempTrnLineMT.NotDict = true .
++            else TempTrnLineMT.NotDict = false .
++         end.
+        end. 
+        input close.
+     end.
+  
+     vFilename = idir + "\MT_MarkLinesSend.txt".
++    if SearchFile(vFilename) eq ?
++    then
++       vFilename = idir + "\MT_MarkLinesSend.csv".
+     if SearchFile(vFilename) ne ?
+     then do:
+        input from value(SearchFile(vFilename)) convert source "UTF-8".
+        repeat:  
+          create TempMarkLineMT.
+          import TempMarkLineMT no-error.
++         if error-status:error
++         then
++            delete TempMarkLineMT.
+        end. 
+        input close.
+     end.
+diff --git a/ibs/th/skt/ControlledClients/TSD.cls b/ibs/th/skt/ControlledClients/TSD.cls
+--- a/ibs/th/skt/ControlledClients/TSD.cls
++++ b/ibs/th/skt/ControlledClients/TSD.cls
+@@ -37,6 +37,9 @@ class ibs.th.skt.ControlledClients.TSD i
+    
+   &scop delimiteFld chr(30)
+   &scop delimiterLine chr(31)
++  &scop delimiteCSVFld chr(32)
++  &scop delimiteCSVLine chr(13) + chr(10)
++  define variable DumpType as character no-undo init "xml,csv,json".
+   
+   { str/marks.i         }
+   { cmp/str-glbl.i class}
+@@ -568,7 +571,7 @@ class ibs.th.skt.ControlledClients.TSD i
+   
+   method public void WriteUsers (idir as char):
+      GetUsers ().
+-     UsersPrint(ResType, idir + "\TH_users." + if ResType eq ? or ResType eq "" then "txt" else "json" ).
++     UsersPrint(ResType, idir + "\TH_users." + if ResType eq ? or ResType eq "" then "txt" else ResType ).
+   end.
+   
+   
+@@ -591,8 +594,7 @@ class ibs.th.skt.ControlledClients.TSD i
+      UsersPrint(type,?).
+   end.
+   method public void UsersPrint (type as char, file as char):
+-    if    type eq "xml"
+-       or type eq "json"
++    if    lookup (type, dumptype) > 0 
+     then do:
+        ttprint(type, dataset ds-user :handle).
+        if (file ne "" and file ne ?)
+@@ -616,7 +618,7 @@ class ibs.th.skt.ControlledClients.TSD i
+   
+   method public void WriteObjects (idir as char):
+      getObjects().
+-     ObjectsPrint(ResType, idir + "\TH_objects." + if ResType eq ? or ResType eq "" then "txt" else "json" ).
++     ObjectsPrint(ResType, idir + "\TH_objects." + if ResType eq ? or ResType eq "" then "txt" else ResType ).
+   end.
+   
+   
+@@ -657,8 +659,7 @@ class ibs.th.skt.ControlledClients.TSD i
+   end.
+   method public void ObjectsPrint (type as char,file as char):
+     define buffer buf_clients   for ub.clients.
+-    if    type eq "xml"
+-       or type eq "json"
++    if    lookup (type, dumptype) > 0 
+     then do:
+        ttprint(type, dataset ds-Objects :handle).
+        if (file ne "" and file ne ?)
+@@ -687,7 +688,7 @@ class ibs.th.skt.ControlledClients.TSD i
+   method public void WriteClients (idir as character):
+      ClientsClear().
+      getClients().
+-     ClientsPrint(resType, idir + "\TH_clients."  + if ResType eq ? or ResType eq "" then "txt" else "json" ).
++     ClientsPrint(resType, idir + "\TH_clients."  + if ResType eq ? or ResType eq "" then "txt" else ResType ).
+   end.
+   
+   
+@@ -712,8 +713,7 @@ class ibs.th.skt.ControlledClients.TSD i
+      ClientsPrint(type,?).
+   end.
+   method public void ClientsPrint (type as char,file as char):
+-    if    type eq "xml"
+-       or type eq "json"
++    if    lookup (type, dumptype) > 0 
+     then do:
+        ttprint(type, dataset ds-Clients :handle).
+        if (file ne "" and file ne ?)
+@@ -920,8 +920,7 @@ class ibs.th.skt.ControlledClients.TSD i
+   end.
+    
+   method public void GoodsPrint (type as char):
+-    if    type eq "xml"
+-       or type eq "json"
++    if    lookup (type, dumptype) > 0 
+     then do on error undo, leave:
+        define variable hDset as handle no-undo.
+        hDset = CreateDsGoods().
+@@ -977,8 +976,7 @@ class ibs.th.skt.ControlledClients.TSD i
+   end.
+   
+   method public void GoodsAndBarcodesPrint (input type as char, idir as character, iprotocol as character):
+-     if    type eq "xml"
+-        or type eq "json"
++     if    lookup (type, dumptype) > 0 
+      then do on error undo, leave:
+         define variable hDset as handle no-undo.
+         hDset = CreateDsGoodsAndBarcodes().
+@@ -986,10 +984,12 @@ class ibs.th.skt.ControlledClients.TSD i
+            create tt-barcodes.
+            tt-barcodes.gds-code = tt-Goods.gds-code.
+         end.
+-        ttprint(type, hDset).
++        ttprint(type, hDset,cp,1).
+         if (idir ne "" and idir ne ?)
+         then
+            writeResult(idir + "\TH_goods." + resType,"utf-8").
++           ttprint(type, hDset,cp,3).
++           writeResult(idir + "\TH_barcodes." + resType,"utf-8").
+         finally:
+            delete object hDset no-error.
+         end.   
+@@ -1005,9 +1005,8 @@ class ibs.th.skt.ControlledClients.TSD i
+   end.
+   
+   method public void BarcodesPrint (type as char, iprotocol as character):
+-     if    type eq "xml"
+-       or type eq "json"
+-    then do on error undo, leave:
++     if lookup (type, dumptype) > 0 
++     then do on error undo, leave:
+        define variable hDset as handle no-undo.
+        hdset = CreateDsBarcodes ().
+     
+@@ -3169,10 +3168,12 @@ end.
+     end.
+   
+   method public void docWrite():
+-     docPrint(resType,cp).
++     docPrint(resType,cp, 1).
+      
+   end.
+-  method public void docPrint(type as char,encoding as char):
++  method public void docPrint(type as char,encoding as char, numbuffer as int):
++     if numbuffer eq 1
++     then
+      for each TempTrnDocMT no-lock:
+         create TempTrnLineMTs.
+         TempTrnLineMTs.DocName = TempTrnDocMT.DocName.
+@@ -3185,7 +3186,9 @@ end.
+      end.
+       
+      ttPrint(type,
+-        DATASET  ds-doc:handle,encoding).
++        DATASET  ds-doc:handle,
++        encoding,
++        numbuffer).
+      empty temp-table TempTrnLineMTs .
+ /*     empty temp-table TempMarkLineMTs.*/
+         /*
+@@ -3197,7 +3200,7 @@ end.
+         SomeStr = getStatusXml(false,"Тип ответа не подерживается responseType должно быть xml или json") .
+         */
+   end.
+-  method public logical parseCSV( idir as char ):
++  method public logical parseJson( idir as char ):
+     
+     define variable lResult    as logical   no-undo.
+     define variable cFactQnty  as decimal  no-undo.
+@@ -3362,20 +3365,110 @@ end.
+   
+    
+   method public void ttPrint(type as char,htable as handle):
+-     ttPrint(type, htable, cp).
++     ttPrint(type, htable, cp, 1).
+   end.
+   
+-  method public void ttPrint(type as char, htable as handle, encoding as char):
++  method public void ttPrint(type as char, htable as handle, encoding as char, NumBuffer as int):
+      if type eq "xml"
+      then
+         htable:WRITE-XML("longchar",SomeStr, true, encoding, ?, false, true ,false,true).
+      else if type eq "json"
+      then do:
+-        htable:WRITE-json("longchar",SomeStr,TRUE,?,true,true,false).
++        htable:WRITE-json("longchar",SomeStr,false,?,false,false,false).
++     end.
++     else if type eq "csv"
++     then do:
++        SomeStr = printCSV(htable, true, NumBuffer).
+      end.
+      else
+         SomeStr = getStatusXml(false,"Тип ответа не подерживается responseType должно быть xml или json") .
+   end.
++  method public character  getFieldName(ifield as handle ):
++      return if     ifield:label ne ""
++                and ifield:label ne ?
++             then ifield:label
++             else if     ifield:column-label ne ""
++                     and ifield:column-label ne ?
++             then ifield:column-label
++             else ifield:name.
++  end method.
++   
++  method public character  getFieldValue(ifield as handle ):
++      return '"' + (if     ifield:data-type eq "Decimal"
++                   then
++                   decToString(ifield:buffer-value)
++                   else if ifield:data-type eq "logical"
++                   then string(ifield:buffer-value,"true/false")
++                   else string(ifield:buffer-value)
++             ) + '"'.
++  end method.
++  method private longchar printCSV(ihandle as handle, addHead as logical, numBuffer as int):
++     define variable vItm as integer  no-undo.
++      define variable vhBuffer as handle no-undo.
++      define variable vhQry as handle no-undo.
++      define variable vhField as handle no-undo.
++      define variable oResult as longchar no-undo.
++      
++      if ihandle:type eq "temp-table"
++      then
++         vhBuffer = ihandle:default-buffer-handle.
++      else if ihandle:type eq "buffer"
++      then
++         vhBuffer = ihandle.
++      else if ihandle:type eq "query"
++      then do:
++        /*         Выгрузим записи последнего буфера */
++         vhBuffer = ihandle:get-buffer-handle(ihandle:num-buffers).
++         vHQry = ihandle.
++         
++      end.
++      else if ihandle:type eq "dataset"
++      then
++         vhBuffer = ihandle:GET-BUFFER-HANDLE(numBuffer).
++      
++      else do:
++         return getStatusXml(false,"Недопустимый тип handle возможные хандлы temp-table или buffer или query").
++      end.
++      if vhBuffer eq ?
++      then do:
++        return getStatusXml(false,"Не удалось определить буфер для работы").
++      end.        
++      
++      if addHead
++      then do vItm = 1 to vhBuffer:num-fields:
++         vhField = vhBuffer:buffer-field(vItm).
++         oResult = oResult +
++               (if vItm > 1 then {&delimiteCSVFld} else "") +
++            '"' + getFieldName(vhField) + '"'.
++      end.
++      oResult = oResult + {&delimiteCSVLine}.
++      if not valid-handle (vHQry)
++      then do:
++         create query  vHQry.
++         vhQry:set-buffers (vhBuffer).
++   
++         vHQry:query-prepare ("FOR EACH " + vhBuffer:name + "  NO-LOCK").
++      end.
++      vHQry:query-open ().
++      repeat:
++                    
++         vHQry:get-next ().
++         if vHQry:query-off-end 
++         then leave .
++         do vItm = 1 to vhBuffer:num-fields:
++            vhField = vhBuffer:buffer-field(vItm).
++            oResult = oResult +
++               (if vItm > 1 then {&delimiteCSVFld} else "") +
++             getFieldValue(vhField).
++         end.
++         oResult = oResult + {&delimiteCSVLine}.
++      end.
++      vhQry:query-close ().
++      
++      delete object vhQry.
++      return oResult.
++  end.
++  
+   method public void docClear():
+      empty temp-table TempTrnDocMT.
+      empty temp-table TempTrnLineMTs.

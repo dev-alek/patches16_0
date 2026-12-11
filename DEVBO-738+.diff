@@ -1,0 +1,712 @@
+# HG changeset patch
+# User SSlivenko
+# Parent  b0e683558272fa6017817c6b242ced631a2c3c88
+refs #DEVBO-738 Синхронизация обмена СПН после восстановления УБД из бэкапа.
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-738
+
+diff --git a/gbl/menuload.p b/gbl/menuload.p
+--- a/gbl/menuload.p
++++ b/gbl/menuload.p
+@@ -345,6 +345,16 @@ define variable vss-description as character no-undo init "Информация об объекте интерфейса".
+ }
+ { gbl/menuload.i
+   {&bef-menuload_adm_function}
++  "'Синхронизация СПН с УБД'"
++  "'nws/sync.w'"
++  " "
++  " "
++  " "
++  " "
++  "yes"
++}
++{ gbl/menuload.i
++  {&bef-menuload_adm_function}
+   "'Включение выключенных доп. БК'"
+   "'utl/bc-on.p'"
+ }
+diff --git a/nws/nws-hand.w b/nws/nws-hand.w
+--- a/nws/nws-hand.w
++++ b/nws/nws-hand.w
+@@ -570,6 +570,13 @@ DO:
+   
+   v-user-id = g#auto-user-id + {&delim-par} + 'yes' .
+   
++  /* BTS-2532 */
++  if v-cur-db-num = 0
++  then do :
++    message "Синхронизацию необходимо запускать в УБД" view-as alert-box .
++    return .
++  end .
++  
+   if not available X_db then return no-apply .
+   
+   { gbl/chk-actg.i
+@@ -600,6 +607,8 @@ DO:
+   end.
+   if v-cur-db-num = 0
+   then do :
++    /*
++    /* BTS-2532 Вынесено в функции админимстратора с добавлением выбора УБД. Из sync.w убран второй входной параметр */
+     run nws/sync.w (input parparentproc,
+                     input X_db.db-num)
+                     no-error .
+@@ -614,6 +623,7 @@ DO:
+                                   )
+                       ) .
+     end.
++    */
+   /*  else do :                                                    */
+   /*    run write-to-log in this-procedure                         */
+   /*      ("Завершена синхронизация с БД " + string(X_db.db-num) ).*/
+diff --git a/nws/sync.w b/nws/sync.w
+--- a/nws/sync.w
++++ b/nws/sync.w
+@@ -25,13 +25,10 @@
+ /* ***************************  Definitions  ************************** */
+ 
+ /* Parameters Definitions ---                                           */
+-define input parameter parparentproc  as handle     no-undo .
+-define input parameter p-dbnum        as integer    no-undo .
++define input parameter parparentproc  as widget-handle no-undo .
++/*define input parameter v-dbnum        as integer    no-undo . BTS-2532*/
+ /* Local Variable Definitions ---                                       */
+ 
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
+-
+ define variable vss-revision    as character no-undo init "$Revision$":U .
+ define variable vss-author      as character no-undo init "$Author$":U .
+ define variable vss-date        as character no-undo init "$Date$":U .
+@@ -40,12 +37,15 @@ define variable vss-archive     as chara
+ define variable vss-description as character no-undo init "Синхронизация новостей".
+ { cmp/vssrevis.i }
+ { cmp/trg-def.i  }
+-{ nws/nws-def.i  }
++{ nws/nws-def.i new }
+ { gbl/db-attr.i  }
+ { gbl/clntattr.i }
+ { bge/esysattr.i }
+ { gbl/waitfram.i }
+ 
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+ define variable p-news as logical no-undo.
+ define variable v-real-last-sent-pck as integer no-undo .
+ define variable v-real-last-rcv-pck as integer no-undo .
+@@ -74,9 +74,9 @@ define buffer buf_c-user-log for c-user-
+ &Scoped-define FRAME-NAME Dialog-Frame
+ 
+ /* Standard List Definitions                                            */
+-&Scoped-Define ENABLED-OBJECTS b-cancel b-ok v-last-rcv-pack ~
++&Scoped-Define ENABLED-OBJECTS b-cancel b-ok v-dbnum v-last-rcv-pack ~
+ v-last-sent-pack 
+-&Scoped-Define DISPLAYED-OBJECTS v-last-rcv-pack v-last-sent-pack 
++&Scoped-Define DISPLAYED-OBJECTS v-dbnum v-last-rcv-pack v-last-sent-pack 
+ 
+ /* Custom List Definitions                                              */
+ /* List-1,List-2,List-3,List-4,List-5,List-6                            */
+@@ -101,13 +101,18 @@ DEFINE BUTTON b-ok AUTO-GO
+      SIZE 15 BY 1.14
+      BGCOLOR 8 .
+ 
+-DEFINE VARIABLE v-last-rcv-pack AS INTEGER FORMAT ">>>>>>9":U INITIAL 0 
+-     LABEL "Номер последнего принятого пакета в БД " 
++DEFINE VARIABLE v-dbnum AS INTEGER FORMAT ">>>>>>9":U INITIAL ? 
++     LABEL "Номер УБД" 
++     VIEW-AS FILL-IN 
++     SIZE 10 BY 1 NO-UNDO.
++     
++DEFINE VARIABLE v-last-rcv-pack AS INTEGER FORMAT ">>>>>>9":U INITIAL ? 
++     LABEL "Номер последнего принятого пакета в УБД" 
+      VIEW-AS FILL-IN 
+      SIZE 10 BY 1 NO-UNDO.
+ 
+-DEFINE VARIABLE v-last-sent-pack AS INTEGER FORMAT ">>>>>>9":U INITIAL 0 
+-     LABEL "Номер последнего отправленного пакета из БД " 
++DEFINE VARIABLE v-last-sent-pack AS INTEGER FORMAT ">>>>>>9":U INITIAL ? 
++     LABEL "Номер последнего отправленного пакета из УБД" 
+      VIEW-AS FILL-IN 
+      SIZE 10 BY 1 NO-UNDO.
+ 
+@@ -117,12 +122,13 @@ DEFINE VARIABLE v-last-sent-pack AS INTE
+ DEFINE FRAME Dialog-Frame
+      b-cancel AT ROW 1.24 COL 2
+      b-ok AT ROW 1.24 COL 17
+-     v-last-rcv-pack AT ROW 3.14 COL 49 COLON-ALIGNED WIDGET-ID 2
+-     v-last-sent-pack AT ROW 4.33 COL 49 COLON-ALIGNED WIDGET-ID 4
++     v-dbnum AT ROW 3 COL 51 COLON-ALIGNED WIDGET-ID 6
++     v-last-rcv-pack AT ROW 4.1 COL 51 COLON-ALIGNED WIDGET-ID 2
++     v-last-sent-pack AT ROW 5.2 COL 51 COLON-ALIGNED WIDGET-ID 4
+      SPACE(1.79) SKIP(0.95)
+     WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
+          SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
+-         TITLE "Синхронизация новостей для БД " + string(p-dbnum)
++         TITLE "Синхронизация новостей для УБД"
+          DEFAULT-BUTTON b-ok CANCEL-BUTTON b-cancel WIDGET-ID 100.
+ 
+ 
+@@ -172,13 +178,43 @@ ON CHOOSE OF b-ok IN FRAME Dialog-Frame /* синхронизация */
+ DO:
+   
+   assign
++    v-dbnum
+     v-last-rcv-pack
+     v-last-sent-pack
+   .
+-  for each pck-sent no-lock where pck-sent.db-num = p-dbnum :
++  
++  if v-dbnum <= 0
++  or v-dbnum = ?
++  then do :
++    message "Введите корректный номер УБД!" view-as alert-box .
++    return no-apply .
++  end.
++  
++  if v-last-rcv-pack <= 0
++  or v-last-rcv-pack = ?
++  then do :
++    message "Введите корректный номер последнего принятого пакета в УБД!" view-as alert-box .
++    return no-apply .
++  end.
++  
++  if v-last-sent-pack <= 0
++  or v-last-sent-pack = ?
++  then do :
++    message "Введите корректный номер последнего отправленного пакета из УБД!" view-as alert-box .
++    return no-apply .
++  end.
++  
++  find first ub.db no-lock where ub.db.db-num = v-dbnum no-error .
++  if not available ub.db
++  then do :
++    message ("Не найдена УБД с номером " + string(v-dbnum)) view-as alert-box .
++    return no-apply .
++  end .
++  
++  for each pck-sent no-lock where pck-sent.db-num = v-dbnum :
+     v-real-last-sent-pck = max(v-real-last-sent-pck, pck-sent.pack-num) .
+   end.
+-  for each pck-rcvd no-lock where pck-rcvd.db-num = p-dbnum :
++  for each pck-rcvd no-lock where pck-rcvd.db-num = v-dbnum :
+     v-real-last-rcv-pck = max(v-real-last-rcv-pck, pck-rcvd.pack-num) .
+   end.
+   if v-last-rcv-pack > v-real-last-sent-pck
+@@ -200,34 +236,36 @@ DO:
+   
+   find first ub.clients no-lock where ub.clients.obj-type = {&shop}
+                                   and ub.clients.stts = 0
+-                                  and ub.clients.db-num = p-dbnum
++                                  and ub.clients.db-num = v-dbnum
+                                   no-error.
+   if not available ub.clients
+   then do :
+-    message ("Не найден магазин в УБД " + string(p-dbnum)) view-as alert-box.
++    message ("Не найден магазин в УБД " + string(v-dbnum)) view-as alert-box.
+     return no-apply .
+   end.
+   
+-  for each pck-sent exclusive-lock where pck-sent.db-num = p-dbnum and pck-sent.pack-num > v-last-rcv-pack :
+-    for each route exclusive-lock where route.db-num = p-dbnum and route.last-pack = pck-sent.pack-num :
++  for each pck-sent exclusive-lock where pck-sent.db-num = v-dbnum and pck-sent.pack-num > v-last-rcv-pack :
++    for each route exclusive-lock where route.db-num = v-dbnum and route.last-pack = pck-sent.pack-num :
+       delete route .
+     end.
+     delete pck-sent .
+   end.
+-  for each pck-rcvd exclusive-lock where pck-rcvd.db-num = p-dbnum and pck-rcvd.pack-num > v-last-sent-pack :
++  for each pck-rcvd exclusive-lock where pck-rcvd.db-num = v-dbnum and pck-rcvd.pack-num > v-last-sent-pack :
+     delete pck-rcvd .
+   end. 
+   
+-  for each route exclusive-lock where route.db-num = p-dbnum and route.last-pack = -1 :
++  for each route exclusive-lock where route.db-num = v-dbnum and route.last-pack = -1 :
+     delete route .
+   end.
+   
+-  v-curr-obj-type = ub.clients.obj-type .
+-  v-curr-obj-code = ub.clients.obj-code . 
++  assign
++    v-curr-obj-type = ub.clients.obj-type
++    v-curr-obj-code = ub.clients.obj-code
++  . 
+   
+   run waitfram-show in this-procedure ("Формирование данных для синхронизации. Ждите...").
+   
+-  run create-routes no-error.
++  run create-routes .
+   if error-status :error then do:
+     run write-to-log in this-procedure ( input  return-value ) .
+     run waitfram-hide in this-procedure .
+@@ -238,7 +276,7 @@ DO:
+   run trg/userlog.p (
+         input 'utl'
+         , input ( ("Синхронизация новостей с УБД " + 
+-                string(p-dbnum) + 
++                string(v-dbnum) + 
+                 substitute("; получ_до: &1; получ_после: &2; отпр_до: &3; отпр_после: 4", v-real-last-sent-pck, v-last-rcv-pack, v-real-last-rcv-pck, v-last-sent-pack) ) +
+                 {&delim-key} + 
+                 "nws/sync.w")
+@@ -253,9 +291,9 @@ DO:
+   
+   run write-to-log in this-procedure
+   ( input  substitute ("Произведена синхронизация новостей с УБД &1.&2Идентификатор пользователя: &3&2Номер последнего принятого пакета в УБД до синхронизации: &4&2Номер последнего принятого пакета в УБД после синхронизации: &5&2Номер последнего отправленного пакета из УБД до синхронизации: &6&2Номер последнего отправленного пакета из УБД после синхронизации: &7&2",
+-                        string(p-dbnum),
++                        string(v-dbnum),
+                         {&new-line},
+-                        g#auto-user-id,
++                        g#userid,
+                         v-real-last-sent-pck,
+                         v-last-rcv-pack,
+                         v-real-last-rcv-pck,
+@@ -286,6 +324,17 @@ THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE
+ MAIN-BLOCK:
+ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
+    ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
++  define buffer buf_sys-ctrl for ub.sys-ctrl .
++  
++  find first buf_sys-ctrl no-lock.
++  if buf_sys-ctrl.db-num <> 0
++  then do :
++    message "Утилита предназначена для запуска из ТБД" view-as alert-box .
++    return .
++  end .
++  
++  log-file-name = "./sync.log" .
++  
+   RUN enable_UI.
+   WAIT-FOR GO OF FRAME {&FRAME-NAME}.
+ END.
+@@ -297,10 +346,11 @@ RUN disable_UI.
+ 
+ /* **********************  Internal Procedures  *********************** */
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE create-routes Dialog-Frame
+ procedure create-routes :
+   
+-  find first ub.db no-lock where ub.db.db-num = p-dbnum .
+-  run nws/cr-route.p ( input {&send-tbl}, input {&table_db}, input (buffer ub.db:handle), input string(p-dbnum) ) no-error.
++  find first ub.db no-lock where ub.db.db-num = v-dbnum .
++  run nws/cr-route.p ( input {&send-tbl}, input {&table_db}, input (buffer ub.db:handle), input string(v-dbnum) ) no-error.
+   if error-status :error then do:
+     return error return-value.
+   end.
+@@ -312,7 +362,7 @@ procedure create-routes :
+       ) no-error.
+   
+     if p-news = true then do:
+-      run nws/cr-route.p ( input {&send-tbl}, input {&table_db-attr}, input (buffer ub.db-attr:handle), input string(p-dbnum) ) no-error.
++      run nws/cr-route.p ( input {&send-tbl}, input {&table_db-attr}, input (buffer ub.db-attr:handle), input string(v-dbnum) ) no-error.
+       if error-status :error then do:
+         return error return-value.
+       end.
+@@ -321,13 +371,13 @@ procedure create-routes :
+   
+   find first ub.clients no-lock where ub.clients.obj-type = v-curr-obj-type
+                                   and ub.clients.obj-code = v-curr-obj-code .
+-  run nws/cr-route.p ( input {&send-tbl}, input {&table_clients}, input (buffer ub.clients:handle), input string(p-dbnum) ) no-error. 
++  run nws/cr-route.p ( input {&send-tbl}, input {&table_clients}, input (buffer ub.clients:handle), input string(v-dbnum) ) no-error. 
+   if error-status :error then do:
+     return error return-value.
+   end.
+   
+   find first ub.shop no-lock where ub.shop.obj-code = ub.clients.obj-code .  
+-  run nws/cr-route.p ( input {&send-tbl}, input {&table_shop}, input (buffer ub.shop:handle), input string(p-dbnum) ) no-error.
++  run nws/cr-route.p ( input {&send-tbl}, input {&table_shop}, input (buffer ub.shop:handle), input string(v-dbnum) ) no-error.
+   if error-status :error then do:
+     return error return-value.
+   end.
+@@ -337,15 +387,15 @@ procedure create-routes :
+     run clntattr-news in this-procedure(input ub.clients-attr.attr-code,
+                                         output p-news) no-error.
+     if  p-news then do:
+-      run nws/cr-route.p ( input {&send-tbl}, input {&table_clients-attr}, input (buffer ub.clients-attr:handle), input string(p-dbnum) ) no-error.
++      run nws/cr-route.p ( input {&send-tbl}, input {&table_clients-attr}, input (buffer ub.clients-attr:handle), input string(v-dbnum) ) no-error.
+       if error-status :error then do:
+         return error return-value.
+       end.
+     end.                                    
+   end.    
+   
+-  for each ub.ext-system no-lock where ub.ext-system.esys-db-num-exp = p-dbnum or ub.ext-system.esys-db-num-imp = p-dbnum :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_ext-system}, input (buffer ub.ext-system:handle), input string(p-dbnum) ) no-error. 
++  for each ub.ext-system no-lock where ub.ext-system.esys-db-num-exp = v-dbnum or ub.ext-system.esys-db-num-imp = v-dbnum :
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_ext-system}, input (buffer ub.ext-system:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+@@ -355,7 +405,7 @@ procedure create-routes :
+       run ext-system-attr-news in this-procedure ( input ub.Ext-system-attr.esya-attr-code
+                                                   ,output p-news). 
+       if  p-news then do:                                                                                 
+-        run nws/cr-route.p ( input {&send-tbl}, input {&table_ext-system-attr}, input (buffer ub.ext-system-attr:handle), input string(p-dbnum) ) no-error. 
++        run nws/cr-route.p ( input {&send-tbl}, input {&table_ext-system-attr}, input (buffer ub.ext-system-attr:handle), input string(v-dbnum) ) no-error. 
+         if error-status :error then do:
+           return error return-value.
+         end.
+@@ -363,29 +413,29 @@ procedure create-routes :
+     end.
+   end.
+   
+-  for each ub.user-login-action-role no-lock where ub.user-login-action-role.db-num = p-dbnum :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_user-login-action-role}, input (buffer ub.user-login-action-role:handle), input string(p-dbnum) ) no-error. 
++  for each ub.user-login-action-role no-lock where ub.user-login-action-role.db-num = v-dbnum :
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_user-login-action-role}, input (buffer ub.user-login-action-role:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.  
+   
+-  for each ub.action-role no-lock where ub.action-role.db-num = p-dbnum :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_action-role}, input (buffer ub.action-role:handle), input string(p-dbnum) ) no-error. 
++  for each ub.action-role no-lock where ub.action-role.db-num = v-dbnum :
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_action-role}, input (buffer ub.action-role:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end. 
+   
+-  for each ub.action-role-item no-lock where ub.action-role-item.db-num = p-dbnum :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_action-role-item}, input (buffer ub.action-role-item:handle), input string(p-dbnum) ) no-error. 
++  for each ub.action-role-item no-lock where ub.action-role-item.db-num = v-dbnum :
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_action-role-item}, input (buffer ub.action-role-item:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.      
+   
+   for each ub.schedule no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_schedule}, input (buffer ub.schedule:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_schedule}, input (buffer ub.schedule:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+@@ -394,22 +444,22 @@ procedure create-routes :
+                                         and ub.schedule-attr.task-type  = ub.schedule.task-type
+                                         and ub.schedule-attr.task-num   = ub.schedule.task-num
+                                         and ub.schedule-attr.task-num  <> -1 :
+-      run nws/cr-route.p ( input {&send-tbl}, input {&table_schedule-attr}, input (buffer ub.schedule-attr:handle), input string(p-dbnum) ) no-error. 
++      run nws/cr-route.p ( input {&send-tbl}, input {&table_schedule-attr}, input (buffer ub.schedule-attr:handle), input string(v-dbnum) ) no-error. 
+       if error-status :error then do:
+         return error return-value.
+       end.                                    
+     end.                                      
+   end. 
+   
+-  for each ub.config no-lock where ub.config.db-num = p-dbnum :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_config}, input (buffer ub.config:handle), input string(p-dbnum) ) no-error. 
++  for each ub.config no-lock where ub.config.db-num = v-dbnum :
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_config}, input (buffer ub.config:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.                                                  
+   
+   for each ub.thbj-attr no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_thbj-attr}, input (buffer ub.thbj-attr:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_thbj-attr}, input (buffer ub.thbj-attr:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+@@ -419,7 +469,7 @@ procedure create-routes :
+     if ub.clients.obj-type = v-curr-obj-type and ub.clients.obj-code = v-curr-obj-code
+     then next .
+     
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_clients}, input (buffer ub.clients:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_clients}, input (buffer ub.clients:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+@@ -429,7 +479,7 @@ procedure create-routes :
+       run clntattr-news in this-procedure(input ub.clients-attr.attr-code,
+                                           output p-news) no-error.
+       if  p-news then do:
+-        run nws/cr-route.p ( input {&send-tbl}, input {&table_clients-attr}, input (buffer ub.clients-attr:handle), input string(p-dbnum) ) no-error.
++        run nws/cr-route.p ( input {&send-tbl}, input {&table_clients-attr}, input (buffer ub.clients-attr:handle), input string(v-dbnum) ) no-error.
+         if error-status :error then do:
+           return error return-value.
+         end.
+@@ -438,63 +488,63 @@ procedure create-routes :
+   end.
+   
+   for each ub.pay-type no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_pay-type}, input (buffer ub.pay-type:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_pay-type}, input (buffer ub.pay-type:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.cash-pay no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_cash-pay}, input (buffer ub.cash-pay:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_cash-pay}, input (buffer ub.cash-pay:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.cash-pay-attr no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_cash-pay-attr}, input (buffer ub.cash-pay-attr:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_cash-pay-attr}, input (buffer ub.cash-pay-attr:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.                                    
+   end.
+   
+   for each ub.tax no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_tax}, input (buffer ub.tax:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_tax}, input (buffer ub.tax:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.tax-rate no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_tax-rate}, input (buffer ub.tax-rate:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_tax-rate}, input (buffer ub.tax-rate:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.tax-rate-value no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_tax-rate-value}, input (buffer ub.tax-rate-value:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_tax-rate-value}, input (buffer ub.tax-rate-value:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.tax-units no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_tax-units}, input (buffer ub.tax-units:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_tax-units}, input (buffer ub.tax-units:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.currency no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_currency}, input (buffer ub.currency:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_currency}, input (buffer ub.currency:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.curr-bank no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_curr-bank}, input (buffer ub.curr-bank:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_curr-bank}, input (buffer ub.curr-bank:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+@@ -503,7 +553,7 @@ procedure create-routes :
+   for each ub.curr-shop no-lock where ub.curr-shop.obj-type = v-curr-obj-type
+                                   and ub.curr-shop.obj-code = v-curr-obj-code :
+     if Year(ub.curr-shop.exch-date ) <> 9999 then do:
+-      run nws/cr-route.p ( input {&send-tbl}, input {&table_curr-shop}, input (buffer ub.curr-shop:handle), input string(p-dbnum) ) no-error. 
++      run nws/cr-route.p ( input {&send-tbl}, input {&table_curr-shop}, input (buffer ub.curr-shop:handle), input string(v-dbnum) ) no-error. 
+       if error-status :error then do:
+         return error return-value.
+       end.
+@@ -511,41 +561,41 @@ procedure create-routes :
+   end.
+   
+   for each ub.country no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_country}, input (buffer ub.country:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_country}, input (buffer ub.country:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.regions no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_regions}, input (buffer ub.regions:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_regions}, input (buffer ub.regions:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+-  for each ub.cash-desk no-lock where ub.cash-desk.db-num = p-dbnum :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_cash-desk}, input (buffer ub.cash-desk:handle), input string(p-dbnum) ) no-error. 
++  for each ub.cash-desk no-lock where ub.cash-desk.db-num = v-dbnum :
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_cash-desk}, input (buffer ub.cash-desk:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+-  for each ub.cash-desk-attr no-lock where ub.cash-desk-attr.db-num = p-dbnum :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_cash-desk-attr}, input (buffer ub.cash-desk-attr:handle), input string(p-dbnum) ) no-error. 
++  for each ub.cash-desk-attr no-lock where ub.cash-desk-attr.db-num = v-dbnum :
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_cash-desk-attr}, input (buffer ub.cash-desk-attr:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+ /*  EXPSD-8369                                                                                                                                   */
+ /*  for each ub.cashbook no-lock :                                                                                                               */
+-/*    run nws/cr-route.p ( input {&send-tbl}, input {&table_cashbook}, input (buffer ub.cashbook:handle), input string(p-dbnum) ) no-error.      */
++/*    run nws/cr-route.p ( input {&send-tbl}, input {&table_cashbook}, input (buffer ub.cashbook:handle), input string(v-dbnum) ) no-error.      */
+ /*    if error-status :error then do:                                                                                                            */
+ /*      return error return-value.                                                                                                               */
+ /*    end.                                                                                                                                       */
+ /*    for each ub.goods-attr exclusive-lock where ub.goods-attr.attr-code = {&attr-cash-book-id}                                                 */
+ /*                                            and ub.goods-attr.attr-value = string(ub.cashbook.id):                                             */
+-/*      run nws/cr-route.p ( input {&send-tbl}, input {&table_goods-attr}, input (buffer ub.goods-attr:handle), input string(p-dbnum) ) no-error.*/
++/*      run nws/cr-route.p ( input {&send-tbl}, input {&table_goods-attr}, input (buffer ub.goods-attr:handle), input string(v-dbnum) ) no-error.*/
+ /*      if error-status :error then do:                                                                                                          */
+ /*        return error return-value.                                                                                                             */
+ /*      end.                                                                                                                                     */
+@@ -554,20 +604,20 @@ procedure create-routes :
+   
+   for each ub.cashbookrule no-lock where ub.CashBookRule.Obj-type = v-curr-obj-type
+                                      and ub.CashBookRule.Obj-code = v-curr-obj-code :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_cashbookrule}, input (buffer ub.cashbookrule:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_cashbookrule}, input (buffer ub.cashbookrule:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.OperServ no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_OperServ}, input (buffer ub.OperServ:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_OperServ}, input (buffer ub.OperServ:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+     for each ub.goods-attr exclusive-lock where ub.goods-attr.attr-code = {&attr-oper-serv-id}
+                                             and ub.goods-attr.attr-value = string(ub.OperServ.id):
+-      run nws/cr-route.p ( input {&send-tbl}, input {&table_goods-attr}, input (buffer ub.goods-attr:handle), input string(p-dbnum) ) no-error. 
++      run nws/cr-route.p ( input {&send-tbl}, input {&table_goods-attr}, input (buffer ub.goods-attr:handle), input string(v-dbnum) ) no-error. 
+       if error-status :error then do:
+         return error return-value.
+       end.                                        
+@@ -575,7 +625,7 @@ procedure create-routes :
+   end.
+   
+   for each ub.OperServAttr no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_OperServAttr}, input (buffer ub.OperServAttr:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_OperServAttr}, input (buffer ub.OperServAttr:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+@@ -608,7 +658,7 @@ procedure create-routes :
+   v-db-list = trim(v-db-list, {&delim-nws}).
+ 
+   for each ub.dis-card-type no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-card-type}, input (buffer ub.dis-card-type:handle), input string(p-dbnum) ) no-error.
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-card-type}, input (buffer ub.dis-card-type:handle), input string(v-dbnum) ) no-error.
+     if error-status :error then do:
+       return error return-value.
+     end.
+@@ -652,21 +702,21 @@ procedure create-routes :
+     end.
+     
+     for each buf_rp-by-call where buf_rp-by-call.call_id = ub.dis-card-type.uniq-key-rec :
+-      run nws/cr-route.p ( input {&send-tbl}, input {&table_rp-by-call}, input (buffer buf_rp-by-call:handle), input string(p-dbnum) ) no-error.
++      run nws/cr-route.p ( input {&send-tbl}, input {&table_rp-by-call}, input (buffer buf_rp-by-call:handle), input string(v-dbnum) ) no-error.
+       if error-status :error then do:
+         return error return-value.
+       end.
+     end.
+     
+     for each buf_rule-by-call where buf_rule-by-call.call_id = ub.dis-card-type.uniq-key-rec :
+-      run nws/cr-route.p ( input {&send-tbl}, input {&table_rule-by-call}, input (buffer buf_rule-by-call:handle), input string(p-dbnum) ) no-error.
++      run nws/cr-route.p ( input {&send-tbl}, input {&table_rule-by-call}, input (buffer buf_rule-by-call:handle), input string(v-dbnum) ) no-error.
+       if error-status :error then do:
+         return error return-value.
+       end.
+     end.
+     
+     for each buf_rule-call-param where buf_rule-call-param.call_id = ub.dis-card-type.uniq-key-rec :
+-      run nws/cr-route.p ( input {&send-tbl}, input {&table_rule-call-param}, input (buffer buf_rule-call-param:handle), input string(p-dbnum) ) no-error.
++      run nws/cr-route.p ( input {&send-tbl}, input {&table_rule-call-param}, input (buffer buf_rule-call-param:handle), input string(v-dbnum) ) no-error.
+       if error-status :error then do:
+         return error return-value.
+       end.
+@@ -677,14 +727,14 @@ procedure create-routes :
+   delete procedure v-cmd-proc-handle no-error .
+   
+   for each ub.dis-card-mask no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-card-mask}, input (buffer ub.dis-card-mask:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-card-mask}, input (buffer ub.dis-card-mask:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.dis-card no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-card}, input (buffer ub.dis-card:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-card}, input (buffer ub.dis-card:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+@@ -714,35 +764,35 @@ procedure create-routes :
+   end.
+   
+   for each ub.dis-host no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-host}, input (buffer ub.dis-host:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-host}, input (buffer ub.dis-host:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.dis-card-property no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-card-property}, input (buffer ub.dis-card-property:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-card-property}, input (buffer ub.dis-card-property:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.dis-rule no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-rule}, input (buffer ub.dis-rule:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-rule}, input (buffer ub.dis-rule:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.dis-gds-rule no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-gds-rule}, input (buffer ub.dis-gds-rule:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-gds-rule}, input (buffer ub.dis-gds-rule:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+   end.
+   
+   for each ub.dis-time-rule no-lock :
+-    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-time-rule}, input (buffer ub.dis-time-rule:handle), input string(p-dbnum) ) no-error. 
++    run nws/cr-route.p ( input {&send-tbl}, input {&table_dis-time-rule}, input (buffer ub.dis-time-rule:handle), input string(v-dbnum) ) no-error. 
+     if error-status :error then do:
+       return error return-value.
+     end.
+@@ -750,6 +800,9 @@ procedure create-routes :
+   
+ end procedure .
+ 
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
+ PROCEDURE disable_UI :
+ /*------------------------------------------------------------------------------
+@@ -778,11 +831,11 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  v-last-rcv-pack:label in FRAME Dialog-Frame = "Номер последнего принятого пакета в БД " + string(p-dbnum) .
+-  v-last-sent-pack:label in FRAME Dialog-Frame = "Номер последнего отправленного пакета из БД " + string(p-dbnum).
+-  DISPLAY v-last-rcv-pack v-last-sent-pack 
++/*  v-last-rcv-pack:label in FRAME Dialog-Frame = "Номер последнего принятого пакета в УБД" .     */
++/*  v-last-sent-pack:label in FRAME Dialog-Frame = "Номер последнего отправленного пакета из УБД".*/
++  DISPLAY v-dbnum v-last-rcv-pack v-last-sent-pack 
+       WITH FRAME Dialog-Frame.
+-  ENABLE b-cancel b-ok v-last-rcv-pack v-last-sent-pack 
++  ENABLE b-cancel b-ok v-dbnum v-last-rcv-pack v-last-sent-pack 
+       WITH FRAME Dialog-Frame.
+   VIEW FRAME Dialog-Frame.
+   {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}

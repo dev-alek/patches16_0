@@ -1,0 +1,59 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  bd7d04497483a2aa2f3a8969b3c7109fdf44a438
+refs #DEVBO-811 Доработка отчета ТУ и Суточного отчета #BTS-2787
+Не обновляется параметр «Последний полученный отчет по данной кассе».
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-811
+https://msk-exp-jira.expertek.local/browse/ZI-971
+https://msk-exp-jira.expertek.local/browse/BTS-2787
+
+diff --git a/str/get-chk-Report.p b/str/get-chk-Report.p
+--- a/str/get-chk-Report.p
++++ b/str/get-chk-Report.p
+@@ -321,16 +321,17 @@ procedure MainProc:
+             p-ok = true.
+   
+  
+-            find last chk-slip-head no-lock where chk-slip-head.cash-num = cash-desk.cash-num and
+-                chk-slip-head.obj-code = cash-desk.obj-code and
+-                chk-slip-head.db-num = cash-desk.db-num and
+-                chk-slip-head.is-report = 1 no-error .    
+             define variable v-value as character no-undo .
+             define variable v-time1 as character no-undo .
+             define variable v-time  as character no-undo .
+ 
+-            if avail chk-slip-head then
+-            do:
++            for last chk-slip-head no-lock where 
++                     chk-slip-head.obj-code = cash-desk.obj-code 
++                 and chk-slip-head.cash-num = cash-desk.cash-num 
++                 and chk-slip-head.db-num = cash-desk.db-num                  
++                 and chk-slip-head.is-report = 1
++                use-index obj-date
++            :   
+               v-time1 = entry(2,string(chk-slip-head.slip-dt)," ") .    
+               v-time =  entry(1,v-time1,".") .  
+               v-value = string(YEAR(date(chk-slip-head.slip-dt)), "9999":U) + "-":U +
+@@ -375,10 +376,10 @@ end.
+   find first buf_chk-slip-head no-lock where buf_chk-slip-head.db-num = g#db-num and
+              buf_chk-slip-head.obj-code = p-obj-code and
+              buf_chk-slip-head.is-report = 1 and
+-             buf_chk-slip-head.slip-dt >= datetime(slip-dt) and
++             buf_chk-slip-head.slip-dt > datetime(slip-dt) and
+              buf_chk-slip-head.src_ <> 2 and 
+              buf_chk-slip-head.kind <> 1002 no-error .
+-         
++
+   if available (buf_chk-slip-head) then do:
+     run bge\send1cerp.p (parparentproc,
+         this-procedure,
+@@ -410,7 +411,7 @@ procedure pGetLastTStamp:
+     define variable v-last-shift-num as integer no-undo .
+     define variable v-last-z-count   as integer no-undo .
+     define variable v-last-chk-num   as integer no-undo .
+-   
++
+     run get-last-report-params in this-procedure ( input g#db-num
+         ,input p-obj-code
+         ,input p-pos-type

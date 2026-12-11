@@ -1,0 +1,48 @@
+# HG changeset patch
+# User EShklyar
+# Parent  5b9385f368716232357d2f1133442aaeb9872e32
+refs #DEVBO-756 Œ“◊≈“ œŒ ¿Õ¿À»«” œ¿–¿Ã≈“–Œ¬ √ — » —¡Œ– œ¿–¿Ã≈“–Œ¬
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-756
+
+diff --git a/gbl/f-list.w b/gbl/f-list.w
+--- a/gbl/f-list.w
++++ b/gbl/f-list.w
+@@ -285,6 +285,8 @@ END.
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-del DIALOG-1
+ ON CHOOSE OF b-del IN FRAME DIALOG-1 /* ”‰‡ÎËÚ¸ */
+ DO:
++    define variable k as integer no-undo .
++
+   assign list.
+   if list:delete( list ) then do:
+     if comb:visible then do:
+@@ -292,6 +294,13 @@ DO:
+       replace(list:private-data, ({&comma-char} + {&comma-char}), {&comma-char}).
+     end.
+   end.
++    def var vValue as character no-undo .
++    list:private-data = "" .
++    do k = 1 to num-entries(list:list-items):
++        vValue = entry(k,list:list-items) .
++        list:private-data = list:private-data + {&comma-char} + entry(lookup(vValue,vListValue,","),vListValueRet,",") .
++    end.
++    list:private-data = trim(list:private-data,",") .
+ END.
+ 
+ /* _UIB-CODE-BLOCK-END */
+diff --git a/gbl/updf.w b/gbl/updf.w
+--- a/gbl/updf.w
++++ b/gbl/updf.w
+@@ -2071,9 +2071,8 @@ do on error undo,return error:
+                    end.
+                    otherwise do:
+                     assign
+-                    code_name = ENTRY(ii, sel_list)
+-                    code_name-rus = ENTRY(ii, sel_list-rus)
+-                    .
++                    code_name = ENTRY(ii, sel_list) .
++                    code_name-rus = ENTRY(ii, sel_list-rus) no-error .
+                    end.
+                end.
+                str_rus = str_rus + znak_rus + " "

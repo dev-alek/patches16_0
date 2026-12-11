@@ -1,0 +1,1465 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  7dc60864b8da0e6c9a53c8a088c496e86cd361e5
+refs #DEVBO-774 Партионный учёт ММП
+
+diff --git a/ibs/th/bge/1crn/import/impedi-doc.cls b/ibs/th/bge/1crn/import/impedi-doc.cls
+--- a/ibs/th/bge/1crn/import/impedi-doc.cls
++++ b/ibs/th/bge/1crn/import/impedi-doc.cls
+@@ -321,7 +321,12 @@ class ibs.th.bge.1crn.import.imp{&impcla
+                setattrutdlines(utd-lines.db-num,utd-lines.doc-id,utd-lines.LineNum,"manual-selection","yes").                              
+             else
+                setattrutdlines(utd-lines.db-num,utd-lines.doc-id,utd-lines.LineNum,"manual-selection",""). 
+-                
++            
++            /* разрешение ручного выбора */            
++            if v-gds-gd:unit-receiving ne ? 
++            then 
++               setattrutdlines(utd-lines.db-num,utd-lines.doc-id,utd-lines.LineNum,"unit-receiving",string(v-gds-gd:unit-receiving)).                                           
++                   
+             define variable vqnty as integer no-undo.
+             vqnty = 0.
+             define variable vGdsCode as integer no-undo.
+@@ -360,6 +365,7 @@ class ibs.th.bge.1crn.import.imp{&impcla
+                      then
+                         undo, throw new Progress.Lang.AppError(substitute("Нет марки &1 .",v-marks-mark:mark-code)) .
+                   end.
++                  
+                   define variable vrec as recid no-undo.
+                   vrec = addMarkforUtd (utd-lines.db-num ,
+                                  utd-lines.doc-id,
+@@ -486,6 +492,7 @@ class ibs.th.bge.1crn.import.imp{&impcla
+    CheckMarking(utd.db-num,utd.doc-id,"CheckСontract").
+ /*   vMarkUtd =*/
+    CheckMarkUtd(utd.db-num,utd.doc-id).
++   CheckUtdUnit(utd.db-num,utd.doc-id).
+    if ibs.th.gbl.gbl-var:g#db-num ne 0 and utd.sts = objSrv:Env:Utd:Sts:TH:Confirmed:KeyIntDB 
+       and (utd.EDocType = objSrv:Env:Utd:EDocType:UTD:KeyIntDB )
+      then 
+diff --git a/ibs/th/bge/1crn/subjects/edi-gd.cls b/ibs/th/bge/1crn/subjects/edi-gd.cls
+--- a/ibs/th/bge/1crn/subjects/edi-gd.cls
++++ b/ibs/th/bge/1crn/subjects/edi-gd.cls
+@@ -38,6 +38,7 @@ class ibs.th.bge.1crn.subjects.edi-gd in
+   define property del-l           as integer      no-undo get. private set.
+   define property del-f           as integer      no-undo get. private set.
+   define property manual-selection as integer     no-undo get. private set.
++  define property unit-receiving  as integer     no-undo get. private set.
+ { cmp/str-glbl.i class }
+   define override property InitTag as character no-undo init "gd"
+     get.
+@@ -82,7 +83,7 @@ class ibs.th.bge.1crn.subjects.edi-gd in
+       when "sum-nds"      then sum-nds          = {&attr-dec} .
+       when "Qnty-accepted" then Qnty-accepted   = {&attr-dec} .
+       when "manual-selection" then manual-selection = {&attr-integer} .
+-      
++      when "unit-receiving" then unit-receiving = {&attr-integer} .
+     end case.
+     catch exProErrors as class Progress.Lang.ProError :
+       case exProErrors:GetMessageNum(1):
+@@ -137,6 +138,7 @@ class ibs.th.bge.1crn.subjects.edi-gd in
+       Qnty-accepted      = ? 
+       manual-selection   = ?
+       cert-decl          = ""
++      unit-receiving     = ?
+     .
+     if valid-object(marks)        then delete object marks .
+     if valid-object(customs-decls) then delete object customs-decls .
+diff --git a/ibs/th/str/utd/adaputd.p b/ibs/th/str/utd/adaputd.p
+--- a/ibs/th/str/utd/adaputd.p
++++ b/ibs/th/str/utd/adaputd.p
+@@ -96,6 +96,7 @@ do:
+   define variable vOrder as integer no-undo .
+   define variable vIsMarkLine as logical no-undo .
+   define variable vIsWeight as logical no-undo .
++  define variable vIsPP     as logical no-undo .
+   define variable vMaxDocLevel as integer no-undo .
+   
+   define variable vunit     as int no-undo.
+@@ -225,7 +226,7 @@ do:
+            end.
+         end.   
+         else 
+-        v-q = Tree:GetQntyStsUnit(buf_utd-lines.db-num, buf_utd-lines.doc-id, buf_utd-lines.LineNum,objSrv:Env:Marking:Sts:Mark:Checked_:KeyIntDB).        
++        v-q = Tree:GetQntyStsUnit(buf_utd-lines.db-num, buf_utd-lines.doc-id, buf_utd-lines.LineNum,objSrv:Env:Marking:Sts:Mark:Checked_:KeyIntDB).               
+       end.
+       else do:
+         LABEL_1:
+@@ -256,7 +257,7 @@ do:
+                end.
+                do vCount = 1 to num-entries(objSrv:Env:Marking:Sts:Mark:Doc_Status):
+                  v-q = v-q + Tree:GetQntySts(buf_utd-marking-lines.mark, int(entry(vCount,objSrv:Env:Marking:Sts:Mark:Doc_Status))).  
+-               end.
++               end.               
+              end.
+             end.
+         end.      
+@@ -271,10 +272,15 @@ do:
+                and buf_bar-code.unit-cli = buf_utd-lines.UnitCode
+         no-lock no-error.
+         v-q-doc = v-q-doc-base / (if avail buf_bar-code then buf_bar-code.cli-base-rate else 1) .
+-      end .
++      end .      
+     end .
+     else do :         
+-      vIsMarkLine = no .              
++      vIsMarkLine = no .  
++      if CheckUnitRec2(buf_utd-lines.db-num, buf_utd-lines.doc-id, buf_utd-lines.LineNum) 
++         and (not vIsWeight)
++       then vIsPP = yes.
++       else vIsPP = no .
++              
+       find first buf_bar-code where 
+                  buf_bar-code.gds-code = buf_utd-lines.gds-code
+              and buf_bar-code.unit-cli = vUnitCode
+@@ -288,11 +294,11 @@ do:
+       then do :
+         v-q-doc = buf_utd-lines.Quantity.
+         v-q-doc-base = v-q-doc * (if avail buf_bar-code then buf_bar-code.cli-base-rate else 1).
+-      end . 
++      end .       
+     end .
+-    if CheckErrForLine(buffer buf_utd-lines:handle)
++    if CheckErrForLine(buffer buf_utd-lines:handle) and not vIsMarkLine
+     then
+-      v-q = 0.
++      v-q = 0.      
+     sum-vat = (buf_utd-lines.Total - buf_utd-lines.TotalWithVatExcluded) / v-q-doc.      
+     create temp_doc-line.
+     assign
+@@ -319,7 +325,7 @@ do:
+     then do :
+       temp_doc-line.vat-pc = buf_utd-lines.TaxRate .
+     end .          
+-                                     
++                                
+     if ObjSrv:Env:ParametrsOfSection:GetSectionEDO(buf_utd.obj-type, buf_utd.obj-code):GetIsArticForType(v-par-val)
+     or logical(getattrutdlinesex(buf_utd-lines.db-num, buf_utd-lines.doc-id, buf_utd-lines.LineNum, "ArticUtdLine", "no"))    
+     then do:
+@@ -352,7 +358,7 @@ do:
+           vMaxDocLevel = max(vMaxDocLevel, buf_utd-marking-lines.doc-level) .
+         end .
+       end .
+-
++      
+       utd-marking-lines_ :
+       for each buf_utd-marking-lines where buf_utd-marking-lines.db-num = buf_utd-lines.db-num
+                                        and buf_utd-marking-lines.doc-id = buf_utd-lines.doc-id
+@@ -360,7 +366,7 @@ do:
+       : 
+         if vIsMarkLine then
+         do:
+-          if can-find(first buf_marking where buf_marking.mark-parent = buf_utd-marking-lines.mark) then
++          if can-find(first buf_marking no-lock where buf_marking.mark-parent = buf_utd-marking-lines.mark) then
+           do:  /* пропускаем марки, которые имеют "детей" */
+             next utd-marking-lines_ .
+           end.
+@@ -370,8 +376,12 @@ do:
+           do:  /* пропускаем марку, которая не в статусе Проверен или его аналог (Продан, Списан и т.д.)*/
+             next utd-marking-lines_ .
+           end.
++          /* если строка помечена, что принимаем по маркам, то по ОАД не принимаем */
++          else if not avail buf_marking then  next utd-marking-lines_ . 
+         end.
+-        
++        else if vIsPP and not can-find(first buf_marking no-lock where buf_marking.mark = buf_utd-marking-lines.mark)
++           then next utd-marking-lines_ . 
++          
+         vGtin = getGtinByDM(buf_utd-marking-lines.mark) .
+         
+         if vGtin > ""
+@@ -383,10 +393,10 @@ do:
+           no-lock no-error.
+           if available (buf_marking)
+           then do :
+-            vGtinQnty = buf_marking.box-qnty .
++            vGtinQnty = buf_marking.box-qnty .            
+           end .
+           else do :
+-            if vIsMarkLine
++            if vIsMarkLine or vIsPP
+             then do :
+               next utd-marking-lines_ .
+             end .  
+@@ -413,14 +423,14 @@ do:
+             then do :
+               entry(lookup(vGtin, vGtinList), vGtinDocQntyList) = string(integer(temp_doc-line.doc-qnty)) .
+             end .
+-          end .
++          end .          
+         end .
+       end .
+       
+       vGtinList = trim(vGtinList, ",") .
+       vGtinDocQntyList = trim(vGtinDocQntyList, ",") .
+       vGtinFactQntyList = trim(vGtinFactQntyList, ",") .      
+-                                                                   
++                                                                    
+       if temp_doc-line.fact-qnty <> temp_doc-line.doc-qnty
+       and temp_doc-line.fact-qnty > 0
+       then do : /* Частичная приёмка */
+@@ -527,8 +537,8 @@ do:
+         temp_doc-line.gtinList = vGtinList
+         temp_doc-line.gtinDocQntyList = vGtinDocQntyList
+         temp_doc-line.gtinFactQntyList = vGtinFactQntyList
+-      .
+-      
++      .      
++        
+       end .
+     end.
+   end.
+diff --git a/ibs/th/str/utd/trnutd.p b/ibs/th/str/utd/trnutd.p
+--- a/ibs/th/str/utd/trnutd.p
++++ b/ibs/th/str/utd/trnutd.p
+@@ -65,7 +65,7 @@ define variable vss-description as character no-undo init "Импорт накладных из временной таблицы".
+ { ref/gds-attr.i }
+ { utl/gtin.i }
+ { str/utd-attr.i}
+-
++{ str/utd-typemark.i}
+ { gbl/objsrv.i }
+ 
+ define temp-table tt2-doc-line      no-undo like lib-trn_ret-line.
+@@ -1065,8 +1065,11 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+           if temp_doc-line.doc-qnty <> temp_doc-line.fact-qnty
+           and temp_doc-line.fact-qnty > 0
+           and vGT > 1
+-          then do :
+-            v-need-corr-parts = yes .
++          then do :                        
++            if logical (getAttrUtdLinesEx(temp_doc-line.db-num, temp_doc-line.doc-id, temp_doc-line.line-num, "ArticUtdLine", "no")) 
++               and integer (getAttrUtdLinesEx(temp_doc-line.db-num, temp_doc-line.doc-id, temp_doc-line.line-num, "unit-receiving", "0")) = 0
++               and (not temp_doc-line.isWeight) 
++            then v-need-corr-parts = yes .                                
+           end .
+           
+           run gds-attr-value (
+@@ -1103,7 +1106,11 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+               else
+                 find first ub.marking no-lock where 
+                            ub.marking.mark = ub.utd-marking-lines.mark no-error.
+-              
++              if CheckUnitRec2 (ub.utd-marking-lines.db-num,ub.utd-marking-lines.doc-id,ub.utd-marking-lines.LineNum)
++                 and (not temp_doc-line.isWeight) 
++                 and (not avail ub.marking) 
++              then next fe1_.
++                              
+               create ub.marking-lines.
+               assign
+                 ub.marking-lines.obj-type = tt-parts.obj-type
+@@ -1208,8 +1215,7 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+               output v-type
+               ).
+ 
+-          if ObjSrv:Env:ParametrsOfSection:GetSectionEDO(new_trn-doc.obj-type, new_trn-doc.obj-code):GetIsMarkingForType(v-marking-type)
+-          or ObjSrv:Env:ParametrsOfSection:GetSectionEDO(new_trn-doc.obj-type, new_trn-doc.obj-code):GetIsEDOForType(v-marking-type)
++          if v-marking-type <> "" 
+           or temp_doc-line.isWeight
+           then do:
+             fe1_:
+diff --git a/str/UPD_browse.w b/str/UPD_browse.w
+--- a/str/UPD_browse.w
++++ b/str/UPD_browse.w
+@@ -186,7 +186,7 @@ OPEN QUERY br-utd FOR EACH X_utd-lines n
+     ~{&OPEN-QUERY-br-utd}
+     
+ /* Standard List Definitions                                            */
+-&Scoped-Define ENABLED-OBJECTS b-exit b-cancel b-save b-cst-decl b_servis b_error ~
++&Scoped-Define ENABLED-OBJECTS b-exit b-cancel b-save b-unit-rcv b-cst-decl b_servis b_error ~
+ B_mark B_mark-utd RECT-1 R-TH f-num f-date c-type ~
+ f-obj-type-TH f-obj-code-TH r-obj-TH f-obj-name-TH FILL-IN-1 f-supp-type-TH ~
+ f-supp-code-TH r-supp-TH f-supp-name-TH FILL-IN-2 FILL-IN-3 f-contr-TH ~
+@@ -251,6 +251,21 @@ FUNCTION ChkAnotherUtd RETURNS LOGICAL
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD GetTypeUtdLine d-utd 
++FUNCTION GetTypeUtdLine RETURNS CHARACTER
++   () FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD CheckUnitReceiving d-utd
++FUNCTION CheckUnitReceiving RETURNS logical
++   ( input p-gds-code as integer
++     ) FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+ /* ********************  Preprocessor Definitions  ******************** */
+ 
+ &Scoped-define PROCEDURE-TYPE DIALOG-BOX
+@@ -311,7 +326,7 @@ OPEN QUERY br-utd-nomark FOR EACH X_utd-
+     ~{&OPEN-QUERY-br-utd-nomark}
+ 
+ /* Standard List Definitions                                            */
+-&Scoped-Define ENABLED-OBJECTS b-cancel b-exit b-save b-cst-decl b-servis b_error ~
++&Scoped-Define ENABLED-OBJECTS b-cancel b-exit b-save b-unit-rcv b-cst-decl b-servis b_error ~
+  B_mark RECT-1 R-TH c-type f-num-name f-num f-date-name f-date ~
+ f-num-name-2 f-num-2 f-date-name-2 f-date-2 f-obj-name f-obj-type-TH ~
+ f-obj-code-TH r-obj-TH f-obj-name-TH f-gruz FILL-IN-1 f-supp-type-TH ~
+@@ -380,6 +395,10 @@ DEFINE BUTTON b-order
+    LABEL "Заказ" 
+    SIZE 20 BY 1.
+    
++DEFINE BUTTON b-unit-rcv 
++   LABEL "Проверить приемку партий" 
++   SIZE 27 BY 1.
++      
+ DEFINE BUTTON b-cst-decl 
+    LABEL "ГТД" 
+    SIZE 5 BY 1.   
+@@ -770,17 +789,8 @@ DEFINE BROWSE br-utd
+    X_utd-lines.gds-name COLUMN-LABEL "Наименование ТН" FORMAT "x(112)":U width 25
+    X_utd-lines.Quantity COLUMN-LABEL "Кол-во в ед.!изм TH по!УПД" FORMAT "->>,>>9.999":U
+    X_utd-lines.qnty-scan COLUMN-LABEL "Факт!кол-во" FORMAT "->>>>>>>>>9.999":U
+-   gdsunit (X_utd-lines.gds-code) @ mgdsunit COLUMN-LABEL "Ед.изм!TH" FORMAT "x(6)":U
+-   if X_utd-lines.IsMarking and X_utd-lines.isWeight
+-   then "вп"
+-   else if X_utd-lines.IsArtic and X_utd-lines.isWeight
+-   then "во" 
+-   else if X_utd-lines.IsMarking
+-   then "п"
+-   else if X_utd-lines.IsArtic
+-   then "о"
+-   else "-" @
+-    much COLUMN-LABEL "У" FORMAT "X(2)":U
++   gdsunit (X_utd-lines.gds-code) @ mgdsunit COLUMN-LABEL "Ед.изм!TH" FORMAT "x(6)":U   
++   GetTypeUtdLine() @ much COLUMN-LABEL "У" FORMAT "X(2)":U
+    X_utd-lines.stts COLUMN-LABEL "Статус" FORMAT "x(20)":U WIDTH 18.13
+    X_utd-lines.Price COLUMN-LABEL "Цена!(без НДC)" FORMAT "->>>>>>>>>>99.99":U width 10
+    X_utd-lines.Total COLUMN-LABEL "Сумма!(с НДС)" FORMAT "->>>>>>>>>>>>>>99.99":U width 10
+@@ -830,8 +840,9 @@ DEFINE FRAME d-utd
+    b-cancel AT ROW 1 COL 2
+    b-exit AT ROW 1 COL 2
+    b-save AT ROW 1 COL 17
+-   b-order AT ROW 1 COL 74.88 WIDGET-ID 288
+-   b-cst-decl AT ROW 1 COL 94.88 WIDGET-ID 288
++   b-order AT ROW 1 COL 47.88 WIDGET-ID 288
++   b-cst-decl AT ROW 1 COL 67.88 WIDGET-ID 288
++   b-unit-rcv AT ROW 1 COL 72.88 WIDGET-ID 288
+    b-servis AT ROW 1 COL 99.88 WIDGET-ID 288
+    b_error AT ROW 1 COL 114.88 WIDGET-ID 282
+ /*   B_BarCode AT ROW 1 COL 148.88 RIGHT-ALIGNED WIDGET-ID 354*/
+@@ -1240,6 +1251,31 @@ END.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
++&Scoped-define SELF-NAME b-cst-decl
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-unit-rcv d-utd
++ON CHOOSE OF b-unit-rcv IN FRAME d-utd /* Просмотр */
++DO:
++   def var vChg as log no-undo.
++   def var vOk as log no-undo.
++   
++   run ChkUnitRcv in this-procedure (output vChg, output vOk).
++   if vOk then
++       MESSAGE "Товаров, для которых необходима помарочная приемка не найдено."
++       VIEW-AS ALERT-BOX.        
++   else if vChg then do:
++       b_cleaggds:visible IN FRAME d-utd = no.
++       m-gds-code:visible IN FRAME d-utd = no.
++       R-error:screen-value in frame d-utd = "2".
++       R-error = 2.
++       m-gds-code = ?. 
++       {&OPEN-QUERY-br-utd}
++       apply "VALUE-CHANGED" to br-utd IN FRAME d-utd. 
++   end.    
++         
++END.
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+ &Scoped-define SELF-NAME b-cancel
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-cancel d-utd
+ ON choose OF b-cancel IN FRAME d-utd /* Отмена */
+@@ -1730,17 +1766,16 @@ ON row-leave OF br-utd IN FRAME d-utd
+                reposition br-utd to recid recid_utd no-error .                  
+                apply "VALUE-CHANGED" to br-utd IN FRAME d-utd.
+             end.
+-
+-            find first buf_utd-marking-lines where buf_utd-marking-lines.doc-id = p-doc-id and
+-               buf_utd-marking-lines.db-num = p-db-num and
+-               buf_utd-marking-lines.lineNum = X_utd-lines.lineNum no-error .
+-            if available (buf_utd-marking-lines) then 
++            
++            if X_utd-lines.qnty-scan = X_utd-lines.Quantity then
+             do:
+-               if X_utd-lines.qnty-scan = X_utd-lines.Quantity then 
+-               do:
+-                  buf_utd-marking-lines.sts = Marking:Checked_:KeyIntDB .
+-               end.
+-            end.
++                for each buf_utd-marking-lines where buf_utd-marking-lines.doc-id = p-doc-id and
++                   buf_utd-marking-lines.db-num = p-db-num and
++                   buf_utd-marking-lines.lineNum = X_utd-lines.lineNum 
++                   :            
++                      buf_utd-marking-lines.sts = Marking:Checked_:KeyIntDB .             
++                end.
++            end.    
+             if X_utd-lines.Quantity = X_utd-lines.qnty-scan then X_utd-lines.stts = "Проверен" .
+             else X_utd-lines.stts = "Ожидает проверку" .
+             find first ub.utd-lines-attr exclusive-lock where ub.utd-lines-attr.db-num = p-db-num
+@@ -1790,6 +1825,71 @@ ON row-leave OF br-utd IN FRAME d-utd
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION CheckUnitReceiving d-utd 
++FUNCTION CheckUnitReceiving RETURNS logical
++   ( input p-gds-code as integer
++     ) :
++   /*------------------------------------------------------------------------------
++     Purpose:  
++       Notes:  
++   ------------------------------------------------------------------------------*/   
++   define buffer buf_X_utd-lines for X_utd-lines .
++   define variable vRetCh as logical no-undo.
++   
++   vRetCh = no.
++   buf_x:   
++   for each buf_X_utd-lines where 
++            buf_X_utd-lines.gds-code = p-gds-code
++        and buf_X_utd-lines.UnitRecv = 2:
++       vRetCh = yes.
++       leave buf_x.     
++   end.   
++                                                 
++   RETURN vRetCh.   /* Function return value. */
++
++END FUNCTION.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION GetTypeUtdLine d-utd 
++FUNCTION GetTypeUtdLine RETURNS character
++   () :
++   /*------------------------------------------------------------------------------
++     Purpose:  
++       Notes:  
++   ------------------------------------------------------------------------------*/   
++   define buffer buf_utd-marking-lines for ub.utd-marking-lines .
++   define variable vRetCh as character no-undo.
++   define variable vUnitReceiving as int no-undo.
++   
++   if avail X_utd-lines then do:   
++       if X_utd-lines.IsMarking then do:
++          if X_utd-lines.isWeight
++          then vRetCh = "вп".
++          else vRetCh = "п".
++       end.          
++       else if X_utd-lines.IsArtic   
++       then do:
++          if X_utd-lines.isWeight
++          then vRetCh = "во".
++          else if X_utd-lines.UnitRecv = 1 
++          then vRetCh = "пр".
++          else if X_utd-lines.UnitRecv = 2 
++          then vRetCh = "пп".
++          else vRetCh = "о".
++       end.
++       else vRetCh = "-".          
++       .           
++   end.   
++                                                 
++   RETURN vRetCh.   /* Function return value. */
++
++END FUNCTION.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+ 
+ 
+ &Scoped-define SELF-NAME b_cleaggds
+@@ -2210,6 +2310,23 @@ ON CHOOSE OF b_prov-finish IN FRAME d-utd /* Проверка завершена */
+       define buffer bf_marking           for ub.marking .
+       define variable v-not-mark as integer no-undo .
+       define variable vPawd as character no-undo.
++      
++      /* Проверяем, можно ли закрывать */
++      run ChkUnitRcv in this-procedure (output v-check, output v-ok).
++      if not v-ok then do:
++         if  v-check then do:
++             b_cleaggds:visible IN FRAME d-utd = no.
++             m-gds-code:visible IN FRAME d-utd = no.
++             m-gds-code = ?.
++             {&OPEN-QUERY-br-utd}
++             apply "VALUE-CHANGED" to br-utd IN FRAME d-utd.
++         end.    
++         return no-apply.
++      end.  
++      assign
++         v-check = no
++         v-ok = no.
++      
+       run adm\ask-pswd.w ("Введите пароль пользователя, осуществляющего обработку электронного документа, с целью подтверждения соответствия фактически полученного от поставщика количества товара и количества указанного в системе.",output vPawd).
+       if  vPawd eq ?
+       then
+@@ -2757,85 +2874,8 @@ ON CHOOSE OF MENU-ITEM m_choose-status /* Сменить статус документа */
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL m_reset_row_data d-utd
+ ON CHOOSE OF MENU-ITEM m_reset_row_data /* Сбросить данные по строке */
+    DO:
+-      define buffer cancel_utd-marking-lines for ub.utd-marking-lines .
+-      define buffer cancel_marking           for ub.marking .
+-      define buffer buf_utd-lines-attr       for ub.utd-lines-attr .
+-      define buffer buf_marking-attr         for ub.marking-attr .
+-      define buffer cancel_marking-attr         for ub.marking-attr .
+-      define buffer cancel_marking-lines-attr for ub.utd-marking-lines-attr.
+-      define variable v-gds-code as integer no-undo.
+-    
+-      /*    if available (X_utd-lines) and X_utd-lines.stts <> "Проверен"  then*/
+-      /*    do:                                                                */      
+-      if available (X_utd-lines) then 
+-      do:
+-         for each cancel_utd-marking-lines exclusive-lock where cancel_utd-marking-lines.doc-id  = x_utd-lines.doc-id
+-              and cancel_utd-marking-lines.db-num  = x_utd-lines.db-num
+-              and cancel_utd-marking-lines.lineNum = x_utd-lines.lineNum
+-              and cancel_utd-marking-lines.doc-level = 1
+-              and cancel_utd-marking-lines.sts = Marking:Checked_:KeyIntDB,                   
+-            first cancel_marking exclusive-lock where 
+-                  cancel_marking.mark = cancel_utd-marking-lines.mark
+-         :            
+-            if cancel_marking.sts = Marking:ungrouped:KeyIntDB then
+-            do:
+-              if not isSaleMarkInUpak(cancel_utd-marking-lines.mark) then
+-                setStatusUpak (
+-                  cancel_utd-marking-lines.db-num,
+-                  cancel_utd-marking-lines.doc-id,
+-                  cancel_utd-marking-lines.lineNum,
+-                  cancel_utd-marking-lines.mark,
+-                  Marking:DeliveryControl:KeyIntDB
+-                ).  
+-            end.
+-            else do:
+-              setStatusUpak (
+-                cancel_utd-marking-lines.db-num,
+-                cancel_utd-marking-lines.doc-id,
+-                cancel_utd-marking-lines.lineNum,
+-                cancel_utd-marking-lines.mark,
+-                Marking:DeliveryControl:KeyIntDB
+-              ).  
+-            end.
+-         end.
+-         /* для товара с переменным весом удаляем строки с марками */
+-         if x_utd-lines.isArtic and x_utd-lines.isWeight 
+-         then do:
+-             for each cancel_utd-marking-lines exclusive-lock where 
+-                      cancel_utd-marking-lines.doc-id  = x_utd-lines.doc-id
+-                  and cancel_utd-marking-lines.db-num  = x_utd-lines.db-num
+-                  and cancel_utd-marking-lines.lineNum = x_utd-lines.lineNum,                   
+-             first cancel_marking no-lock where 
+-                   cancel_marking.mark = cancel_utd-marking-lines.mark:
+-                 /* проверяем, что нет привязки к друмого документу */
+-                if not ChkAnotherUtd(x_utd-lines.doc-id, x_utd-lines.db-num, cancel_marking.mark) then do:                                                                    
+-                    /* убираем вес марки */   
+-                    find first cancel_marking-attr exclusive-lock where                                 
+-                               cancel_marking-attr.mark = cancel_utd-marking-lines.mark
+-                           and cancel_marking-attr.attr-code = "weight"
+-                           no-wait no-error.
+-                    if avail cancel_marking-attr then                                   
+-                       delete cancel_marking-attr.
+-                end.                                       
+-                /*if available buf_utd then UnLockUTDMarkbuf(buffer buf_utd,yes).*/    
+-                delete cancel_utd-marking-lines.
+-             end.                                           
+-         end.  
+-
+-         X_utd-lines.qnty-scan = 0 .     
+-         setattrUtdlines(X_utd-lines.db-num, X_utd-lines.doc-id, X_utd-lines.LineNum, "QuantityBarCode", string(X_utd-lines.qnty-scan)).
+-
+-         if not x_utd-lines.isMarking then 
+-         do:               
+-            /* Для типа учета ВО */
+-            if x_utd-lines.isArtic and x_utd-lines.isWeight then 
+-            do:
+-               X_utd-lines.PieceFact = "" .  
+-               setattrUtdlines(X_utd-lines.db-num, X_utd-lines.doc-id, X_utd-lines.LineNum, "QuantityPiece", X_utd-lines.PieceFact).                                
+-            end.    
+-         end.
+-         run mark-temp in this-procedure (X_utd-lines.LineNum).
+-      end.      
++      if available x_utd-lines then
++         run CancelUtdLines in this-procedure (buffer x_utd-lines).     
+       {&OPEN-QUERY-br-utd}      
+    END.
+ 
+@@ -3583,12 +3623,11 @@ ON return OF v-mark IN FRAME d-utd /* Марка */
+          v-mark = v-mark:screen-value in frame {&frame-name}.
+       
+       if isMark(v-mark)
+-      then do:
++      then do:                   
+          run save_mark .
+       end.
+-      else do:
+-          run save_bar-code .
+-         
++      else do:                    
++          run save_bar-code .         
+       end.
+       IF  b_cleaggds:visible = yes
+          THEN 
+@@ -4112,6 +4151,7 @@ PROCEDURE enable_UI :
+       f-info
+       a-n-c-name
+       a-n-c
++      b-unit-rcv
+       b-cst-decl
+       b_error
+       with frame {&frame-name} .
+@@ -5057,7 +5097,7 @@ PROCEDURE mark-temp :
+    run add-filter(?  ,
+                   ?  ,
+                   ? ,
+-                  "нет товара").
++                  "нет товара").                  
+    for each buf_utd-lines no-lock where 
+             buf_utd-lines.doc-id = buf_utd.doc-id and 
+             buf_utd-lines.db-num = buf_utd.db-num and
+@@ -5068,12 +5108,17 @@ PROCEDURE mark-temp :
+       getMarkUtdLine(buf_utd-lines.db-num,buf_utd-lines.doc-id,buf_utd-lines.LineNum,
+       output x_utd-lines.isMarking, output x_utd-lines.isArtic, output vper).      
+       X_utd-lines.isWeight = WeighedProd(X_utd-lines.gds-code).
+-      X_utd-lines.isVarWeight = WghProdVariable(buf_utd.obj-type, buf_utd.obj-code, X_utd-lines.gds-code).
++      X_utd-lines.isVarWeight = WghProdVariable(buf_utd.obj-type, buf_utd.obj-code, X_utd-lines.gds-code).      
+       X_utd-lines.isSelect = logical(getAttrUtdLinesEx (buf_utd-lines.db-num,
+                                                         buf_utd-lines.doc-id,
+                                                         buf_utd-lines.LineNum,
+                                                         "manual-selection",
+                                                         "no")).            
++      X_utd-lines.UnitRecv = Int(getAttrUtdLinesEx (buf_utd-lines.db-num,
++                                                    buf_utd-lines.doc-id,
++                                                    buf_utd-lines.LineNum,
++                                                    "unit-receiving",
++                                                    "0")) no-error.                                                  
+       if x_utd-lines.isMarking then
+       do:
+          &scop proc-name gds-attr-value
+@@ -5292,12 +5337,12 @@ PROCEDURE mark-temp :
+          end. 
+       end.    
+       else 
+-      do:
++      do:          
+          if  not x_utd-lines.isMarking 
+          then do:
+             if X_utd-lines.Quantity = X_utd-lines.qnty-scan 
+             then X_utd-lines.stts = "Проверен" .
+-            else X_utd-lines.stts = "Ожидает проверку" .
++            else X_utd-lines.stts = "Ожидает проверку" .            
+          end.
+       end.    
+       X_utd-lines.gds-name = GdsName(X_utd-lines.gds-code) .            
+@@ -5400,8 +5445,7 @@ PROCEDURE temp-mark :
+       vqry = vqry + substitute (" and buf_utd-marking-lines.LineNum = &1",X_utd-lines.LineNum). 
+     mQuery:query-prepare(vqry).
+     mQuery:query-open ().
+-    mQuery:get-first ().
+-                                                                         
++    mQuery:get-first ().                                                                         
+     do while not mQuery:query-off-end:
+        create tt-marking-lines .
+        assign
+@@ -5428,7 +5472,7 @@ PROCEDURE temp-mark :
+        if avail utd-marking-lines-attr
+        then
+           tt-marking-lines.box-qnty = dec(utd-marking-lines-attr.attr-value).
+-          
++        
+        if tt-marking-lines.isMark then 
+        do:
+             
+@@ -5550,7 +5594,8 @@ PROCEDURE save_mark :
+    define variable vFlag        as logical   no-undo.
+    define variable v-gds-fl-wt  as logical   no-undo.
+    define variable v-ok         as logical   no-undo .
+-   
++   define variable vReturnType  as logical   no-undo.
++   define variable vGdsCodeByGtin as integer no-undo.
+    b_cleaggds:sensitive in frame {&frame-name} = no.
+    b_cleaggds:visible   in frame {&frame-name} = no.
+    m-gds-code:visible   in frame {&frame-name} = no.
+@@ -5659,7 +5704,16 @@ PROCEDURE save_mark :
+                v-mark = "" .
+                return no-apply.  
+             end.
+-               
++            
++            vReturnType = ChekTypeMarkByGds(X_utd-lines.gds-code).
++            if mTypeMark = "" then do:
++               F-text = "Для товара не определен тип маркировки, приемка марок невозможна" .
++               display F-text with frame {&frame-name}.
++               v-mark:screen-value = "" .
++               v-mark = "" .
++               return no-apply.  
++            end.    
++                                      
+             if can-do(Marking:EqualChecked,string(buf_utd-marking-lines.sts)) then
+             do:
+                F-text = "Марка уже проверена, просканируйте следующую" .
+@@ -5679,8 +5733,7 @@ PROCEDURE save_mark :
+                   v-mark = "" .
+                   return no-apply.
+                end.                  
+-                  
+-            
++                                                           
+                if can-find (buf_marking where buf_marking.mark = buf_utd-marking-lines.mark and buf_marking.sts = Marking:GrayZone:KeyIntDB)
+                   then 
+                do:
+@@ -5973,6 +6026,10 @@ PROCEDURE save_mark :
+             v-mark = "" .
+          end.
+       end.
++      /* не нашли строку УПД с маркой  
++         buf_utd-marking-lines.mark begins v-marking and 
++         buf_utd-marking-lines.db-num = p-db-num and 
++         buf_utd-marking-lines.doc-id = buf_utd.doc-id  */
+       else 
+       do:
+          find first buf_utd-marking-lines no-lock where 
+@@ -6001,6 +6058,25 @@ PROCEDURE save_mark :
+          else 
+          do:
+             m-gds-code = getgtinBydm(v-mark).
++            if m-gds-code = "" or m-gds-code = ? then do:
++               F-text = "Товар не найден. Если сканируете КМ транспортной или груп. упак., то просканировать КМ потребительской упак., или верните товар поставщику." .
++               display F-text with frame {&frame-name}.
++               v-mark:screen-value = "" .
++               v-mark = "" .
++               v-gds-code = ?.
++               m-gds-code = ?.
++               return no-apply.
++            end.    
++            vReturnType = ChekTypeMarkByGds(getGdsCodeByGtin(m-gds-code)).
++            if mTypeMark = "" then do:
++               F-text = "Для товара не определен тип маркировки, приемка марок невозможна" .
++               display F-text with frame {&frame-name}.
++               v-mark:screen-value = "" .
++               v-mark = "" .
++               v-gds-code = ?.
++               m-gds-code = ?.
++               return no-apply.  
++            end.   
+             find first tt-utd-lines-filtr where tt-utd-lines-filtr.bar-code = m-gds-code
+             no-lock no-error.
+ /*            if not available tt-utd-lines-filtr                                            */
+@@ -6010,6 +6086,8 @@ PROCEDURE save_mark :
+ /*               no-lock no-error.                                                           */
+ /*            end.                                                                           */
+             if available tt-utd-lines-filtr
++            or (CheckUnitReceiving(getGdsCodeByGtin(m-gds-code)) 
++                and not WghProdVariable(buf_utd.obj-type, buf_utd.obj-code, getGdsCodeByGtin(m-gds-code))) 
+             then do:
+                /* если товар с переменным весом */ 
+                if WghProdVariable(buf_utd.obj-type, buf_utd.obj-code, getGdsCodeByGtin(m-gds-code)) 
+@@ -6028,7 +6106,24 @@ PROCEDURE save_mark :
+                        v-mark = "" .    
+                        return no-apply.
+                   end.                       
+-               end.   
++               end.
++               /* если хоть в одной строке есть тип оплаты "пп" unit-receiving = 2 */
++               else if CheckUnitReceiving(getGdsCodeByGtin(m-gds-code)) then do:
++                  run add-mark2upd (v-mark, 
++                                    m-gds-code, 
++                                    buf_utd.doc-id, 
++                                    buf_utd.db-num,                                         
++                                    output recid_utd, 
++                                    output F-text) .
++                  v-gds-code = ?.
++                  m-gds-code = ?.   
++                  if recid_utd = ? then do:                                        
++                       display F-text with frame {&frame-name}.
++                       v-mark:screen-value = "" .
++                       v-mark = "" .    
++                       return no-apply.
++                  end.     
++               end.       
+                else do: 
+                    b_cleaggds:sensitive = yes.
+                    b_cleaggds:visible = yes.
+@@ -7510,6 +7605,309 @@ end procedure.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
++/* Процедура создания марки для типа приемки "пп" */
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE add-mark2upd Dialog-Frame 
++PROCEDURE add-mark2upd :
++    define input  parameter iMark     as character no-undo.
++    define input  parameter iGTIN     as character no-undo.
++    define input  parameter iDocId    as integer   no-undo.
++    define input  parameter iDbNum    as integer   no-undo.          
++    
++    define output parameter oRecUtd as recid     no-undo.  
++    define output parameter oTxt    as character no-undo.
++    
++    define variable vQnty   as decimal no-undo.
++    define variable vFnd    as logical no-undo.    
++    define variable vUnitCode  as character no-undo.
++    define variable vMarkShort as character no-undo.
++    define variable vGdsCode  as integer   no-undo.
++    define variable vIsTabac as logical no-undo.
++    /*define variable vRecKey as character no-undo.*/
++        
++    define buffer bX_utd-lines for X_utd-lines.
++    define buffer buf_utd-marking-lines for ub.utd-marking-lines.
++    define buffer buf_utd-marking-lines-attr for ub.utd-marking-lines-attr.
++    define buffer tt-utd-lines-filtr for tt-utd-lines-filtr.   
++    define buffer buf_marking  for ub.marking .
++    define buffer buf_marking-attr for ub.marking-attr.
++    define buffer buf_utd-lines-attr for ub.utd-lines-attr.
++    
++    assign        
++        vMarkShort = GetCodeIdent(iMark)
++        vGdsCode = getGdsCodeByGtin(m-gds-code)
++        vQnty = getQntyUTDByCodId(imark)         
++        .
++        
++    /* проверяем если марка есть ее статус */
++    find first buf_marking no-lock where buf_marking.mark begins vMarkShort no-error .
++    if not avail buf_marking then .
++    else if 
++       (buf_marking.sts eq ObjSrv:Env:Marking:Sts:Mark:DeliveryControl:KeyIntDB
++         or buf_marking.sts eq ObjSrv:Env:Marking:Sts:Mark:Checked_:KeyIntDB
++         or buf_marking.sts eq ObjSrv:Env:Marking:Sts:Mark:NotAvailable:KeyIntDB
++         or buf_marking.sts eq ObjSrv:Env:Marking:Sts:Mark:Freezone:KeyIntDB 
++         or buf_marking.sts eq ObjSrv:Env:Marking:Sts:Mark:UnknowSts:KeyIntDB)
++    then .
++    /* марка есть и она в некорректном статусе - не добавляем */
++    else do:
++       assign
++          oRecUtd = ?    
++          oTxt = "Товар не подлежит приемке, т. к. не прошел проверку на корректность"
++          .
++          return "".
++    end.            
++        
++    assign
++       oRecUtd = ?    
++       vFnd = no
++       .
++                    
++    utline:
++    for each bX_utd-lines where 
++             bX_utd-lines.doc-id = iDocId
++         and bX_utd-lines.db-num = iDbNum
++         and bX_utd-lines.gds-code = vGdsCode
++         and bX_utd-lines.isArtic = yes   
++         by bX_utd-lines.LineNum :                      
++         vFnd = yes.      
++         
++         if bX_utd-lines.qnty-scan + vQnty <= bX_utd-lines.Quantity 
++         then do:                                       
++            oRecUtd = recid(bX_utd-lines) .
++            create buf_utd-marking-lines .
++            assign
++               buf_utd-marking-lines.db-num    = bX_utd-lines.db-num
++               buf_utd-marking-lines.doc-id    = bX_utd-lines.doc-id
++               buf_utd-marking-lines.gds-code  = bX_utd-lines.gds-code
++               buf_utd-marking-lines.LineNum   = bX_utd-lines.LineNum
++               buf_utd-marking-lines.mark      = vMarkShort
++               buf_utd-marking-lines.sts       = Marking:Checked_:KeyIntDB .
++               buf_utd-marking-lines.doc-level = 1
++               .
++            /* Помечаем запись, что мы ее создали при добавлении марки в ОАД */   
++            setattrUtdMarkingLines(buf_utd-marking-lines.db-num,
++                                   buf_utd-marking-lines.doc-id,
++                                   buf_utd-marking-lines.LineNum,
++                                   buf_utd-marking-lines.mark, 
++                                   "AddMark2Artic", 
++                                   "yes") .   
++            find first buf_marking exclusive-lock where buf_marking.mark begins vMarkShort no-error .
++            if not available (buf_marking) 
++            and not locked buf_marking then                                                 
++            do:                                                                                                  
++                 create buf_marking .                                                             
++                 assign                                                                           
++                    buf_marking.gds-code   = buf_utd-marking-lines.gds-code                       
++                    buf_marking.mark       = vMarkShort                                          
++                    buf_marking.sts        = Marking:DeliveryControl:KeyIntDB                     
++                    buf_marking.gds-ext-id = iGTIN                                               
++                    buf_marking.obj-code   = buf_utd.obj-code                                     
++                    buf_marking.obj-type   = buf_utd.obj-type                                                                                                                                  
++                    buf_marking.box-qnty   = vQnty                                    
++                    buf_marking.unit       = getLevelUTDByCodId(iMark)     
++                    buf_marking.unit-ext   = "UNIT" 
++                    /*buf_marking.loc-key    = vRecKey.*/
++                    .                              
++            end.                                                                                                              
++            
++            assign                                                                                                                                                                                                           
++                bX_utd-lines.qnty-scan = bX_utd-lines.qnty-scan + vQnty                                                                                                                                                        
++                bX_utd-lines.qnty-mark = bX_utd-lines.qnty-mark + 1                 
++                .
++                                
++            setattrUtdlines(bX_utd-lines.db-num,
++                            bX_utd-lines.doc-id,
++                            bX_utd-lines.LineNum,
++                            "QuantityBarCode",
++                            string(bX_utd-lines.qnty-scan)).
++    
++            /*if bX_utd-lines.Quantity = bX_utd-lines.qnty-scan then bX_utd-lines.stts = "Проверен" .*/                                                                                            
++            recid_utd = recid (bX_utd-lines) .
++            run mark-temp (?).                                                                   
++            leave utline.                                
++         end.
++    end.    
++    /* нашли GTIN, но он не подошел */
++    if vFnd and oRecUtd = ? then 
++       oTxt = "Внимание! Количество товара не может быть больше количества, переданного в УПД." .
++    /* не нашли строку с GTIN */    
++    else if not vFnd then
++       oTxt = "Товар не найден. Если сканируете КМ транспортной или груп. упак., то просканировать КМ потребительской упак., или верните товар поставщику." .        
++        
++end procedure.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE ChkUnitRcv Dialog-Frame 
++PROCEDURE ChkUnitRcv :
++    define output param oChek as logical no-undo.
++    define output param oOk   as logical no-undo.
++    
++    define buffer X_utd-lines for X_utd-lines.
++    define buffer bX_utd-lines for X_utd-lines.
++    define buffer buf_utd-marking-lines for ub.utd-marking-lines.
++    define buffer buf_utd-marking-lines-attr for ub.utd-marking-lines-attr.
++    define buffer tt-utd-lines-filtr for tt-utd-lines-filtr.   
++    define buffer buf_marking  for ub.marking .
++    define buffer buf_marking-attr for ub.marking-attr.
++    define buffer buf_utd-lines-attr for ub.utd-lines-attr.
++    define variable vQntyGdsCode as integer no-undo.
++    
++    vQntyGdsCode = 0.
++    oOk = yes.
++    empty temp-table tt-cancel-gds.
++    
++    for each X_utd-lines where 
++             X_utd-lines.UnitRecv = 1
++         and X_utd-lines.IsArtic 
++         and not X_utd-lines.IsMarking 
++         and not X_utd-lines.isWeight
++        group by X_utd-lines.gds-code:
++        if first-of(X_utd-lines.gds-code) then do:    
++            if can-find(first bX_utd-lines where bX_utd-lines.gds-code = X_utd-lines.gds-code
++                                            and bX_utd-lines.qnty-scan <> 0 
++                                            and bX_utd-lines.Quantity <> bX_utd-lines.qnty-scan) 
++            then do:
++               vQntyGdsCode = vQntyGdsCode + 1.
++               create tt-cancel-gds.
++               assign tt-cancel-gds.gds-code = X_utd-lines.gds-code.
++            end.                               
++        end.    
++    end.    
++    if vQntyGdsCode > 0 then do:
++        oOk = no.
++        MESSAGE "Выявлено" vQntyGdsCode 
++        "частично принятых товаров, которые необходимо принять помарочно. Подтверждаете сброс результатов их приемки и изменение типа приемки?"
++        VIEW-AS ALERT-BOX question buttons yes-no update choice as logical .
++        oChek = choice.            
++        if choice then do:            
++            for each tt-cancel-gds:
++                for each X_utd-lines where 
++                         X_utd-lines.gds-code = tt-cancel-gds.gds-code
++                     and X_utd-lines.IsArtic 
++                     and not X_utd-lines.IsMarking                  
++                    :
++                    run CancelUtdLines in this-procedure (buffer X_utd-lines).
++                    if X_utd-lines.UnitRecv <> 2 then do:
++                       setAttrUtdLines(X_utd-lines.db-num,X_utd-lines.doc-id,X_utd-lines.LineNum,"unit-receiving","2").
++                       X_utd-lines.UnitRecv = 2. 
++                    end.                     
++                end. 
++            end.
++        end.    
++    end.
++    
++end.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++/* сброс данных по строке */
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE CancelUtdLines Dialog-Frame 
++PROCEDURE CancelUtdLines :
++      define parameter buffer X_utd-lines for X_utd-lines.
++    
++      define buffer cancel_utd-marking-lines for ub.utd-marking-lines .
++      define buffer cancel_marking           for ub.marking .
++      define buffer buf_utd-lines-attr       for ub.utd-lines-attr .
++      define buffer buf_marking-attr         for ub.marking-attr .
++      define buffer cancel_marking-attr         for ub.marking-attr .
++      define buffer cancel_marking-lines-attr for ub.utd-marking-lines-attr.
++      define variable v-gds-code as integer no-undo.
++    
++      /*    if available (X_utd-lines) and X_utd-lines.stts <> "Проверен"  then*/
++      /*    do:                                                                */      
++      if available (X_utd-lines) then 
++      do:
++         for each cancel_utd-marking-lines exclusive-lock where cancel_utd-marking-lines.doc-id  = x_utd-lines.doc-id
++              and cancel_utd-marking-lines.db-num  = x_utd-lines.db-num
++              and cancel_utd-marking-lines.lineNum = x_utd-lines.lineNum
++              and cancel_utd-marking-lines.doc-level = 1
++              and cancel_utd-marking-lines.sts = Marking:Checked_:KeyIntDB,                   
++            first cancel_marking exclusive-lock where 
++                  cancel_marking.mark = cancel_utd-marking-lines.mark
++         :            
++            if cancel_marking.sts = Marking:ungrouped:KeyIntDB then
++            do:
++              if not isSaleMarkInUpak(cancel_utd-marking-lines.mark) then
++                setStatusUpak (
++                  cancel_utd-marking-lines.db-num,
++                  cancel_utd-marking-lines.doc-id,
++                  cancel_utd-marking-lines.lineNum,
++                  cancel_utd-marking-lines.mark,
++                  Marking:DeliveryControl:KeyIntDB
++                ).  
++            end.
++            else do:
++              setStatusUpak (
++                cancel_utd-marking-lines.db-num,
++                cancel_utd-marking-lines.doc-id,
++                cancel_utd-marking-lines.lineNum,
++                cancel_utd-marking-lines.mark,
++                Marking:DeliveryControl:KeyIntDB
++              ).  
++            end.
++         end.
++         /* для товара с переменным весом удаляем строки с марками */
++         if x_utd-lines.isArtic and 
++            (x_utd-lines.isWeight or x_utd-lines.UnitRecv = 2) 
++         then do:
++             for each cancel_utd-marking-lines exclusive-lock where 
++                      cancel_utd-marking-lines.doc-id  = x_utd-lines.doc-id
++                  and cancel_utd-marking-lines.db-num  = x_utd-lines.db-num
++                  and cancel_utd-marking-lines.lineNum = x_utd-lines.lineNum,                   
++             first cancel_marking no-lock where 
++                   cancel_marking.mark = cancel_utd-marking-lines.mark:
++                 /* проверяем, что нет привязки к друмого документу */
++                if not ChkAnotherUtd(x_utd-lines.doc-id, x_utd-lines.db-num, cancel_marking.mark) then do:                                                                    
++                    /* убираем вес марки */   
++                    find first cancel_marking-attr exclusive-lock where                                 
++                               cancel_marking-attr.mark = cancel_utd-marking-lines.mark
++                           and cancel_marking-attr.attr-code = "weight"
++                           no-wait no-error.
++                    if avail cancel_marking-attr then                                   
++                       delete cancel_marking-attr.
++                end.                                       
++                /*if available buf_utd then UnLockUTDMarkbuf(buffer buf_utd,yes).*/    
++                delete cancel_utd-marking-lines.
++             end.                                           
++         end.  
++
++         X_utd-lines.qnty-scan = 0 .              
++         setattrUtdlines(X_utd-lines.db-num, X_utd-lines.doc-id, X_utd-lines.LineNum, "QuantityBarCode", string(X_utd-lines.qnty-scan)).
++                  
++         if not x_utd-lines.isMarking then 
++         do:               
++            /* Для типа учета ВО */
++            if x_utd-lines.isArtic and x_utd-lines.isWeight then 
++            do:
++               X_utd-lines.PieceFact = "" .  
++               setattrUtdlines(X_utd-lines.db-num, X_utd-lines.doc-id, X_utd-lines.LineNum, "QuantityPiece", X_utd-lines.PieceFact).                                
++            end.
++            /* сбрасываем статус принят с ОАД */    
++            else if x_utd-lines.isArtic then do:
++                for each cancel_utd-marking-lines exclusive-lock where 
++                         cancel_utd-marking-lines.doc-id  = x_utd-lines.doc-id
++                     and cancel_utd-marking-lines.db-num  = x_utd-lines.db-num
++                     and cancel_utd-marking-lines.lineNum = x_utd-lines.lineNum
++                     and cancel_utd-marking-lines.doc-level = 1
++                     and cancel_utd-marking-lines.sts = Marking:Checked_:KeyIntDB:
++                     if not can-find(first cancel_marking no-lock where 
++                                            cancel_marking.mark = cancel_utd-marking-lines.mark ) 
++                     then        
++                        cancel_utd-marking-lines.sts = Marking:DeliveryControl:KeyIntDB.
++                end.
++            end.
++         end.
++         
++         run mark-temp in this-procedure (X_utd-lines.LineNum).
++      end.  
++end.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME       
++
+ /* ************************  Function Implementations ***************** */
+ 
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION CliName d-utd 
+diff --git a/str/edo-mark.i b/str/edo-mark.i
+--- a/str/edo-mark.i
++++ b/str/edo-mark.i
+@@ -12,21 +12,28 @@ function AddOADLine returns integer
+  isite    as character ):
+     
+     define buffer utd-marking-lines      for ub.utd-marking-lines.
+-    define variable vnewMark as character no-undo.
++    define variable vnewMark as character no-undo.    
+     define variable vQnty    as integer   no-undo.
++    define variable vPrevMark as character no-undo.
++    define variable vPrevQnty as integer   no-undo.
+     
+-    vnewMark = "02" + iGtin + "37" + string(iQnty).
+-    find first utd-marking-lines where utd-marking-lines.mark       = vnewMark
++    assign
++        vnewMark = "02" + iGtin + "37" + string(iQnty)
++        vPrevMark = "02" + iGtin + "37"
++        .
++    find first utd-marking-lines where utd-marking-lines.mark       begins vPrevMark
+                                    and utd-marking-lines.db-num     = idb-num     
+                                    and utd-marking-lines.doc-id     = idoc-id 
+                                    and utd-marking-lines.Linenum    = iLinenum        
+     exclusive-lock no-error.
+     if available utd-marking-lines 
+     then do:
++       vPrevQnty = getQntyUTDByCodId(utd-marking-lines.mark) .
++       if vPrevQnty = ? then vPrevQnty = 0.
+        delete utd-marking-lines.
+-       vQnty = AddOADLine(idb-num, idoc-id, iLinenum, iGtin, iQnty * 2 ,isite ).
++       vQnty = AddOADLine(idb-num, idoc-id, iLinenum, iGtin, iQnty + vPrevQnty ,isite ).
+     end.
+-    else do:
++    else do:        
+        create utd-marking-lines.
+        assign
+           utd-marking-lines.mark      = vnewMark
+@@ -74,29 +81,42 @@ function addMarkforUtd returns recid
+       exclusive-lock no-error.
+       if not available utd-marking-lines
+       then do:
+-         create utd-marking-lines.
+-         assign
+-            utd-marking-lines.mark      = imark
+-            utd-marking-lines.db-num    = idb-num     
+-            utd-marking-lines.doc-id    = idoc-id 
+-            utd-marking-lines.Linenum   = iLinenum
+-            utd-marking-lines.site      = isite
+-            utd-marking-lines.doc-level = 1
+-            utd-marking-lines.gds-code  = ?        
+-         .
+-         
+-         create utd-marking-lines-attr.
+-         assign
+-            utd-marking-lines-attr.mark      = imark
+-            utd-marking-lines-attr.db-num    = idb-num     
+-            utd-marking-lines-attr.doc-id    = idoc-id 
+-            utd-marking-lines-attr.Linenum   = iLinenum
+-            utd-marking-lines-attr.attr-code = "box-qnty"
+-            utd-marking-lines-attr.attr-value = string(vQnty)
+-         .
+-         vRec = recid(utd-marking-lines).
+-         release utd-marking-lines-attr.
+-         release utd-marking-lines. 
++         if isOAD (imark)
++         then do:
++            vQnty = AddOADLine(idb-num, idoc-id, iLinenum, GetTegCod(imark,"02"), int(vQnty) ,isite ).
++            imark = "02" + GetTegCod(imark,"02") + "37" + string(vQnty).
++            find first utd-marking-lines no-lock where utd-marking-lines.mark = imark 
++                                     and utd-marking-lines.db-num     = idb-num     
++                                     and utd-marking-lines.doc-id     = idoc-id 
++                                     and utd-marking-lines.Linenum    = iLinenum
++              no-error.                                     
++         end.
++         else do:   
++             create utd-marking-lines.
++             assign
++                utd-marking-lines.mark      = imark
++                utd-marking-lines.db-num    = idb-num     
++                utd-marking-lines.doc-id    = idoc-id 
++                utd-marking-lines.Linenum   = iLinenum
++                utd-marking-lines.site      = isite
++                utd-marking-lines.doc-level = 1
++                utd-marking-lines.gds-code  = ?        
++             .
++         end.
++         if available utd-marking-lines then do:
++             create utd-marking-lines-attr.
++             assign
++                utd-marking-lines-attr.mark      = utd-marking-lines.mark  
++                utd-marking-lines-attr.db-num    = idb-num     
++                utd-marking-lines-attr.doc-id    = idoc-id 
++                utd-marking-lines-attr.Linenum   = iLinenum
++                utd-marking-lines-attr.attr-code = "box-qnty"
++                utd-marking-lines-attr.attr-value = string(vQnty)
++             .         
++            vRec = recid(utd-marking-lines).
++            release utd-marking-lines. 
++         end.   
++         release utd-marking-lines-attr.         
+       end.
+       else do:
+          if    (    isite eq "-"
+@@ -108,19 +128,27 @@ function addMarkforUtd returns recid
+          else if isOAD (imark)
+          then do:
+             vQnty = AddOADLine(idb-num, idoc-id, iLinenum, GetTegCod(imark,"02"), int(vQnty) ,isite ).
+-         
+-            create utd-marking-lines-attr.
+-            assign
+-               utd-marking-lines-attr.mark      = imark
+-               utd-marking-lines-attr.db-num    = idb-num     
+-               utd-marking-lines-attr.doc-id    = idoc-id 
+-               utd-marking-lines-attr.Linenum   = iLinenum
+-               utd-marking-lines-attr.attr-code = "box-qnty"
+-               utd-marking-lines-attr.attr-value = string(vQnty)
+-            .
+-         end.
+-         vRec = recid(utd-marking-lines).
+-         release utd-marking-lines.
++            imark = "02" + GetTegCod(imark,"02") + "37" + string(vQnty).
++            find first utd-marking-lines no-lock where utd-marking-lines.mark = imark
++                                     and utd-marking-lines.db-num     = idb-num     
++                                     and utd-marking-lines.doc-id     = idoc-id 
++                                     and utd-marking-lines.Linenum    = iLinenum
++               no-error.
++            if available utd-marking-lines 
++            then do:               
++                create utd-marking-lines-attr.
++                assign
++                   utd-marking-lines-attr.mark      = utd-marking-lines.mark
++                   utd-marking-lines-attr.db-num    = idb-num     
++                   utd-marking-lines-attr.doc-id    = idoc-id 
++                   utd-marking-lines-attr.Linenum   = iLinenum
++                   utd-marking-lines-attr.attr-code = "box-qnty"
++                   utd-marking-lines-attr.attr-value = string(vQnty)
++                .
++                vRec = recid(utd-marking-lines).
++                release utd-marking-lines.
++            end.   
++         end.         
+       end.
+       if isMark (imark)
+       then do:                               
+diff --git a/str/in-doc.w b/str/in-doc.w
+--- a/str/in-doc.w
++++ b/str/in-doc.w
+@@ -1786,7 +1786,7 @@ END.
+ 
+ &Scoped-define SELF-NAME b-marks
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-marks d-in-doc
+-ON CHOOSE OF b-marks IN FRAME d-in-doc /* Шкала */
++ON CHOOSE OF b-marks IN FRAME d-in-doc /* Марки */
+ DO:
+     define buffer buf_gen-attr for ub.gen-attr .
+     define variable v-parts-uniq-key-rec    as character    no-undo .
+@@ -1794,6 +1794,13 @@ DO:
+     define variable v-alcohol-prod   as logical no-undo .
+         
+   {&stdbtn}
++  if not available  ub.doc-line then do:
++      message "Неправильный выбор строки.".
++      return no-apply.
++  end.
++    
++  line-rec = recid ( ub.doc-line).
++
+   if not available (ub.goods)
+     then return no-apply.
+ 
+diff --git a/str/temp_upd.i b/str/temp_upd.i
+--- a/str/temp_upd.i
++++ b/str/temp_upd.i
+@@ -77,9 +77,11 @@ define temp-table tt-utd-lines like ub.u
+   field markType    as character /* тип маркировки */
+   field PieceTTH    as character
+   field PieceFact   as character  
++  field UnitRecv    as integer
+   index pi  db-num doc-id LineNum
+   index gds-code gds-code
+   index sts stts sts
++  index UnitRecv UnitRecv gds-code
+   .
+   
+ define temp-table tt-marking-lines no-undo like ub.marking-lines
+@@ -151,4 +153,9 @@ define temp-table tt-utd-err like ub.utd
+   field gds-code as integer
+   field LineNum  as integer
+   field type     as integer
+-  .  
+\ No newline at end of file
++  .  
++  
++define temp-table tt-cancel-gds no-undo 
++    field gds-code      as integer     
++    index gds-code gds-code
++.  
+\ No newline at end of file
+diff --git a/str/utd-typemark.i b/str/utd-typemark.i
+--- a/str/utd-typemark.i
++++ b/str/utd-typemark.i
+@@ -62,6 +62,7 @@ function CheckMarkUtdLine return logical
+  define variable vMarking        as logical no-undo.
+  define variable vArtic          as logical no-undo.
+  define variable vTransitional   as logical no-undo.
++ define variable vIsUnitRec as logical no-undo.
+  define variable EDOParSec as class ibs.th.gbl.env.prmtrs.edo .
+  
+    define variable v-par-val  as character no-undo.
+@@ -78,7 +79,7 @@ function CheckMarkUtdLine return logical
+          for each utd-lines where utd-lines.db-num   eq idb-num
+                               and utd-lines.doc-id   eq idoc-id
+                               and utd-lines.LineNum  eq iLineNum
+-         no-lock:
++         no-lock:            
+             if     utd-lines.gds-code ne ?
+                and utd-lines.gds-code ne 0
+             then do:
+@@ -88,11 +89,15 @@ function CheckMarkUtdLine return logical
+                       {&attr-mark-type},
+                        output v-par-val,
+                        output v-par-type
+-                    ).
++                    ).                    
+                vMarking = EDOParSec:GetIsEDOForType(v-par-val).  
+                vArtic = not vMarking and EDOParSec:GetIsArticForType(v-par-val).
+-               if vMarking
+-               then do:
++               vIsUnitRec = no.
++               
++               /*
++               if vMarking or v-par-val = ""
++               then do:*/
++               /* Если есть хоть один ОАД, то принимаем по ОАД  */
+                   block-marking:
+                   for each   utd-marking-lines where utd-marking-lines.db-num   eq idb-num
+                                                  and utd-marking-lines.doc-id   eq idoc-id
+@@ -104,14 +109,16 @@ function CheckMarkUtdLine return logical
+                         assign
+                            vArtic   = yes
+                            vMarking = no
++                           vIsUnitRec = yes.
+                         .
+                         leave block-marking.
+                      end.
+                   end.
+                   
+-               end.
+-               if vArtic
+-               then do:
++               /*end.*/
++               /*if vArtic
++               then do:*/
++               /* если есть хоть одна марка, то принимаем помарочно, даже если в строке есть ОАД  */
+                   block-artic:
+                   for each   utd-marking-lines where utd-marking-lines.db-num   eq idb-num
+                                                  and utd-marking-lines.doc-id   eq idoc-id
+@@ -123,15 +130,16 @@ function CheckMarkUtdLine return logical
+                         assign
+                            vArtic   = no
+                            vMarking = yes
++                           vIsUnitRec = no.
+                         .
+                         leave block-artic.
+                      end.
+                   end.
+                   
+-               end.
+-               vTransitional = (vMarking or vArtic) and EDOParSec:GetIsTransitionalForType(v-par-val).
++               /*end.*/
++               vTransitional = (vMarking or vArtic) and EDOParSec:GetIsTransitionalForType(v-par-val).                               
+                if vTransitional
+-               then do:
++               then do:                  
+                   find first utd-marking-lines where utd-marking-lines.db-num   eq idb-num
+                                                  and utd-marking-lines.doc-id   eq idoc-id
+                                                  and utd-marking-lines.LineNum  eq iLineNum
+@@ -154,7 +162,8 @@ function CheckMarkUtdLine return logical
+             setattrutdlines  (utd.db-num,utd.doc-id,iLineNum,"MarkUtdLine"         ,if vMarking      then "yes" else "").
+             setattrutdlines  (utd.db-num,utd.doc-id,iLineNum,"ArticUtdLine"        ,if vArtic        then "yes" else "").
+             setattrutdlines  (utd.db-num,utd.doc-id,iLineNum,"TransitionalUtdLine" ,if vTransitional then "yes" else "").
+-            
++            if not vIsUnitRec then
++               setAttrUtdLines(utd-lines.db-num,utd-lines.doc-id,utd-lines.LineNum,"unit-receiving","").   
+          end.
+          
+       end.
+@@ -379,4 +388,69 @@ function MarkWeight return decimal
+    end.
+    
+    return vMarkWeight.
+-end.                 
+\ No newline at end of file
++end.       
++
++&if "{1}" = "class"
++&then
++method public logical CheckUtdUnit
++&else
++function CheckUtdUnit return logical 
++&endif
++ (input idb-num  as integer, 
++  input idoc-id  as integer):
++              
++    define buffer utd-lines     for ub.utd-lines.
++    define buffer buf_utd-lines for ub.utd-lines.
++  
++    define variable vAttrValue as integer no-undo.
++    define variable vRetVal    as logical no-undo.
++  
++    for each utd-lines no-lock where utd-lines.db-num eq idb-num
++                                 and utd-lines.doc-id eq idoc-id   
++       :
++       if not logical(getAttrUtdLinesEx (utd-lines.db-num,utd-lines.doc-id,utd-lines.LineNum,"MarkUtdLine","no"))
++          and logical(getAttrUtdLinesEx (utd-lines.db-num,utd-lines.doc-id,utd-lines.LineNum,"ArticUtdLine","no"))
++       then do:
++         vAttrValue = INT(getAttrUtdLinesEx (utd-lines.db-num,utd-lines.doc-id,utd-lines.LineNum,"unit-receiving","0")) no-error.
++         if error-status:error then vAttrValue = 0.
++         if vAttrValue = 2 then do:
++           for each buf_utd-lines no-lock where 
++                    buf_utd-lines.db-num eq idb-num
++                and buf_utd-lines.doc-id eq idoc-id   
++                and buf_utd-lines.gds-code eq utd-lines.gds-code
++                and recid(buf_utd-lines) ne recid(utd-lines)
++                :
++              if not logical(getAttrUtdLinesEx (buf_utd-lines.db-num,buf_utd-lines.doc-id,buf_utd-lines.LineNum,"MarkUtdLine","no"))
++                 and logical(getAttrUtdLinesEx (buf_utd-lines.db-num,buf_utd-lines.doc-id,buf_utd-lines.LineNum,"ArticUtdLine","no"))
++                 then do:
++                 vAttrValue = INT(getAttrUtdLinesEx (buf_utd-lines.db-num,buf_utd-lines.doc-id,buf_utd-lines.LineNum,"unit-receiving","0")) no-error.   
++                 if error-status:error then vAttrValue = 0.        
++                 if vAttrValue <> 2 then do:
++                    setAttrUtdLines(buf_utd-lines.db-num,buf_utd-lines.doc-id,buf_utd-lines.LineNum,"unit-receiving","2").                    
++                 end.   
++              end.
++           end.     
++         end.
++       end.    
++    end.
++    vRetVal = yes.
++    return vRetVal.
++end.   
++
++&if "{1}" = "class"
++&then
++method public logical CheckUnitRec2
++&else
++function CheckUnitRec2 return logical 
++&endif
++ (input idb-num  as integer, 
++  input idoc-id  as integer,
++  input iLineNum as integer 
++  ):
++  define buffer utd-lines             for ub.utd-lines.
++  if (not logical (getAttrUtdLinesEx(idb-num,idoc-id,iLineNum,"MarkUtdLine","no"))) 
++     and logical (getAttrUtdLinesEx(idb-num,idoc-id,iLineNum,"ArticUtdLine","no")) 
++     and integer (getAttrUtdLinesEx(idb-num,idoc-id,iLineNum,"unit-receiving","0")) = 2
++  then return yes.
++  else return no.
++end.          
+\ No newline at end of file
+diff --git a/utl/gtin.i b/utl/gtin.i
+--- a/utl/gtin.i
++++ b/utl/gtin.i
+@@ -196,6 +196,7 @@ function ChekTypeMarkByGds return logica
+ {utl\comment.i} */
+ (iGds-code as integer ):
+    define buffer goods-attr for ub.goods-attr.
++   mTypeMark = "".
+    find first goods-attr where goods-attr.gds-code   = iGds-code 
+                            and goods-attr.attr-code  = {&attr-mark-type}
+    no-lock no-error.

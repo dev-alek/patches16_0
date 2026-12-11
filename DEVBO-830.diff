@@ -1,0 +1,90 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  c78a9890e8726255cf86f2626b18b6d6b118e5a1
+refs #DEVBO-830 При разборе пакета возникает ошибка Ошибка создания/изменения дополнительный бар-код #BTS-2837
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-830
+https://msk-exp-jira.expertek.local/browse/BTS-2837
+
+diff --git a/FixProc/del-addbar-code.p b/FixProc/del-addbar-code.p
+new file mode 100644
+--- /dev/null
++++ b/FixProc/del-addbar-code.p
+@@ -0,0 +1,77 @@
++block-level on error undo, throw.
++/*
++
++$Revision$
++$Author$
++$Date$
++$Workfile$
++$Archive$
++
++Утилита для BTS-2837. 
++Удаляет указанный дополнительный баркод у заданного по артикулу товара
++
++Автор: Белова М.М.
++Дата создания: 03.12.2026
++Author: 
++Creation date: 
++
++*/
++
++{ utl/runpro.i }
++{ cmp/trg-def.i  }
++define input parameter iArtic as character no-undo.
++define input parameter iB-Str as character no-undo.
++define variable mOk as logical no-undo.
++ 
++function del-prod-bc return logical
++    ():
++     
++    define variable vOk as logical no-undo.    
++    define buffer buf_goods    for ub.goods .
++    define buffer buf_bar-code for ub.bar-code .
++    define buffer buf_prod-bc   for ub.prod-bc.      
++    define buffer buf_prod-bc-attr for ub.prod-bc-attr.
++    
++    do trans:          
++        find first buf_goods where 
++                   buf_goods.artic = iArtic
++            no-lock no-error.   
++        if not available buf_goods then do:
++            MESSAGE "Отсутствует товар с артикулом " iArtic
++            VIEW-AS ALERT-BOX.
++            return no.
++        end.
++        for each buf_bar-code no-lock where      
++                 buf_bar-code.gds-code = buf_goods.gds-code:
++            
++            find first buf_prod-bc where 
++                       buf_prod-bc.b-code = buf_bar-code.b-code and
++                       buf_prod-bc.b-str = iB-Str
++                exclusive-lock no-error.
++            if available buf_prod-bc then
++            do:                                                                                                 
++                delete buf_prod-bc no-error.          
++                if error-status:error then do:
++                    MESSAGE "Произошла ошибка при удалении дополнительного бар-кода: " error-status:get-message(1)
++                    VIEW-AS ALERT-BOX.
++                    return no.
++                end.  
++                vOk = yes.
++            end.            
++        end.
++        if vOk <> yes then do:                 
++                MESSAGE "У товара с артикулом" iArtic "отсутствует дополнительный бар-код" iB-Str
++                skip buf_bar-code.b-code
++                VIEW-AS ALERT-BOX.
++                return no.
++        end.     
++    end.
++    return vOk.
++end function.
++
++mOk = del-prod-bc().
++
++if mOk then
++    MESSAGE "Успешно удален дополнительный бар-код" iB-Str "у товара с артикулом" iArtic
++       VIEW-AS ALERT-BOX.
++      

@@ -1,0 +1,71 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  6dcaf8caae56cdfdc38f2a52766c69827c4b064d
+refs #DEVBO-763  Доработка сообщений об ошибках в триггере codew.p для записей типа MarkType
+
+diff --git a/trg/codew.p b/trg/codew.p
+--- a/trg/codew.p
++++ b/trg/codew.p
+@@ -92,20 +92,24 @@ do:
+        new-{&main-tbl}.misc3     = "" or
+        new-{&main-tbl}.misc4     = "" then
+     do:
+-       vErrorMsg = substitute(
+-         "Не все обязательные поля заполнены. Запись code|&1|&2",
+-         new-{&main-tbl}.code,
+-         new-{&main-tbl}.codevalue
+-       ).
+-    end.
++       vErrorMsg = substitute("Не все обязательные поля заполнены. Запись: 
++             код «&1» значение «&2» наименование «&3» родитель «&4»" ,
++	     new-{&main-tbl}.code,
++	     new-{&main-tbl}.codevalue,
++	     new-{&main-tbl}.codename,
++	     new-{&main-tbl}.parent  ).
++	    end.
+     if vErrorMsg = "" and not new(new-{&main-tbl}) and 
+        new-{&main-tbl}.codevalue <> old-{&main-tbl}.codevalue then
+     do:
+        vErrorMsg = substitute(
+-         "Обнаружено совпадение по коду типа марки code|&1|&2",
+-         old-{&main-tbl}.code,
+-         old-{&main-tbl}.codevalue
+-       ). 
++         "Обнаружено совпадение по коду типа марки 
++	  Запись: код «&1», значение «&2», наименование «&3», родитель «&4»." ,
++	     old-{&main-tbl}.code,
++	     old-{&main-tbl}.codevalue,
++	     old-{&main-tbl}.codename,
++	     old-{&main-tbl}.parent
++	     ). 
+     end.
+     if vErrorMsg = ""  then
+     do:
+@@ -114,13 +118,20 @@ do:
+               and buf_code.code      <> new-{&main-tbl}.code
+               and buf_code.codevalue =  new-{&main-tbl}.codevalue
+             no-lock no-error.
+-       if avail buf_code then     
+-         vErrorMsg = substitute(
+-           "Обнаружено совпадение по значению типа марки code|&1|&2",
+-           buf_code.code,
+-           buf_code.codevalue
+-         ). 
+-    end.
++         if avail buf_code then     
++           vErrorMsg = substitute(
++            "Обнаружено совпадение по значению типа марки.
++            В БД уже существует тип марки: «&2», «&1», «&3», «&4». 
++            Вы пытаетесь загрузить:        «&5», «&6», «&7», «&8». ",
++	    buf_code.codevalue,     
++	    buf_code.code,          
++	    buf_code.codename,        
++	    buf_code.parent,          
++	    new-{&main-tbl}.code,     
++	    new-{&main-tbl}.codevalue,
++	    new-{&main-tbl}.codename, 
++	    new-{&main-tbl}.parent   ).    
++         end.
+     
+     if vErrorMsg <> "" then
+     do:

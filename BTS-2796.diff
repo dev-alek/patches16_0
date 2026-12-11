@@ -1,0 +1,400 @@
+# HG changeset patch
+# User DaRuban
+# Parent  e449f84ad16bd280b4e10893a4665d54913978a7
+refs #BTS-2796 отладочный код для сканирования марок в накладных
+
+https://msk-exp-jira.expertek.local/browse/BTS-2796
+
+diff --git a/str/Mark_Collect.w b/str/Mark_Collect.w
+--- a/str/Mark_Collect.w
++++ b/str/Mark_Collect.w
+@@ -93,9 +93,8 @@ define buffer buf_goods for ub.goods .
+ define buffer buf_gds-obj for ub.gds-obj .
+ 
+ define variable v-timedelay  as integer   no-undo.
+-define variable v-scan-str as character no-undo.
++{ str/scantime.i}
+ define variable v-num-str as integer no-undo .
+-define variable v-manual as logical no-undo .
+ define variable recid_utd      as integer   no-undo . 
+ define variable vLineNum as integer no-undo .
+ 
+@@ -1739,20 +1738,7 @@ end procedure.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE proc-any-key Dialog-Frame 
+-PROCEDURE proc-any-key :
+-if not v-manual
+-    then
+-    if v-scan-str = ""
+-      then etime(yes).
+-    else
+-      if etime > {&SCAN_TIMEOUT_MS}
+-        then v-scan-str = "".
+-  v-scan-str = v-scan-str + last-event:label.
+-end.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
++{ str/scantime.i &defProcScan = yes}
+ 
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE save_update Dialog-Frame 
+ PROCEDURE save_update :
+@@ -1764,7 +1750,7 @@ PROCEDURE save_update :
+           
+   define variable ii           as integer   no-undo .
+   define variable chg-qnty     as integer   no-undo .
+-  
++  {str/scantime.i &scanend = yes}
+   do trans:
+     f-msg:screen-value in frame {&FRAME-NAME} = "" .
+     
+diff --git a/str/UPD_browse.w b/str/UPD_browse.w
+--- a/str/UPD_browse.w
++++ b/str/UPD_browse.w
+@@ -112,8 +112,7 @@ define buffer buf_goods             for 
+ define buffer buf_marking           for ub.marking .
+ define buffer buf_utd-err           for ub.utd-err .
+ 
+-define variable v-scan-str  as character no-undo .
+-define variable v-manual    as logical   no-undo .
++{ str/scantime.i}
+ define variable v-barcode   as logical   no-undo .
+ DEFINE VARIABLE v-timedelay as integer   no-undo .
+ define variable mflagscan   as logical   no-undo.
+@@ -3525,13 +3524,7 @@ ON leave OF v-mark IN FRAME d-utd /* Марка */
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL v-mark d-utd
+ ON return OF v-mark IN FRAME d-utd /* Марка */
+    DO:
+-      if  log-manager:logfile-name ne ?
+-      then do:
+-         def var speed as int64 no-undo.
+-         speed = etime.
+-      
+-         log-manager:write-message(substitute('Последовательность символов "&1" была просканирована за &2 мс',v-scan-str, speed), "ScanSpeed"). 
+-      end.
++      {str/scantime.i &scanend = yes}
+       if p-mode = {&lookup} then 
+       do:
+          v-mark:screen-value in frame {&frame-name} = "" .
+@@ -7237,32 +7230,7 @@ END PROCEDURE.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE proc-any-key Dialog-Frame 
+-PROCEDURE proc-any-key :
+-   if v-scan-str = ""
+-   then etime(yes).
+-      
+-      if  not v-manual and v-scan-str ne ""
+-      then do: 
+-         if etime > {&SCAN_TIMEOUT_MS}
+-            then 
+-         do:
+-            if  log-manager:logfile-name ne ?
+-            then do:
+- def var speed as int64 no-undo.
+-               speed = etime.
+-               log-manager:write-message(substitute('Последовательность символов "&1" была сброшена после &2 мс',v-scan-str, speed), "ScanSpeed"). 
+-            end.
+-            v-scan-str = "".
+-            etime(yes).
+-         end.
+-     end.
+-   v-scan-str = v-scan-str + last-event:label.
+-    
+-end.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
++{ str/scantime.i &defProcScan = yes}
+ 
+ /* Процедура создания марки для товара с переменным весом */
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE add-mark-weight Dialog-Frame 
+diff --git a/str/add-fbr-marks.w b/str/add-fbr-marks.w
+--- a/str/add-fbr-marks.w
++++ b/str/add-fbr-marks.w
+@@ -74,9 +74,8 @@ define buffer bf_fbr-line  for ub.fbr-li
+ define buffer buf_recipe   for ub.recipe .
+ define buffer bf_bar-code  for ub.bar-code.
+ define variable v-timedelay  as integer   no-undo.
+-define variable v-scan-str as character no-undo.
++{ str/scantime.i}
+ define variable v-num-str as integer no-undo .
+-define variable v-manual as logical no-undo .
+ define variable marking    as class ibs.th.skt.ControlledClients.marking.
+ 
+ define stream str-err .
+@@ -340,6 +339,7 @@ END.
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL v-mark Dialog-Frame
+ ON return OF v-mark IN FRAME Dialog-Frame
+ DO:
++    
+     run save_update .
+ 
+ END.
+@@ -865,20 +865,7 @@ end procedure.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE proc-any-key Dialog-Frame 
+-PROCEDURE proc-any-key :
+-  if not v-manual
+-    then
+-    if v-scan-str = ""
+-      then etime(yes).
+-    else
+-      if etime > {&SCAN_TIMEOUT_MS}
+-        then v-scan-str = "".
+-  v-scan-str = v-scan-str + last-event:label.
+-end.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
++{ str/scantime.i &defProcScan = yes}
+ 
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE save_update Dialog-Frame 
+ PROCEDURE save_update :
+@@ -888,7 +875,7 @@ PROCEDURE save_update :
+           
+   define variable ii           as integer   no-undo .
+   define variable chg-qnty     as integer   no-undo .
+-  
++  {str/scantime.i &scanend = yes}
+   do trans:
+     f-msg:screen-value in frame {&FRAME-NAME} = "" .
+     
+diff --git a/str/chs-alcmarks.w b/str/chs-alcmarks.w
+--- a/str/chs-alcmarks.w
++++ b/str/chs-alcmarks.w
+@@ -77,7 +77,6 @@ define variable p-value-decimal    as de
+ define variable p-value-integer    as integer no-undo.
+ define variable p-param-type       as character no-undo.
+ define variable v-tth as handle no-undo .
+-
+ define variable v-alc-code      as character no-undo .
+ define variable v-proc-name-err as character no-undo initial 'impmark.txt'. /* Имя лога */
+ define variable l-error         as logical   no-undo. /* Есть ли ошибки */
+@@ -96,8 +95,7 @@ define buffer buf_goods    for ub.goods 
+ define buffer bf_prod-bc  for ub.prod-bc .
+ define buffer bf_bar-code for ub.bar-code .
+ 
+-define variable v-scan-str       as character no-undo.
+-define VARIABLE v-manual         as logical   no-undo .
++
+ DEFINE VARIABLE v-timedelay as integer no-undo .
+ define variable v-is-return as logical no-undo init no .
+ define variable v-gds-code as integer no-undo .
+@@ -110,7 +108,7 @@ define variable vartype  as character no
+ 
+ define stream str-err .
+ define stream in-stream.
+-
++{ str/scantime.i}
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+@@ -336,6 +334,8 @@ ON MOUSE-SELECT-DBLCLICK OF v-mark IN FRAME Dialog-Frame /* Марка */
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL v-mark Dialog-Frame
+ ON return OF v-mark IN FRAME Dialog-Frame /* Марка */
+   DO:
++    
++      
+     if p-mode = {&add-def} then 
+     do:
+       run save_update .
+@@ -777,7 +777,7 @@ PROCEDURE save_update :
+   define buffer buf_mark_goods    for ub.goods.
+   define variable v-mark-weight   as decimal no-undo .
+   define variable v-isweighed     as logical no-undo .
+-   
++  {str/scantime.i &scanend = yes}
+   if v-mark:screen-value in frame {&frame-name} = ""
+   then do:
+     v-mark:screen-value in frame {&frame-name} = v-scan-str.
+@@ -1441,17 +1441,4 @@ end procedure.
+ &ANALYZE-RESUME
+ 
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE proc-any-key Dialog-Frame 
+-PROCEDURE proc-any-key :
+-    if not v-manual
+-        then
+-        if v-scan-str = ""
+-            then etime(yes).
+-        else
+-            if etime > {&SCAN_TIMEOUT_MS}
+-                then v-scan-str = "".
+-    v-scan-str = v-scan-str + last-event:label.
+-end.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
+\ No newline at end of file
++{ str/scantime.i &defProcScan = yes}
+\ No newline at end of file
+diff --git a/str/fbr-doc-dish-marks-add.w b/str/fbr-doc-dish-marks-add.w
+--- a/str/fbr-doc-dish-marks-add.w
++++ b/str/fbr-doc-dish-marks-add.w
+@@ -76,9 +76,8 @@ define buffer buf_goods for ub.goods .
+ define buffer buf_gds-obj for ub.gds-obj .
+ 
+ define variable v-timedelay  as integer   no-undo.
+-define variable v-scan-str as character no-undo.
++{ str/scantime.i}
+ define variable v-num-str as integer no-undo .
+-define variable v-manual as logical no-undo .
+ define variable marking    as class ibs.th.skt.ControlledClients.marking.
+ 
+ define variable v-free-qnty as decimal no-undo .
+@@ -595,20 +594,7 @@ end procedure.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE proc-any-key Dialog-Frame 
+-PROCEDURE proc-any-key :
+-if not v-manual
+-    then
+-    if v-scan-str = ""
+-      then etime(yes).
+-    else
+-      if etime > {&SCAN_TIMEOUT_MS}
+-        then v-scan-str = "".
+-  v-scan-str = v-scan-str + last-event:label.
+-end.
+-
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
++{ str/scantime.i &defProcScan = yes}
+ 
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE save_update Dialog-Frame 
+ PROCEDURE save_update :
+@@ -618,7 +604,7 @@ define variable v-error      as logical 
+           
+   define variable ii           as integer   no-undo .
+   define variable chg-qnty     as integer   no-undo .
+-  
++  {str/scantime.i &scanend = yes}
+   do trans:
+     f-msg:screen-value in frame {&FRAME-NAME} = "" .
+     
+diff --git a/str/mark_browse.w b/str/mark_browse.w
+--- a/str/mark_browse.w
++++ b/str/mark_browse.w
+@@ -103,8 +103,7 @@ define buffer buf_utd-err           for 
+ DEFINE BUFFER X_marking             FOR tt-marking-lines.
+ DEFINE BUFFER X_marking-line        FOR tt-marking-lines.
+ define variable typem as character no-undo.
+-define variable v-scan-str  as character no-undo.
+-define variable v-manual    as logical   no-undo .
++{ str/scantime.i}
+ DEFINE VARIABLE v-timedelay as integer   no-undo .
+ define variable vMarkBrow2 as character no-undo.
+ define variable vLevel     as integer   no-undo init 1.
+@@ -1642,6 +1641,7 @@ DO:
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL v-mark d-mark
+ ON return OF v-mark IN FRAME d-mark /* Марка */
+ DO:
++   {str/scantime.i &scanend = yes}
+    if v-mark:screen-value in frame {&frame-name} = ""
+         then 
+     do:
+@@ -3097,20 +3097,8 @@ end.
+ 
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+-&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE proc-any-key Dialog-Frame 
+-PROCEDURE proc-any-key :
+-    if not v-manual
+-        then
+-        if v-scan-str = ""
+-            then etime(yes).
+-        else
+-            if etime > {&SCAN_TIMEOUT_MS}
+-                then v-scan-str = "".
+-    v-scan-str = v-scan-str + last-event:label.
+-end.
+ 
+-/* _UIB-CODE-BLOCK-END */
+-&ANALYZE-RESUME
++{ str/scantime.i &defProcScan = yes}
+ 
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE checkPriPerem Dialog-Frame 
+ PROCEDURE checkPriPerem :
+diff --git a/str/scantime.i b/str/scantime.i
+new file mode 100644
+--- /dev/null
++++ b/str/scantime.i
+@@ -0,0 +1,70 @@
++&if defined (varManual) eq 0
++&then
++&glob varManual v-manual
++&endif
++&if defined (varScan) eq 0
++&then
++&glob varScan v-scan-str
++&endif
++
++&if defined (procScan) eq 0
++&then
++&glob procScan proc-any-key
++&endif
++
++&if defined(def-scanmark) eq 0
++&then
++&glob def-scanmark yes
++def var speedAll as int64 no-undo.
++def var v-scan-str-all as char no-undo.
++ 
++define variable {&varScan}           as character no-undo.
++define variable {&varManual}         as logical   no-undo.
++&endif
++
++&if defined(scanEnd) ne 0
++&then
++    if  log-manager:logfile-name ne ?
++    then do:
++         def var speed as int64 no-undo.
++         speed = etime.
++      
++         log-manager:write-message(substitute('Последовательность символов "&1" была просканирована за &2 мс',{&varScan}, speed), "ScanSpeed"). 
++         speedAll = speedAll + speed.
++         v-scan-str-all = v-scan-str-all + {&varScan} no-error.
++         log-manager:write-message(substitute('Последовательность символов целиком "&1" сканировалась за &2 мс',v-scan-str-all, speedall), "ScanSpeed").
++         speedAll = 0.
++    end.
++&endif
++
++&if defined(defProcScan) ne 0
++&then
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE proc-any-key Dialog-Frame 
++procedure proc-any-key :
++    if {&varScan} = ""
++    then etime(yes).
++      
++      if  not {&varManual} and {&varScan} ne ""
++      then do: 
++         if etime > {&SCAN_TIMEOUT_MS}
++            then 
++         do:
++            if  log-manager:logfile-name ne ?
++            then do:
++               def var speed as int64 no-undo.
++               speed = etime.
++
++               log-manager:write-message(substitute('Последовательность символов "&1" была сброшена после &2 мс',{&varScan}, speed), "ScanSpeed"). 
++            end.
++            v-scan-str-all = v-scan-str-all + {&varScan}  no-error.
++            {&varScan} = "".
++            speedAll = speedAll + speed.
++            etime(yes).
++         end.
++     end.
++   {&varScan} = {&varScan} + last-event:label.
++end.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++&endif
+\ No newline at end of file

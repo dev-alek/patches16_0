@@ -1,0 +1,538 @@
+# HG changeset patch
+# User EShklyar
+# Parent  de1e7b6d75a6c3a11dc43cdc7910bbc8ec980f9f
+refs #DEVBO-768 ГКС Тип возвратной операции
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-768
+
+diff --git a/rep/r-new-shift8.p b/rep/r-new-shift8.p
+--- a/rep/r-new-shift8.p
++++ b/rep/r-new-shift8.p
+@@ -40,6 +40,7 @@ def var vss-description AS character NO-UNDO init "8 часть сменного отчета".
+ 
+ DEFINE BUFFER buf_clients for ub.clients .
+ DEFINE BUFFER buf_chk-gds-pay FOR ub.chk-gds-pay.
++define buffer cash-desk for ub.cash-desk .
+ DEFINE VARIABLE v-file-name-rep-htm AS character NO-UNDO.
+ DEFINE VARIABLE var-report-num      AS INT       NO-UNDO.
+ 
+@@ -49,8 +50,10 @@ DEFINE VARIABLE npp                 AS I
+ define variable is-petrol           as logical   no-undo .
+ define variable is-pieces           as logical   no-undo .
+ define variable handmade            as character no-undo.  /* добавлен вручную */
++define variable gksmade             as character no-undo.  /* сформирован в ГКС */
+ define variable gds_chk             as int       no-undo.        /* код товара*/
+ define variable v-src-sum           as decimal   no-undo.  /* сумма чека со скидкой */
++define variable vCHMgrKey           as integer   no-undo .
+ 
+ DEF    VAR      kol-ch              AS DECIMAL   NO-UNDO.
+ DEF    VAR      sum-ch              AS DECIMAL   NO-UNDO.
+@@ -68,6 +71,7 @@ DEFINE TEMP-TABLE tt-chk NO-UNDO
+    FIELD price-chk AS DECIMAL                 /* цена */
+    FIELD sum-chk   AS DECIMAL                 /* сумма */
+    FIELD th        AS CHAR                    /* создан в ТН */
++   FIELD gks       AS CHAR                    /* создан в ГКС */
+    FIELD flag      AS CHAR                    /* 0-возв. (не подх. ни к одному из 4-х других) 1-Част. возвр. 2-Полн. по ном.чека 3-Част.по ном. чека 4-Полн.по транз. */
+    FIELD type-fuel AS CHAR                    /* Тип топлива	 */
+    FIELD produkt   AS CHAR                    /* наименование товара	 */	
+@@ -78,7 +82,6 @@ DEFINE TEMP-TABLE tt-chk NO-UNDO
+    INDEX pi AS UNIQUE PRIMARY doc-code chk-num chk-z npp
+    .         
+ 	
+-
+ FOR EACH chk-doc WHERE 
+          chk-doc.obj-type = p-obj-type 
+      AND chk-doc.obj-code = p-obj-code 
+@@ -88,6 +91,7 @@ FOR EACH chk-doc WHERE
+     no-lock by chk-doc.shift-date:
+    npp = 0. 
+    handmade = '-'. 
++   gksmade = '-' .
+   if ub.chk-doc.shift-date = x-date-Start and ub.chk-doc.shift-num < x-Shift-Start then next .
+   if ub.chk-doc.shift-date = x-date-End   and ub.chk-doc.shift-num > x-Shift-End then next .
+ 
+@@ -113,8 +117,44 @@ FOR EACH chk-doc WHERE
+       /* признак ручного чека */
+       FIND FIRST c-chk-doc WHERE c-chk-doc.doc-code = chk-doc.doc-code AND c-chk-doc.is-add = yes NO-LOCK NO-ERROR.
+       IF AVAILABLE c-chk-doc THEN handmade = '+'. 
+-
+-			
++      
++      find first cash-desk no-lock where cash-desk.obj-code = chk-doc.obj-code and cash-desk.cash-num = chk-doc.pay-desk and
++      cash-desk.device-kind = 4 no-error .
++      if available (cash-desk) then do:
++      gksmade = '+'.
++            find first chk-doc-attr where chk-doc-attr.doc-code = chk-doc.doc-code
++         and chk-doc-attr.attr-code = 'CHMgrKey' no-lock no-error.
++      IF AVAILABLE chk-doc-attr THEN 
++      DO: 
++         case chk-doc-attr.attr-value:
++             when '0' then do:
++             next .
++             end.
++/*             when '1' then do:*/
++/*             vCHMgrKey = 1.   */
++/*             end.             */
++             when '2' then do:
++             next.
++             end.
++          end case .   
++      END.
++/*      find first chk-doc-attr where chk-doc-attr.doc-code = chk-doc.doc-code*/
++/*         and chk-doc-attr.attr-code = 'CHFlag1' no-lock no-error.           */
++/*      IF AVAILABLE chk-doc-attr THEN                                        */
++/*      DO:                                                                   */
++/*         case chk-doc-attr.attr-value:                                      */
++/*             when '0' then do:                                              */
++/*             vCHMgrKey = 0.                                                 */
++/*             end.                                                           */
++/*             when '1' then do:                                              */
++/*             vCHMgrKey = 1.                                                 */
++/*             end.                                                           */
++/*             when '2' then do:                                              */
++/*             vCHMgrKey = 2.                                                 */
++/*             end.                                                           */
++/*          end case .                                                        */
++/*      end.                                                                  */
++	  end.	
+       find first bar-code where bar-code.b-code eq chk-gds.b-code no-lock no-error.
+       IF AVAILABLE bar-code THEN  gds_chk = bar-code.gds-code.
+       
+@@ -142,6 +182,7 @@ FOR EACH chk-doc WHERE
+          tt-chk.type-fuel = produkt
+          tt-chk.is-petrol = is-petrol
+          tt-chk.th        = handmade
++         tt-chk.gks       = gksmade
+          tt-chk.b-code    = chk-gds.b-code 
+          tt-chk.is-code   = chk-gds.src-code
+          .
+@@ -156,67 +197,23 @@ DEFINE VARIABLE var-prev-shift-date LIKE
+ DEFINE VARIABLE var-prev-shift-num  LIKE ub.shift-obj.shift-num NO-UNDO.
+ DEFINE VARIABLE var-shift-staff     LIKE ub.shift-staff.name NO-UNDO. 
+ 
+-
+-
+-/* { gbl/hostcode.i p-obj-type p-obj-code varhost-code} */
+-/*run get-report-name in parParentProc ( output var-report-num  ). */
+-/* v-file-name-rep-htm = session:temp-directory + {&DF_Name} + string(var-report-num) + ".html". */
+-/* Создаём временные файлы. */
+- 
+-/* def var v-first-time AS int NO-UNDO.
+-def var v-first-date AS date NO-UNDO.
+-def var v-last-date AS date NO-UNDO.
+-def var v-last-time AS int NO-UNDO.   
+-*/
+- 
+ DEFINE STREAM OutStr-html. 
+ /*output to value(v-report-name-html). */
+ output close.  
+ 
+ if v-report-result = yes then output stream OutStr-html to value(v-report-name-html) append convert target 'UTF-8' /*no-convert*/.
+ if v-report-result = no then output stream OutStr-html to value(v-report-name-html) convert target 'UTF-8' /*no-convert*/. 
+-/*                                          */
+-/*   PUT STREAM OutStr-html UNFORMATTED     */
+-/*      '<tr class="set_columns">' skip     */
+-/*      '<td style="width:250px"></td>' skip*/
+-/*      '<td style="width:150px"></td>' skip*/
+-/*      '<td style="width:100px"></td>' skip*/
+-/*      '<td style="width:50px"></td>' skip */
+-/*      '<td style="width:150px"></td>' skip*/
+-/*      '<td style="width:100px"></td>' skip*/
+-/*      '<td style="width:50px"></td>' skip */
+-/*      '<td style="width:100px"></td>' skip*/
+-/*      '<td style="width:100px"></td>' skip*/
+-/*      '<td style="width:100px"></td>' skip*/
+-/*      '<td style="width:100px"></td>' skip*/
+-/*      '</tr>' skip                        */
+-/*               '</thead>' skip            */
+-/*      .                                   */
+-/*OUTPUT STREAM OutStr-html to value(v-report-name-html) convert target 'UTF-8' /*no-convert*/.*/
++kol-ch = 0 .
++kol-itog = 0 .
++kol-ost = 0 .
++/* заголовок таблица с частичными возвратами */	
+ 
+-/*  MESSAGE   v-report-result VIEW-AS ALERT-BOX.   */
+- 
+- 
+-/*PUT STREAM OutStr-html UNFORMATTED('<!DOCTYPE HTML><html><head><meta charset="UTF-8"/><!-- Стили документа -->*/
+-/*                <style>                                                                                       */
+-/*                     table ~{                                                                                 */
+-/*                         border-collapse: collapse;                                                           */
+-/*                     ~}                                                                                       */
+-/*                     tbody td, th ~{                                                                          */
+-/*                         border: 1px solid black;                                                             */
+-/*                         border-collapse: collapse;                                                           */
+-/*                   height: 14px;                                                                              */
+-/*                     ~}                                                                                       */
+-/*                </style></head><body>').                                                                      */
+-
+-
+-/* заголовок таблица с частичными возвратами */		
+ IF tog-82 THEN 
+ DO:
+    PUT STREAM OutStr-html UNFORMATTED
+       '<tbody>' skip /* Здесь начинается таблица отчета */
+       '<tr>' skip /* Первые строки – шапка таблицы с тэгами tr */
+-      '<th rowspan="1" colspan="11" style="text-align: center;">Чеки возврата по топливу</th>' skip
++      '<th rowspan="1" colspan="12" style="text-align: center;">Чеки возврата по топливу</th>' skip
+       '</tr>' skip
+       '<tr >' skip
+       '<th rowspan="2" style="text-align: center;">Тип топлива</th>' skip
+@@ -224,6 +221,7 @@ DO:
+       '<th colspan="3" style="text-align: center;">Остальные</th>' skip
+       '<th rowspan="2" style="text-align: center;">Номер чека</th>' skip
+       '<th rowspan="2" style="text-align: center;">Создан в ТН</th>' skip
++      '<th rowspan="2" style="text-align: center;">Сформирован в ГКС</th>' skip
+       '<th rowspan="2" style="text-align: center;">Цена за л.</th>' skip
+       '<th rowspan="2" style="text-align: center;">Сумма по чеку</th>' skip
+       '</tr>' skip
+@@ -254,6 +252,7 @@ DO:
+                '<td colspan="2">'    '</td>' skip
+                '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.chk-num) + ':' + string(tt-chk.chk-z) + '</td>' skip
+                '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.th) + '</td>' skip 
++               '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.gks) + '</td>' skip 
+                '<td text_wrap="true" style="text-align:right;">' string(tt-chk.price-chk,"->>>>>>>>9.99") + '</td>' skip
+                '<td text_wrap="true" style="text-align:right;">' string(ABSOLUTE(tt-chk.sum-chk),"->>>>>>>>9.99") + '</td>' skip
+                '</tr>' skip.
+@@ -273,6 +272,7 @@ DO:
+                   '<td colspan="2" text_wrap="true" style="text-align:right;">' + string(ABSOLUTE(tt-chk.qnt-chk)) + '</td>' skip
+                   '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.chk-num) + ':' + string(tt-chk.chk-z) + '</td>' skip
+                   '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.th) + '</td>' skip
++                  '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.gks) + '</td>' skip
+                   '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.price-chk,"->>>>>>>>9.99") + '</td>' skip
+                   '<td text_wrap="true" style="text-align:right;">' + string(ABSOLUTE(tt-chk.sum-chk),"->>>>>>>>9.99") + '</td>' skip
+                   '</tr>' skip.
+@@ -315,7 +315,7 @@ DO:
+ 
+    PUT STREAM OutStr-html UNFORMATTED
+       '<tr>' skip /* Первые строки – шапка таблицы с тэгами tr */
+-      '<th rowspan="1" colspan="11" style="text-align: center;" >Чеки возврата по сопутствующему товару</th>' skip
++      '<th rowspan="1" colspan="13" style="text-align: center;" >Чеки возврата по сопутствующему товару</th>' skip
+       '</tr>' skip
+       '<tr>' skip
+       '<th style="text-align: center;">Товар</th>' skip
+@@ -324,6 +324,7 @@ DO:
+       '<th style="text-align: center;">Номер чека</th>' skip
+       '<th colspan="2" style="text-align: center;">Количество</th>' skip
+       '<th colspan="2" style="text-align: center;">Создан в ТН</th>' skip
++      '<th colspan="2" style="text-align: center;">Сформирован в ГКС</th>' skip
+       '<th colspan="2" style="text-align: center;">Сумма</th>' skip
+       '</tr>'.
+ 
+@@ -343,6 +344,7 @@ DO:
+             '<td text_wrap="true" style="text-align: right;">' + string(tt-chk.chk-num) + ':' + string(tt-chk.chk-z) + '</td>' skip
+             '<td colspan="2" text_wrap="true" style="text-align:right;">' + string(ABSOLUTE(tt-chk.qnt-chk)) + '</td>' skip
+             '<td colspan="2" text_wrap="true" style="text-align:right;">' + string(tt-chk.th) + '</td>' skip
++            '<td colspan="2" text_wrap="true" style="text-align:right;">' + string(tt-chk.gks) + '</td>' skip
+             '<td text_wrap="true" colspan="2" style="text-align:right;">' + string(ABSOLUTE(tt-chk.sum-chk),"->>>>>>>>9.99") + '</td>' skip
+             '</tr>' skip.
+       END.   
+@@ -353,7 +355,7 @@ DO:
+       '<th style="text-align: left;" >Итог:</th>' skip
+       '<th colspan="6"  style="text-align:right;"> ' + string(kol-itog) + ' </th>' skip
+       '<th colspan="2" style="text-align: center;">Общая сумма:</th>' skip
+-      '<th colspan="2" style="text-align:right;"> ' + string(ABSOLUTE(sum-itog),"->>>>>>>>9.99") + ' </th>' skip
++      '<th colspan="4" style="text-align:right;"> ' + string(ABSOLUTE(sum-itog),"->>>>>>>>9.99") + ' </th>' skip
+       '</tr>' skip
+       '</tbody>' skip.
+ 
+@@ -366,13 +368,14 @@ DO:   /* без частичных возвратов */
+    PUT STREAM OutStr-html UNFORMATTED 
+       '<tbody>' skip /* Здесь начинается таблица отчета */
+       '<tr>' skip /* Первые строки – шапка таблицы с тэгами tr */
+-      '<th rowspan="1" colspan="11" style="text-align: center;" >Чеки возврата по топливу</th>' skip
++      '<th rowspan="1" colspan="13" style="text-align: center;" >Чеки возврата по топливу</th>' skip
+       '</tr>' skip
+       '<tr >' skip
+       '<th rowspan="2" style="text-align: center;">Тип топлива</th>' skip
+       '<th colspan="6" style="text-align: center;">Остальные</th>' skip
+       '<th rowspan="2" style="text-align: center;">Номер чека</th>' skip
+       '<th rowspan="2" style="text-align: center;">Создан в ТН</th>' skip
++      '<th rowspan="2" style="text-align: center;">Сформирован в ГКС</th>' skip
+       '<th rowspan="2" style="text-align: center;">Цена за л.</th>' skip
+       '<th rowspan="2" style="text-align: center;">Сумма по чеку</th>' skip
+       '</tr>' skip
+@@ -396,6 +399,7 @@ DO:   /* без частичных возвратов */
+                '<td colspan="3" text_wrap="true" style="text-align:right;">' + string(ABSOLUTE(tt-chk.qnt-chk)) + '</td>' skip
+                '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.chk-num) + ':' + string(tt-chk.chk-z) + '</td>' skip
+                '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.th) + '</td>' skip
++               '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.gks) + '</td>' skip
+                '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.price-chk,"->>>>>>>>9.99") + '</td>' skip
+                '<td text_wrap="true" style="text-align:right;">' + string(ABSOLUTE(tt-chk.sum-chk),"->>>>>>>>9.99") + '</td>' skip
+                '</tr>' skip.
+@@ -425,7 +429,7 @@ DO:   /* без частичных возвратов */
+ 
+    PUT STREAM OutStr-html 
+       '<tr>' skip /* Первые строки – шапка таблицы с тэгами tr */
+-      '<th colspan="11" style="text-align: center;" >Чеки возврата по сопутствующему товару</th>' skip
++      '<th colspan="13" style="text-align: center;" >Чеки возврата по сопутствующему товару</th>' skip
+       '</tr>' skip
+       '<tr >' skip
+       '<th style="text-align: center;">Товар</th>' skip
+@@ -434,6 +438,7 @@ DO:   /* без частичных возвратов */
+       '<th colspan="3" style="text-align: center;">Номер чека</th>' skip
+       '<th style="text-align: center;">Количество</th>' skip
+       '<th style="text-align: center;">Создан в ТН</th>' skip
++      '<th style="text-align: center;">Сформирован в ГКС</th>' skip
+       '<th style="text-align: center;">Сумма</th>' skip
+       '</tr>' skip.
+ 
+@@ -453,6 +458,7 @@ DO:   /* без частичных возвратов */
+             '<td colspan="3" text_wrap="true" style="text-align: right;">' + string(tt-chk.chk-num) + ':' + string(tt-chk.chk-z) + '</td>' skip
+             '<td text_wrap="true" style="text-align:right;">' + string(ABSOLUTE(tt-chk.qnt-chk)) + '</td>' skip
+             '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.th) + '</td>' skip
++            '<td text_wrap="true" style="text-align:right;">' + string(tt-chk.gks) + '</td>' skip
+             '<td text_wrap="true" style="text-align:right;">' + string( ABSOLUTE(tt-chk.sum-chk),"->>>>>>>>9.99") + '</td>' skip
+             '</tr>' skip.
+       END.   
+diff --git a/rep/r-schk2.p b/rep/r-schk2.p
+--- a/rep/r-schk2.p
++++ b/rep/r-schk2.p
+@@ -41,14 +41,18 @@ def var vss-description as character no-undo init "Отчет по всем возвратным операциям".
+ 
+ define temp-table tt-chk-doc like ub.chk-doc
+    field vozvrat          as logical
++   field gks              as logical
++   field inGKS            as character init "-"
+    field vozvrat_part     as logical
+    field vozvrat_full     as logical
+    field vozvrat_full_num as logical
+    field vozvrat_dry      as logical
+    field vozvrat_part_num as logical
++   field CHMgrKey         as integer
+    .
+ 
+ define buffer buf_clients        for ub.clients .
++define buffer buf_cash-desk for ub.cash-desk .
+ define buffer previous-shift-obj for ub.shift-obj. 
+ define variable v-file-name-rep-htm    as character no-undo.
+ define variable var-report-num         as int       no-undo.
+@@ -354,52 +358,53 @@ put stream OutStr-html unformatted
+    '<td style="width:120px"></td>' skip
+    '<td style="width:60px"></td>' skip
+    '<td style="width:60px"></td>' skip
++   '<td style="width:60px"></td>' skip
+    '<td style="width:120px"></td>' skip
+    '</tr>' skip
+    '<tr>' skip
+    '<td colspan="8" style="text-align: left;">' + string(v-host-name) + '</td>' skip
+-   '<td colspan="12">«Частичный возврат» - это: </td>' skip
++   '<td colspan="13">«Частичный возврат» - это: </td>' skip
+    '</tr>' skip
+    '<tr>' skip
+    '<td colspan="8" style="text-align:left;"> За период с ' + string(x-Date-Start, "99.99.9999") + ' по ' + string(X-date-End, "99.99.9999") + '</td>' skip
+-   '<td colspan="12">«Частичный возврат» - возврат, который был проведен на недолитое топливо по транзакции на АРМ Кассира</td>' skip
++   '<td colspan="13">«Частичный возврат» - возврат, который был проведен на недолитое топливо по транзакции на АРМ Кассира</td>' skip
+    '</tr>' skip
+    '<tr>' skip
+    '<td colspan="8" style="text-align:left;">Выбор объекта: </td>' skip
+-   '<td colspan="12">«Остальные возвраты» - это:</td>' skip
++   '<td colspan="13">«Остальные возвраты» - это:</td>' skip
+    '</tr>' skip
+    '<tr>' skip
+    '<td colspan="8" style="text-align:left;">' + string(v-obj-name) + '</td>' skip
+-   '<td colspan="12">«Полный по номеру чека» - полный возврат, который был проведен по номеру чека на АРМ Кассира</td>' skip
++   '<td colspan="13">«Полный по номеру чека» - полный возврат, который был проведен по номеру чека на АРМ Кассира</td>' skip
+    '</tr>' skip
+    '<tr>' skip
+ 
+    '<td colspan="8" style="text-align:left;">' + v-gds + '</td>' skip
+-   '<td colspan="12">«Частичный по номеру чека» - частичный возврат, который был проведен по номеру чека на АРМ Кассира</td>' skip
++   '<td colspan="13">«Частичный по номеру чека» - частичный возврат, который был проведен по номеру чека на АРМ Кассира</td>' skip
+    '</tr>' skip
+ 
+    '<tr>' skip
+    '<td colspan="8" style="text-align:left;"></td>' skip
+-   '<td colspan="12">«Полный по транзакции» - полный возврат, который был проведен по транзакции на АРМ Кассира</td>' skip
++   '<td colspan="13">«Полный по транзакции» - полный возврат, который был проведен по транзакции на АРМ Кассира</td>' skip
+    '</tr>' skip
+    '<tr>' skip
+    '<td colspan="8" style="text-align:left;"></td>' skip
+-   '<td colspan="12">«Сухой чек, проведенный на АРМ Кассира» - сухой возврат, который был проведен на АРМ Кассира</td>' skip
++   '<td colspan="13">«Сухой чек, проведенный на АРМ Кассира» - сухой возврат, который был проведен на АРМ Кассира</td>' skip
+    '</tr>' skip
+ 
+    '<tr>' skip
+    '<td colspan="8" style="text-align:left;">Дата формирования: ' + string(now,"99.99.99 HH:MM:SS") + '</td>' skip
+-   '<td colspan="12"></td>' skip
++   '<td colspan="13">«Сформирован в ГКС» - чек полного или частичного возврата с ГКС, значение "А" добавляется для автовозврата, значение "К" добавляется для чеков с возвратом по ФП.</td>' skip
+    '</tr>' skip
+ 
+    '<tr>' skip
+    '<td colspan="8" style="font-size:18px;font-weight:bold; text-align: left;">Отчет по всем возвратным операциям </td>' skip
+-   '<td colspan="12"></td>' skip
++   '<td colspan="13"></td>' skip
+    '</tr>' skip
+ 
+    '<tr>' skip
+    '<td colspan="8" ></td>' skip
+-   '<td colspan="12"></td>' skip
++   '<td colspan="13"></td>' skip
+    '</tr>' skip
+ 
+    '</thead>' skip
+@@ -424,6 +429,7 @@ put stream OutStr-html unformatted
+    '<th rowspan="1" style="text-align: center;">Возврат по транзакции</th>' skip
+    '<th rowspan="1" style="text-align: center;">Номер прямого чека</th>' skip
+    '<th rowspan="1" style="text-align: center;">Признак сухого чека на ККМ</th>' skip
++   '<th rowspan="1" style="text-align: center;">Сформирован в ГКС</th>' skip
+    '<th rowspan="1" style="text-align: center;">С ключем +/ без ключа -</th>' skip
+    '<th rowspan="1" style="text-align: center;">ФИО кассира</th>' skip
+    '</tr>' skip .
+@@ -510,7 +516,7 @@ FOR EACH obj-list  NO-LOCK:
+          '<th>' qnt-vnchk-all + qnt-vcchk-num-all + qnt-vpchk-all '</th>' skip
+          '<th style="text-align:center;"> Всего сухих чеков возврата: </th>' skip
+          '<th style="text-align:center;">' qnt-vchk '</th>' skip
+-         '<td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> ' skip
++         '<td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> ' skip
+          '</tr>' skip
+ 
+          /* Итого по соотношению */
+@@ -529,7 +535,7 @@ FOR EACH obj-list  NO-LOCK:
+          '<th style="text-align:center;">' pr-qnt-pvov '%' '</th>' skip
+          '<th>% всех сухих чеков возврата к общему кол-ву чеков возврата</th>' skip
+          '<th style="text-align:center;">' pr-qnt-suhob '%' '</th>' skip
+-         '<td></td><td></td><td></td><td></td><td></td><td></td>' skip
++         '<td></td><td></td><td></td><td></td><td></td><td></td><td></td>' skip
+          '</tr>' skip.
+   
+    END.
+@@ -578,7 +584,7 @@ DO:
+       '<th>' itog-qnt-vnchk-all + itog-qnt-vcchk-num-all + itog-qnt-vpchk-all '</th>' skip
+       '<th style="text-align:center;"> Всего сухих чеков возврата: </th>' skip
+       '<th style="text-align:center;">' itog-qnt-vchk '</th>' skip
+-      '<td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> ' skip
++      '<td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> ' skip
+       '</tr>' skip
+ 
+       /* Итого по соотношению */
+@@ -597,7 +603,7 @@ DO:
+       '<th style="text-align:center;">' itog-pr-qnt-pvov '%' '</th>' skip
+       '<th>% всех сухих чеков возврата к общему кол-ву чеков возврата</th>' skip
+       '<th style="text-align:center;">' itog-pr-qnt-suhob '%' '</th>' skip
+-      '<td></td><td></td><td></td><td></td><td></td><td></td>' skip
++      '<td></td><td></td><td></td><td></td><td></td><td></td><td></td>' skip
+       '</tr>' skip.
+   
+ END.
+@@ -669,9 +675,34 @@ procedure proc-report:
+          buffer-copy chk-doc to tt-chk-doc .
+       end.
+       tt-chk-doc.vozvrat = true .
++  
++      find first buf_cash-desk no-lock where buf_cash-desk.obj-code = chk-doc.obj-code and buf_cash-desk.cash-num = chk-doc.pay-desk and
++      buf_cash-desk.device-kind = 4 no-error .
++      if available (buf_cash-desk) then tt-chk-doc.gks = true .
+       IF chk-doc.chk-type = 1 THEN o-qnt-pchk = o-qnt-pchk + 1.
+       IF chk-doc.chk-type = 6 THEN o-qnt-vchk = o-qnt-vchk + 1.
+ 
++      /* с ключем без ключа   */
++      find first chk-doc-attr where chk-doc-attr.doc-code = chk-doc.doc-code
++         and chk-doc-attr.attr-code = 'CHMgrKey' no-lock no-error.
++      IF AVAILABLE chk-doc-attr THEN 
++      DO: 
++         case chk-doc-attr.attr-value:
++             when '0' then do:
++             vCHMgrKey = '-'. 
++             tt-chk-doc.CHMgrKey = 0.
++             end.
++             when '1' then do:
++             vCHMgrKey = '+'.
++             tt-chk-doc.CHMgrKey = 1.
++             end.
++             when '2' then do:
++             vCHMgrKey = '-'.
++             tt-chk-doc.CHMgrKey = 2.
++             end.
++          end case .   
++      END.
++      
+       /* типы возвратов  */
+       find first chk-doc-attr where chk-doc-attr.doc-code = chk-doc.doc-code
+          and chk-doc-attr.attr-code = 'CHFlag1' no-lock no-error.
+@@ -686,6 +717,7 @@ procedure proc-report:
+                   else if chk-doc-attr.attr-value = '4' then vCHFlag1 = 'возврат полностью не пролитого топлива' .
+          if chk-doc-attr.attr-value = '0' then 
+          do:
++             if tt-chk-doc.gks = true then tt-chk-doc.inGKS = "+" .
+             /*сухой чек*/
+             find first tt-chk-doc where tt-chk-doc.doc-code = chk-doc.doc-code no-error .
+             if not available (tt-chk-doc) then 
+@@ -699,6 +731,18 @@ procedure proc-report:
+          end.
+          if chk-doc-attr.attr-value = '1' then 
+          do:
++             if tt-chk-doc.gks = true then 
++             do:
++                 case tt-chk-doc.CHMgrKey:
++                     when 0 then 
++                         tt-chk-doc.inGKS = "+А" . 
++                     when 1 then 
++                         tt-chk-doc.inGKS = "+" .                          
++                     when 2 then 
++                         tt-chk-doc.inGKS = "+К" . 
++                 end case.
++             end.
++
+             /*частичный возврат*/
+             find first tt-chk-doc where tt-chk-doc.doc-code = chk-doc.doc-code no-error .
+             if not available (tt-chk-doc) then 
+@@ -711,6 +755,7 @@ procedure proc-report:
+          end.
+          else if chk-doc-attr.attr-value = '2' then 
+             do:
++                if tt-chk-doc.gks = true then tt-chk-doc.inGKS = "+" .
+                /*полный возврат*/
+                find first tt-chk-doc where tt-chk-doc.doc-code = chk-doc.doc-code no-error .
+                if not available (tt-chk-doc) then 
+@@ -723,6 +768,7 @@ procedure proc-report:
+             end.
+             else if chk-doc-attr.attr-value = '3' then 
+                do:
++                   if tt-chk-doc.gks = true then tt-chk-doc.inGKS = "+" . 
+                   /*полный возврат*/
+                   find first tt-chk-doc where tt-chk-doc.doc-code = chk-doc.doc-code no-error .
+                   if not available (tt-chk-doc) then 
+@@ -735,6 +781,17 @@ procedure proc-report:
+                end.                           
+                else if chk-doc-attr.attr-value = '4' then 
+                   do:
++                      if tt-chk-doc.gks = true then 
++                      do:
++                          case tt-chk-doc.CHMgrKey:
++                              when 0 then 
++                                  tt-chk-doc.inGKS = "+А" . 
++                              when 1 then 
++                                  tt-chk-doc.inGKS = "+" .                          
++                              when 2 then 
++                                  tt-chk-doc.inGKS = "+К" . 
++                          end case.
++                      end.                      
+                      /*полный возврат*/
+                      find first tt-chk-doc where tt-chk-doc.doc-code = chk-doc.doc-code no-error .
+                      if not available (tt-chk-doc) then 
+@@ -749,15 +806,6 @@ procedure proc-report:
+       /*         else if chk-doc-attr.attr-value <> '1' then  vozvrtrn = '-' . /*возврат по транзакции*/*/
+       END.
+ 
+-      /* с ключем без ключа   */
+-      find first chk-doc-attr where chk-doc-attr.doc-code = chk-doc.doc-code
+-         and chk-doc-attr.attr-code = 'CHMgrKey' no-lock no-error.
+-      IF AVAILABLE chk-doc-attr THEN 
+-      DO: 
+-         if chk-doc-attr.attr-value = '0' then vCHMgrKey = '-'. 
+-         else if chk-doc-attr.attr-value = '1' then vCHMgrKey = '+'.
+-      END.
+-
+       /*тип платежа*/
+       opl-chr = ''.
+       for EACH  chk-gds-pay where chk-gds-pay.doc-code = chk-gds.doc-code 
+@@ -789,6 +837,7 @@ procedure proc-report:
+             '<td text_wrap="true" style="text-align:center;">' vozvrtrn   '</td>' skip                  /*возврат по транзакции*/
+             '<td text_wrap="true" style="text-align:center;">' chk-doc.doc-num2   '</td>' skip                  /*номер прямого чека*/
+             '<td text_wrap="true" style="text-align:center;">' suhoi      '</td>' skip                  /* признак сухого */
++            '<td text_wrap="true" style="text-align:center;">' tt-chk-doc.inGKS  '</td>' skip           /* сформирован в гкс*/
+             '<td text_wrap="true" style="text-align:center;">' vCHMgrKey  '</td>' skip                  /* ключ оператора*/
+             '<td text_wrap="true" >'                            kassir-chr '</td>' skip                  /* кассир*/
+             '</tr>' skip .

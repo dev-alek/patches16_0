@@ -1,0 +1,125 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  ca77ded7fa866dd8dee8f484f6491fc84f6fd817
+refs #DEVBO-800+6 !!! Разработка !!! Включена проверка прав и меню по роли
+
+diff --git a/gbl/library2.p b/gbl/library2.p
+--- a/gbl/library2.p
++++ b/gbl/library2.p
+@@ -1178,7 +1178,7 @@ procedure usmgrava :
+             and buf_action-post-menu-group.obj-type           = p-cntxt-obj-type
+             and buf_action-post-menu-group.obj-code           = p-cntxt-obj-code
+           no-error .
+-        if available buf_user-menu-group
++        if available buf_action-post-menu-group
+         then do:
+           /* у пользователя есть привязка */
+           assign
+@@ -1516,7 +1516,44 @@ end.
+         .
+         leave check_block . /* --->>>--- */
+       end.
+-
++/*----------------------------------*/
++      /* проверка прав, заданных в соответвстии с должностью */
++      for each buf_action-post-user-login
++        where buf_action-post-user-login.db-num           = v-check-db-num
++          and buf_action-post-user-login.action-head-code = p-action-head-code
++          and buf_action-post-user-login.user-id          = v-check-user-id
++      on error undo, return error return-value
++      :
++        /* проверить права должности */
++        { gbl/chk-acps.i
++          buf_action-post-user-login.db-num
++          buf_action-post-user-login.action-head-code
++          buf_action-post-user-login.action-post-code
++          p-action-item-id
++          p-action-context
++          p-host-code
++          p-obj-type
++          p-obj-code
++          p-cli-grp-code
++          p-gds-grp-code
++          p-gds-code
++          false
++          p-ok
++        }
++        if p-ok = true
++        then do:
++          /* todo - возможно следует сохранять информацию о проверенных должностях */
++          /*        вместе с сообщениями */
++
++          /* если право доступно для должности, то возвращаем что право доступно */
++          assign
++            p-ok            = true
++            v-error-message = '':U
++          .
++          leave check_block . /* --->>>--- */
++        end.
++      end.
++/*----------------------------------*/
+ 
+       case p-action-context
+       :
+@@ -1645,60 +1682,8 @@ end.
+           leave check_block . /* --->>>--- */
+         end.
+       end case.
+-
+-
+-      /* проверка прав, заданных в соответвстии с должностью */
+-      /*
+-      for each buf_action-post-user-login
+-        where buf_action-post-user-login.db-num           = v-check-db-num
+-          and buf_action-post-user-login.action-head-code = p-action-head-code
+-          and buf_action-post-user-login.user-id          = v-check-user-id
+-      on error undo, return error return-value
+-      :
+-        /* проверить права должности */
+-        { gbl/chk-acps.i
+-          buf_action-post-user-login.db-num
+-          buf_action-post-user-login.action-head-code
+-          buf_action-post-user-login.action-post-code
+-          p-action-item-id
+-          p-action-context
+-          p-host-code
+-          p-obj-type
+-          p-obj-code
+-          p-cli-grp-code
+-          p-gds-grp-code
+-          p-gds-code
+-          false
+-          p-ok
+-        }
+-        if p-ok = true
+-        then do:
+-          /* todo - возможно следует сохранять информацию о проверенных должностях */
+-          /*        вместе с сообщениями */
+-
+-          /* если право доступно для должности, то возвращаем что право доступно */
+-          assign
+-            p-ok            = true
+-            v-error-message = '':U
+-          .
+-          leave check_block . /* --->>>--- */
+-        end.
+-/*      end.*/
+-
+-      /* ни в одной должности право не разрешено */
+-      /* значит пользователю право недоступно */
+-      assign
+-        p-ok            = false
+-        v-error-message = substitute('Для пользователя &1 (&2) недоступно право &3~n&4 ~nпривязка &5'
+-                                    , p-user-id
+-                                    , v-full-user-name
+-                                    , v-action-item-id
+-                                    , v-action-item-description
+-                                    , v-context
+-                                    )
+-      .
+-      leave check_block . /* --->>>--- */        */
+     end. /* check_block */
++
+     if  p-ok = false
+     and p-show-message = true
+     then do:

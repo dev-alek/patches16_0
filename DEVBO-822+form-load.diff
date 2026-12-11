@@ -1,0 +1,687 @@
+# HG changeset patch
+# User DARuban
+# Parent  2faa0eebbdadbc0d6c8c2e45705640421ff66335
+refs #DEVBO-822 Загрузка данных счетчиков ТРК
+Форма просмотра и меню
+https://msk-exp-jira.expertek.local/browse/DEVBO-822
+
+diff --git a/gbl/dm-menu.p b/gbl/dm-menu.p
+--- a/gbl/dm-menu.p
++++ b/gbl/dm-menu.p
+@@ -6732,7 +6732,7 @@ define variable v-gds-rec as recid no-un
+ END PROCEDURE.
+ 
+ PROCEDURE m_trk-load-exe :
+-  run str/send-pump.p (
++  run str/send-pump-form.p (
+                   input parparentproc
+                  )no-error.
+ END PROCEDURE.
+diff --git a/ibs/th/ref/trksend.cls b/ibs/th/ref/trksend.cls
+new file mode 100644
+--- /dev/null
++++ b/ibs/th/ref/trksend.cls
+@@ -0,0 +1,278 @@
++ 
++ /*------------------------------------------------------------------------
++    File        : trksend
++    Purpose     : 
++    Syntax      : 
++    Description : 
++    Author(s)   : Daru
++    Created     : Fri Nov 06 06:44:38 MSK 2026
++    Notes       : 
++  ----------------------------------------------------------------------*/
++
++using Progress.Lang.*.
++using Progress.Windows.Form.
++
++block-level on error undo, throw.
++
++class ibs.th.ref.trksend inherits Form: 
++   
++   define private variable bindingtrk as Progress.Data.BindingSource no-undo.
++   define private variable bSend as System.Windows.Forms.Button no-undo.
++   define private variable components as System.ComponentModel.IContainer no-undo.
++   define private variable dateEnd as System.Windows.Forms.DateTimePicker no-undo.
++   define private variable dateStart as System.Windows.Forms.DateTimePicker no-undo.
++   define private variable dtrk as System.Windows.Forms.DataGridView no-undo.
++   define private variable exit as System.Windows.Forms.Button no-undo.
++   define private variable trkDataGridViewTextBoxColumn as System.Windows.Forms.DataGridViewTextBoxColumn no-undo.
++   define private variable pumpDataGridViewTextBoxColumn as System.Windows.Forms.DataGridViewTextBoxColumn no-undo.
++   define private variable lstart as System.Windows.Forms.Label no-undo.
++   define private variable lend as System.Windows.Forms.Label no-undo.
++   define variable hParParentProc as handle no-undo.
++   {str/trkpump.i}
++   constructor public trksend (parparent as handle ):
++      
++      this-object().
++      hParParentProc = parparent.
++      catch e as Progress.Lang.Error:
++         undo, throw e.
++      end catch.
++
++   end constructor.
++   
++   define variable qh as handle no-undo.
++   constructor public trksend ():
++      
++      super().
++      InitializeComponent().
++/*      bindingtrk:handle = temp-table tt-TrkPump:handle.*/
++      create query qh. 
++      qh:set-buffers(buffer tt-trkpump:HANDLE).
++      qh:query-prepare("FOR EACH tt-trkpump by tt-trkpump.trk").
++      qh:query-open ().
++      bindingtrk:handle = qh.
++      this-object:ComponentsCollection:ADD(this-object:components).
++      catch e as Progress.Lang.Error:
++         undo, throw e.
++      end catch.
++
++   end constructor.
++
++	/*------------------------------------------------------------------------------
++	 Purpose:
++	 Notes:
++	------------------------------------------------------------------------------*/
++	@VisualDesigner.
++	method private void bSend_Click( input sender as System.Object, input e as System.EventArgs ):
++      bindingtrk:Assign().
++      run str/send-pump.p(hParParentProc, 
++                          if dateStart:checked then dateStart:value else ?, 
++                          if dateEnd:checked   then dateEnd:value   else ?, 
++                          table tt-TrkPump, 
++                          false) no-error.
++      if error-status:error
++      then
++         message "Произошла ошибка при загрузке данных" skip
++                 return-value
++                 error-status:get-message (1)
++            view-as alert-box.
++      bindingtrk:RefreshAll(). // нужно для продолжения редактирования записей
++      return.
++      define variable v-err-msg as character no-undo.
++      catch exAppErrors as class Progress.Lang.AppError :
++         v-err-msg = exAppErrors:ReturnValue .
++         if v-err-msg > "" then . else do :
++            v-err-msg = exAppErrors:GetMessage(1) .
++            if v-err-msg > "" then . else v-err-msg = "AppError в модуле {&FILE-NAME}" .
++         end .
++         message "Произошла ошибка при загрузке данных" skip v-err-msg  view-as alert-box.
++      end catch .
++      catch exProErrors as class Progress.Lang.ProError :
++         v-err-msg = exProErrors:GetMessage(1) . 
++         if v-err-msg > "" then . else v-err-msg = "ProError в модуле {&FILE-NAME}" .
++         message "Произошла ошибка при загрузке данных" skip "ProError" skip(1) v-err-msg /*skip exProErrors:CallStack*/ view-as alert-box.
++      end catch .
++      catch exAnyErrors as class Progress.Lang.Error:
++         v-err-msg = "Unexpected error в модуле {&FILE-NAME} " + exAnyErrors:GetMessage(1).
++         message "Произошла ошибка при загрузке данных" skip "LangError" skip(1) v-err-msg /*skip exAnyErrors:CallStack*/ view-as alert-box.
++      end catch .
++	end method.
++
++	/*------------------------------------------------------------------------------
++	 Purpose:
++	 Notes:
++	------------------------------------------------------------------------------*/
++	@VisualDesigner.
++	method private void exit_Click( input sender as System.Object, input e as System.EventArgs ):
++      this-object:DialogResult = System.Windows.Forms.DialogResult:Ok.
++      this-object:Close ( ).
++	end method.
++
++   method private void InitializeComponent(  ):
++      
++      /* NOTE: The following method is automatically generated.
++      
++      We strongly suggest that the contents of this method only be modified using the
++      Visual Designer to avoid any incompatible modifications.
++      
++      Modifying the contents of this method using a code editor will invalidate any support for this file. */
++      this-object:components = new System.ComponentModel.Container().
++      @VisualDesigner.FormMember (NeedsInitialize="true").
++      define variable tableDesc1 as Progress.Data.TableDesc no-undo.
++      tableDesc1 = new Progress.Data.TableDesc("trkPump").
++      this-object:exit = new System.Windows.Forms.Button().
++      this-object:bSend = new System.Windows.Forms.Button().
++      this-object:dateStart = new System.Windows.Forms.DateTimePicker().
++      this-object:dateEnd = new System.Windows.Forms.DateTimePicker().
++      this-object:lstart = new System.Windows.Forms.Label().
++      this-object:lend = new System.Windows.Forms.Label().
++      this-object:dtrk = new System.Windows.Forms.DataGridView().
++      this-object:trkDataGridViewTextBoxColumn = new System.Windows.Forms.DataGridViewTextBoxColumn().
++      this-object:pumpDataGridViewTextBoxColumn = new System.Windows.Forms.DataGridViewTextBoxColumn().
++      this-object:bindingtrk = new Progress.Data.BindingSource(this-object:components).
++      cast(this-object:dtrk, System.ComponentModel.ISupportInitialize):BeginInit().
++      cast(this-object:bindingtrk, System.ComponentModel.ISupportInitialize):BeginInit().
++      this-object:SuspendLayout().
++      /*  */
++      /* exit */
++      /*  */
++      this-object:exit:Location = new System.Drawing.Point(13, 13).
++      this-object:exit:Name = "exit".
++      this-object:exit:Size = new System.Drawing.Size(75, 23).
++      this-object:exit:TabIndex = 0.
++      this-object:exit:Text = "&Выход".
++      this-object:exit:UseCompatibleTextRendering = true.
++      this-object:exit:UseVisualStyleBackColor = true.
++      this-object:exit:Click:Subscribe(this-object:exit_Click).
++      /*  */
++      /* bSend */
++      /*  */
++      this-object:bSend:Location = new System.Drawing.Point(95, 13).
++      this-object:bSend:Name = "bSend".
++      this-object:bSend:Size = new System.Drawing.Size(75, 23).
++      this-object:bSend:TabIndex = 1.
++      this-object:bSend:Text = "Запросить данные".
++      this-object:bSend:UseCompatibleTextRendering = true.
++      this-object:bSend:UseVisualStyleBackColor = true.
++      this-object:bSend:Click:Subscribe(this-object:bSend_Click).
++      /*  */
++      /* dateStart */
++      /*  */
++      this-object:dateStart:CustomFormat = "dd.MM.yyyy HH:mm:ss.sss".
++      this-object:dateStart:Format = System.Windows.Forms.DateTimePickerFormat:Custom.
++      this-object:dateStart:Location = new System.Drawing.Point(38, 43).
++      this-object:dateStart:Name = "dateStart".
++      this-object:dateStart:ShowCheckBox = true.
++      this-object:dateStart:Size = new System.Drawing.Size(200, 20).
++      this-object:dateStart:TabIndex = 2.
++      /*  */
++      /* dateEnd */
++      /*  */
++      this-object:dateEnd:CustomFormat = "dd.MM.yyyy HH:mm:ss.sss".
++      this-object:dateEnd:Format = System.Windows.Forms.DateTimePickerFormat:Custom.
++      this-object:dateEnd:Location = new System.Drawing.Point(274, 43).
++      this-object:dateEnd:Name = "dateEnd".
++      this-object:dateEnd:ShowCheckBox = true.
++      this-object:dateEnd:Size = new System.Drawing.Size(200, 20).
++      this-object:dateEnd:TabIndex = 3.
++      /*  */
++      /* lstart */
++      /*  */
++      this-object:lstart:Location = new System.Drawing.Point(12, 43).
++      this-object:lstart:Name = "lstart".
++      this-object:lstart:Size = new System.Drawing.Size(20, 20).
++      this-object:lstart:TabIndex = 4.
++      this-object:lstart:Text = "C".
++      this-object:lstart:TextAlign = System.Drawing.ContentAlignment:MiddleCenter.
++      this-object:lstart:UseCompatibleTextRendering = true.
++      /*  */
++      /* lend */
++      /*  */
++      this-object:lend:Location = new System.Drawing.Point(248, 43).
++      this-object:lend:Name = "lend".
++      this-object:lend:Size = new System.Drawing.Size(20, 20).
++      this-object:lend:TabIndex = 5.
++      this-object:lend:Text = "по".
++      this-object:lend:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++      this-object:lend:UseCompatibleTextRendering = true.
++      /*  */
++      /* dtrk */
++      /*  */
++      define variable nestedvar0 as System.Windows.Forms.AnchorStyles no-undo.
++      nestedvar0 = cast(Progress.Util.EnumHelper:Or(cast(Progress.Util.EnumHelper:Or(System.Windows.Forms.AnchorStyles:Top, System.Windows.Forms.AnchorStyles:Bottom), System.Windows.Forms.AnchorStyles), System.Windows.Forms.AnchorStyles:Left), System.Windows.Forms.AnchorStyles).
++      this-object:dtrk:Anchor = cast(Progress.Util.EnumHelper:Or(nestedvar0, System.Windows.Forms.AnchorStyles:Right), System.Windows.Forms.AnchorStyles).
++      this-object:dtrk:AutoGenerateColumns = false.
++      this-object:dtrk:ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode:AutoSize.
++      @VisualDesigner.FormMember (NeedsInitialize="false", InitializeArray="true").
++      define variable arrayvar0 as System.Windows.Forms.DataGridViewColumn extent 2 no-undo.
++      arrayvar0[1] = this-object:trkDataGridViewTextBoxColumn.
++      arrayvar0[2] = this-object:pumpDataGridViewTextBoxColumn.
++      this-object:dtrk:Columns:AddRange(arrayvar0).
++      this-object:dtrk:DataSource = this-object:bindingtrk.
++      this-object:dtrk:Location = new System.Drawing.Point(12, 76).
++      this-object:dtrk:Name = "dtrk".
++      this-object:dtrk:Size = new System.Drawing.Size(462, 247).
++      this-object:dtrk:TabIndex = 6.
++      /*  */
++      /* trkDataGridViewTextBoxColumn */
++      /*  */
++      this-object:trkDataGridViewTextBoxColumn:AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode:ColumnHeader.
++      this-object:trkDataGridViewTextBoxColumn:DataPropertyName = "trk".
++      this-object:trkDataGridViewTextBoxColumn:HeaderText = "ТРК".
++      this-object:trkDataGridViewTextBoxColumn:Name = "trkDataGridViewTextBoxColumn".
++      this-object:trkDataGridViewTextBoxColumn:Width = 53.
++      /*  */
++      /* pumpDataGridViewTextBoxColumn */
++      /*  */
++      this-object:pumpDataGridViewTextBoxColumn:AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode:Fill.
++      this-object:pumpDataGridViewTextBoxColumn:DataPropertyName = "pump".
++      this-object:pumpDataGridViewTextBoxColumn:HeaderText = "Пистолет".
++      this-object:pumpDataGridViewTextBoxColumn:Name = "pumpDataGridViewTextBoxColumn".
++      /*  */
++      /* bindingtrk */
++      /*  */
++      this-object:bindingtrk:AutoUpdate = true.
++      this-object:bindingtrk:MaxDataGuess = 0.
++      this-object:bindingtrk:NoLOBs = false.
++      this-object:bindingtrk:Position = 0.
++      @VisualDesigner.FormMember (NeedsInitialize="false", InitializeArray="true").
++      define variable arrayvar1 as "Progress.Data.TableDesc[]" no-undo.
++      arrayvar1 = new "Progress.Data.TableDesc[]"(0).
++      tableDesc1:ChildTables = arrayvar1.
++      @VisualDesigner.FormMember (NeedsInitialize="false", InitializeArray="true").
++      define variable arrayvar2 as Progress.Data.ColumnPropDesc extent 2 no-undo.
++      arrayvar2[1] = new Progress.Data.ColumnPropDesc("trk", "ТРК", Progress.Data.DataType:INTEGER).
++      arrayvar2[2] = new Progress.Data.ColumnPropDesc("pump", "Пистолет", Progress.Data.DataType:INTEGER).
++      tableDesc1:Columns = arrayvar2.
++      this-object:bindingtrk:TableSchema = tableDesc1.
++      /*  */
++      /* trksend */
++      /*  */
++      this-object:ClientSize = new System.Drawing.Size(486, 335).
++      this-object:Controls:Add(this-object:dtrk).
++      this-object:Controls:Add(this-object:lend).
++      this-object:Controls:Add(this-object:lstart).
++      this-object:Controls:Add(this-object:dateEnd).
++      this-object:Controls:Add(this-object:dateStart).
++      this-object:Controls:Add(this-object:bSend).
++      this-object:Controls:Add(this-object:exit).
++      this-object:Name = "trksend".
++      this-object:Text = "Запрос счетчиков".
++      cast(this-object:dtrk, System.ComponentModel.ISupportInitialize):EndInit().
++      cast(this-object:bindingtrk, System.ComponentModel.ISupportInitialize):EndInit().
++      this-object:ResumeLayout(false).
++      catch e as Progress.Lang.Error:
++         undo, throw e.
++      end catch.
++   end method.
++
++	
++
++   destructor public trksend ( ):
++      if valid-handle(qh)
++      then do: 
++          qh:query-close().
++          delete object qh.
++      end.
++   end destructor.
++
++end class.
+\ No newline at end of file
+diff --git a/ibs/th/ref/trksend.resx b/ibs/th/ref/trksend.resx
+new file mode 100644
+--- /dev/null
++++ b/ibs/th/ref/trksend.resx
+@@ -0,0 +1,122 @@
++<?xml version="1.0" encoding="utf-8" standalone="no"?><root>
++  <!-- 
++    Microsoft ResX Schema 
++    
++    Version 2.0
++    
++    The primary goals of this format is to allow a simple XML format 
++    that is mostly human readable. The generation and parsing of the 
++    various data types are done through the TypeConverter classes 
++    associated with the data types.
++    
++    Example:
++    
++    ... ado.net/XML headers & schema ...
++    <resheader name="resmimetype">text/microsoft-resx</resheader>
++    <resheader name="version">2.0</resheader>
++    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
++    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
++    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
++    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
++    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
++        <value>[base64 mime encoded serialized .NET Framework object]</value>
++    </data>
++    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
++        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
++        <comment>This is a comment</comment>
++    </data>
++                
++    There are any number of "resheader" rows that contain simple 
++    name/value pairs.
++    
++    Each data row contains a name, and value. The row also contains a 
++    type or mimetype. Type corresponds to a .NET class that support 
++    text/value conversion through the TypeConverter architecture. 
++    Classes that don't support this are serialized and stored with the 
++    mimetype set.
++    
++    The mimetype is used for serialized objects, and tells the 
++    ResXResourceReader how to depersist the object. This is currently not 
++    extensible. For a given mimetype the value must be set accordingly:
++    
++    Note - application/x-microsoft.net.object.binary.base64 is the format 
++    that the ResXResourceWriter will generate, however the reader can 
++    read any of the formats listed below.
++    
++    mimetype: application/x-microsoft.net.object.binary.base64
++    value   : The object must be serialized with 
++            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
++            : and then encoded with base64 encoding.
++    
++    mimetype: application/x-microsoft.net.object.soap.base64
++    value   : The object must be serialized with 
++            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
++            : and then encoded with base64 encoding.
++
++    mimetype: application/x-microsoft.net.object.bytearray.base64
++    value   : The object must be serialized into a byte array 
++            : using a System.ComponentModel.TypeConverter
++            : and then encoded with base64 encoding.
++    -->
++  <xsd:schema xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" xmlns:xsd="http://www.w3.org/2001/XMLSchema" id="root">
++    <xsd:import namespace="http://www.w3.org/XML/1998/namespace"/>
++    <xsd:element msdata:IsDataSet="true" name="root">
++      <xsd:complexType>
++        <xsd:choice maxOccurs="unbounded">
++          <xsd:element name="metadata">
++            <xsd:complexType>
++              <xsd:sequence>
++                <xsd:element minOccurs="0" name="value" type="xsd:string"/>
++              </xsd:sequence>
++              <xsd:attribute name="name" type="xsd:string" use="required"/>
++              <xsd:attribute name="type" type="xsd:string"/>
++              <xsd:attribute name="mimetype" type="xsd:string"/>
++              <xsd:attribute ref="xml:space"/>
++            </xsd:complexType>
++          </xsd:element>
++          <xsd:element name="assembly">
++            <xsd:complexType>
++              <xsd:attribute name="alias" type="xsd:string"/>
++              <xsd:attribute name="name" type="xsd:string"/>
++            </xsd:complexType>
++          </xsd:element>
++          <xsd:element name="data">
++            <xsd:complexType>
++              <xsd:sequence>
++                <xsd:element minOccurs="0" msdata:Ordinal="1" name="value" type="xsd:string"/>
++                <xsd:element minOccurs="0" msdata:Ordinal="2" name="comment" type="xsd:string"/>
++              </xsd:sequence>
++              <xsd:attribute msdata:Ordinal="1" name="name" type="xsd:string" use="required"/>
++              <xsd:attribute msdata:Ordinal="3" name="type" type="xsd:string"/>
++              <xsd:attribute msdata:Ordinal="4" name="mimetype" type="xsd:string"/>
++              <xsd:attribute ref="xml:space"/>
++            </xsd:complexType>
++          </xsd:element>
++          <xsd:element name="resheader">
++            <xsd:complexType>
++              <xsd:sequence>
++                <xsd:element minOccurs="0" msdata:Ordinal="1" name="value" type="xsd:string"/>
++              </xsd:sequence>
++              <xsd:attribute name="name" type="xsd:string" use="required"/>
++            </xsd:complexType>
++          </xsd:element>
++        </xsd:choice>
++      </xsd:complexType>
++    </xsd:element>
++  </xsd:schema>
++  <resheader name="resmimetype">
++    <value>text/microsoft-resx</value>
++  </resheader>
++  <resheader name="version">
++    <value>2.0</value>
++  </resheader>
++  <resheader name="reader">
++    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
++  </resheader>
++  <resheader name="writer">
++    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
++  </resheader>
++  <metadata name="bindingtrk.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
++    <value>17, 17</value>
++  </metadata>
++</root>
+\ No newline at end of file
+diff --git a/ref/trk.p b/ref/trk.p
+--- a/ref/trk.p
++++ b/ref/trk.p
+@@ -7,7 +7,7 @@ hQuery:query-prepare("FOR EACH pump-atd 
+ hQuery:query-open.
+ 
+ mTrk = new ibs.th.ref.trkform(hQuery).
+-wait-for  mTrk:ShowDialog() .
++wait-for  System.Windows.Forms.Application:Run (mTrk) .
+ 
+   finally:
+     delete object mTrk.
+diff --git a/str/send-all-work-pump.p b/str/send-all-work-pump.p
+--- a/str/send-all-work-pump.p
++++ b/str/send-all-work-pump.p
+@@ -28,7 +28,8 @@ define variable mObjCode  as integer   n
+ define variable mPostType as character no-undo.
+ define variable mCashNum  as integer   no-undo.
+ define variable Types      as ibs.th.str.cash.CashDevice no-undo.
+-define variable mRequestDateTime as datetime no-undo.
++define variable mRequestDateTime    as datetime no-undo.
++define variable mRequestDateTimeEnd as datetime no-undo.
+ define variable parparentproc as handle no-undo.
+ define variable mLogHandle    as handle no-undo.
+ define variable mLogFile      as character no-undo.
+@@ -94,12 +95,40 @@ procedure putc :
+    define buffer code-param for ub.code.
+    
+    define variable mDevice as integer no-undo.
++   
++   define variable vNumCashAll as integer   no-undo.
++   define variable vValue      as character no-undo.
++   vValue = replace(i-value,",","=").
+    if mRequestDateTime eq ?
+    then do:
+-      mRequestDateTime = datetime(i-value) no-error.
+-      if error-status:error
+-      then
+-         return error substitute ("Не удалось распрасить входной параметр '&1' как datetime: &2", i-value,  error-statu:get-message(1)).
++      vNumCashAll = lookup("dateStart",vValue,"="). 
++      if vNumCashAll > 0 then do: 
++          mRequestDateTime = datetime(entry(vNumCashAll + 1,vValue,"=")) no-error.
++          if error-status:error
++          then do:
++             return error substitute ("Не удалось выделить Дату начала из &1", entry(vNumCashAll + 1, vValue, "=")).
++          end.
++      end.
++      vNumCashAll = lookup("dateEnd",vValue,"="). 
++      if vNumCashAll > 0 then do: 
++          mRequestDateTimeEnd = datetime(entry(vNumCashAll + 1,vValue,"=")) no-error.
++          if error-status:error
++          then do:
++             return error substitute ("Не удалось выделить Дату начала из &1", entry(vNumCashAll + 1, vValue, "=")).
++          end.
++      end.
++      
++      run write-log-and-file in mLogHandle (
++             input 1
++           , input mLogFile
++           , input 1
++           , input substitute ("Задан период с &1 по &2", mRequestDateTime, mRequestDateTimeEnd)
++         ).
++/*      mRequestDateTime = datetime(entry(1,i-value,{&comma-char})) no-error.                                                             */
++/*      mRequestDateTimeEnd = datetime(entry(2,i-value,{&comma-char})) no-error.                                                          */
++/*      if error-status:error                                                                                                             */
++/*      then                                                                                                                              */
++/*         return error substitute ("Не удалось распрасить входной параметр '&1' как datetime: &2", i-value,  error-statu:get-message(1)).*/
+    end.
+       
+    mDevice = getDevice().
+@@ -113,7 +142,7 @@ procedure putc :
+            , input mLogFile
+            , input 1
+            , input oResult
+-                                             ).
++       ).
+    oSend = true.
+ end procedure.
+ 
+@@ -159,7 +188,7 @@ define variable mOk      as logical   no
+ procedure parse-result:
+    define input         parameter iWebRespMptr  as memptr      no-undo.
+    define input-output  parameter pViewLog      as logical     no-undo.   
+-        
++   
+    mOk = false.
+    loadtt(iWebRespMptr) no-error.
+    if error-status:error 
+@@ -178,12 +207,22 @@ procedure parse-result:
+    mDateTimeEnd   = add-interval (now, -5,'minutes').
+    define variable vi as integer no-undo.
+    define variable vj as integer no-undo.
+-         
++   define variable ocheckTrk as logical no-undo.
++   block-pumpCash:
+    for each pumpCash where pumpCash.EVENT_TYPE eq "1004":
+       vi= vi + 1.
+       mDateTimeUnicStart = add-interval (pumpCash.ReferenceTime, -3,'days').
+       mDateTimeUnicEnd = add-interval (pumpCash.ReferenceTime, 3,'days').
+       pumpCash.Volume = round(pumpCash.Volume,2).
++      if      mRequestDateTimeEnd ne ?
++         and mRequestDateTimeEnd < pumpCash.ReferenceTime
++      then
++         next block-pumpCash.
++      ocheckTrk = ?.
++      publish "checkTrk" (pumpCash.Pump, pumpCash.Nozzle,output ocheckTrk).
++      if ocheckTrk eq false
++      then
++         next block-pumpCash.
+       find first pump-atd where pump-atd.pump   eq pumpCash.Pump
+                             and pump-atd.Nozzle eq pumpCash.Nozzle
+                             and pump-atd.Volume eq pumpCash.Volume
+@@ -219,17 +258,24 @@ procedure parse-result:
+                                  
+                              )
+                                              ).
+-   
+-   find last pumpCash where pumpCash.ReferenceTime ne ? 
+-                        and pumpCash.ReferenceTime < mDateTimeEnd 
++   find first pumpCash where pumpCash.ReferenceTime > mRequestDateTimeEnd 
+    no-lock no-error.
+-   if available pumpCash
+-   then do:
+-      find last pumpCash where pumpCash.ReferenceTime ne ? no-lock.
+-      mRequestDateTime = pumpCash.ReferenceTime.
++   if     mRequestDateTimeEnd ne ? 
++      and available pumpCash
++   then
++      mRequestDateTime = ?.
++   else do:
++      find last pumpCash where pumpCash.ReferenceTime ne ? 
++                           and pumpCash.ReferenceTime < mDateTimeEnd 
++      no-lock no-error.
++      if available pumpCash
++      then do:
++         find last pumpCash where pumpCash.ReferenceTime ne ? no-lock.
++         mRequestDateTime = pumpCash.ReferenceTime.
++      end.
++      else
++         mRequestDateTime = ?.
+    end.
+-   else
+-      mRequestDateTime = ?.
+        
+    mOk = true.
+    finally:
+diff --git a/str/send-pump-form.p b/str/send-pump-form.p
+new file mode 100644
+--- /dev/null
++++ b/str/send-pump-form.p
+@@ -0,0 +1,4 @@
++define input  parameter parparentproc as handle no-undo.
++define variable trksend as ibs.th.ref.trksend no-undo.
++trksend = new ibs.th.ref.trksend(parparentproc).
++wait-for System.Windows.Forms.Application:Run (trksend). 
+\ No newline at end of file
+diff --git a/str/send-pump.p b/str/send-pump.p
+--- a/str/send-pump.p
++++ b/str/send-pump.p
+@@ -1,24 +1,72 @@
+-define input parameter parparentproc as handle no-undo .
++block-level on error undo, throw.
++{ str\trkpump.i}
++define input parameter parparentproc as handle   no-undo .
++define input parameter idateStart    as datetime no-undo .
++define input parameter idateEnd      as datetime no-undo .
++define input parameter table for tt-trkpump bind.
++define input parameter isilent       as logical  no-undo.
++
+ { cmp/str-glbl.i }
+ { gbl/getcntxt.i def }
+ { gbl/getcntxt.i get }
+ 
+-block-pump:
+-for each pump-atd no-lock by pump-atd.ReferenceTime descending:
+-   leave block-pump.
++define variable mDateTimeStart as datetime  no-undo.
++define variable mAllTKROk      as logical   no-undo.
++define variable mParam         as character no-undo.
++define variable mLogFile       as character no-undo init "loadTrkPump.log".
++define variable mLoad          as logical   no-undo.
++
++if idateStart eq ?
++then do:
++   block-pump:
++   for each pump-atd no-lock by pump-atd.ReferenceTime descending:
++      leave block-pump.
++   end.
++   if not available pump-atd
++   then
++      mDateTimeStart = add-interval (now, -20, "minutes").
++   else
++      mDateTimeStart = pump-atd.ReferenceTime.
+ end.
+-define variable mDateTimeStart as datetime no-undo.
+-if not available pump-atd
+-then
+-   mDateTimeStart = add-interval (now, -20, "minutes").
+ else
+-   mDateTimeStart = pump-atd.ReferenceTime.
++   mDateTimeStart = add-interval (idateStart, -20, "minutes").
++find first tt-TrkPump no-error.
++if not available tt-trkpump 
++then do:
++   mAllTKROk = true.
++   message "Таблица ТРК-пистолет пуста. Хотите загрузить данные по всем ТРК и пистолетам?"
++      view-as alert-box question buttons yes-no update mLoad.
++   if not mLoad 
++   then 
++      return .
++end.
++
++mparam = substitute ("dateStart=&1,dateEnd=&2,SocetLog=&3", string(mDateTimeStart), string(idateEnd), mLogFile).
++subscribe to "checkTrk" anywhere.
+ run str/diallog.w (
+             input parparentproc
+           , input this-procedure
+           , input "str/send-all.p":U
+-          , input ( v-cntxt-obj-type + {&delim-par} + string(v-cntxt-obj-code) + {&delim-par} + 'U':U + {&delim-par} + 'pump' + {&delim-par} + 'Запрос счетчиков ТРК':U + {&delim-par} + string(mDateTimeStart))
+-          , input ? /*p-auto-go*/
++          , input ( v-cntxt-obj-type + {&delim-par} + string(v-cntxt-obj-code) + {&delim-par} + 'U':U + {&delim-par} + 'pump' + {&delim-par} + 'Запрос счетчиков ТРК':U + {&delim-par} + mparam)
++          , input iSilent /*p-auto-go*/
+           , input "":U
+           , input "Запрос счетчиков ТРК с касс"
+-        ) no-error.
+\ No newline at end of file
++        ) no-error.
++unsubscribe to "checkTrk".
++
++procedure checkTrk:
++   define input  parameter itrk  as integer no-undo.
++   define input  parameter ipump as integer no-undo.
++   define output parameter oOk   as logical no-undo.
++   if mAllTKROk
++   then do:
++      oOk = true.
++      return.
++   end.
++   
++   find first tt-TrkPump where tt-TrkPump.trk  eq itrk
++                           and tt-TrkPump.pump eq ipump
++   no-error.
++   oOk = available tt-trkpump. 
++end.     
++      
+\ No newline at end of file
+diff --git a/str/trkpump.i b/str/trkpump.i
+new file mode 100644
+--- /dev/null
++++ b/str/trkpump.i
+@@ -0,0 +1,4 @@
++define temp-table tt-TrkPump no-undo
++  field trk as integer 
++  field pump as integer 
++  index pump trk pump.
+\ No newline at end of file

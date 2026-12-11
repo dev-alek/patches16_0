@@ -1,0 +1,204 @@
+# HG changeset patch
+# User DARuban
+# Parent  5b24640cbb94d2187773f19e7924a76ecd69f2ee
+refs #DEVBO-616 ѕередача данных на “сд по коробам
+убраны лишние таблицы из выгрузки
+https://msk-exp-jira.expertek.local/browse/DEVBO-616
+
+diff --git a/ibs/th/skt/ControlledClients/TSD.cls b/ibs/th/skt/ControlledClients/TSD.cls
+--- a/ibs/th/skt/ControlledClients/TSD.cls
++++ b/ibs/th/skt/ControlledClients/TSD.cls
+@@ -3176,32 +3176,49 @@ end.
+      
+   end.
+   method public void docPrint(type as char,encoding as char, idir as char):
+-     for each TempTrnDocMT no-lock:
+-        create TempTrnLineMTs.
+-        TempTrnLineMTs.DocName = TempTrnDocMT.DocName.
+-/*        for each TempTrnLineMT where                         */
+-/*                 TempTrnLineMT.DocName = TempTrnDocMT.DocName*/
+-/*        :                                                    */
+-/*          create TempMarkLineMTs.                            */
+-/*          TempMarkLineMTs.PartIDTH  = TempTrnLineMT.PartIDTH.*/
+-/*        end.                                                 */
++     define variable hDset as handle no-undo.
++     
++     if type eq "xml" or type eq "json"
++     then do: 
++        for each TempTrnDocMT no-lock:
++           find first TempTrnLineMT where
++                      TempTrnLineMT.DocName = TempTrnDocMT.DocName
++           no-error.
++           if avail  TempTrnLineMT
++           then do:
++              create TempTrnLineMTs.
++              TempTrnLineMTs.DocName = TempTrnDocMT.DocName.
++           end.
++        end.
++        for each TempTrnLineMT:
++           find first TempMarkLineMT where
++                      TempMarkLineMT.PartIDTH = TempTrnLineMT.PartIDTH
++           no-error.
++           if avail  TempMarkLineMT
++           then do:   
++              create TempMarkLineMTs.
++              TempMarkLineMTs.PartIDTH  = TempTrnLineMT.PartIDTH.
++           end.
++        end.
++        hDset = CreateDsDocuments(true).
++     
++     end.
++     else do:
++       hDset = CreateDsDocuments(false).
+      end.
+       
+      ttPrint(type,
+-        dataset ds-doc:handle,
++        hDset,
+         encoding,
+         idir).
+-     empty temp-table TempTrnLineMTs .
+-/*     empty temp-table TempMarkLineMTs.*/
+-        /*
+-        WRITE-XML("longchar",SomeStr, true, encoding, ?, false, true ,false,true).
+-     else if type eq "json"
+-     then
+-        DATASET ds-doc:WRITE-json("longchar",SomeStr,TRUE,?,true,true,false).
+-     else
+-        SomeStr = getStatusXml(false,"“ип ответа не подерживаетс€ responseType должно быть xml или json") .
+-        */
++     finally:
++        delete object hDset no-error.
++        empty temp-table TempTrnLineMTs .
++        empty temp-table TempMarkLineMTs.
++     
++     end.
+   end.
++  
+   method public logical parseJson( idir as char ):
+     
+     define variable lResult    as logical   no-undo.
+@@ -3214,7 +3231,7 @@ end.
+     define variable vFilename  as character no-undo.
+     
+     
+-    
++    define variable hDset as handle no-undo.
+     myflagsDoc:unSetAllFlags().
+ 
+     iDbNum = GetDbNum().
+@@ -3222,9 +3239,10 @@ end.
+     empty temp-table TempTrnLineMT.
+     empty temp-table TempMarkLineMT.
+     vFilename = idir + "\MT_documentsSend.json".
++    hDset = CreateDsDocuments(true).
+     if SearchFile(vFilename) ne ? 
+     then do:
+-       dataset ds-doc:read-json ("file",SearchFile(vFilename),"EMPTY").
++       hDset:read-json ("file",SearchFile(vFilename),"EMPTY").
+     end.
+ 
+     
+@@ -3362,7 +3380,9 @@ end.
+ 
+     
+     return true.
+-    
++    finally:
++       delete object hDset no-error.
++    end.  
+   end.
+   
+    
+diff --git a/ibs/th/skt/ControlledClients/TSDds.i b/ibs/th/skt/ControlledClients/TSDds.i
+--- a/ibs/th/skt/ControlledClients/TSDds.i
++++ b/ibs/th/skt/ControlledClients/TSDds.i
+@@ -35,12 +35,12 @@
+      field Flags_ as integer serialize-name "Flags"
+   index num docname pos.
+   
+-/*  define temp-table TempMarkLineMTs no-undo serialize-name "MT_MarkLines"*/
+-/*     field PartIDTH as character serialize-hidden                        */
+-/*  index num PartIDTH .                                                   */
++  define temp-table TempMarkLineMTs no-undo serialize-name "MT_MarkLines"
++     field PartIDTH as character serialize-hidden
++  index num PartIDTH .
+      
+-/*  define temp-table TempMarkLineMT no-undo serialize-name "MT_MarkLine"*/
+-  define temp-table TempMarkLineMT no-undo serialize-name "MT_MarkLines"
++  define temp-table TempMarkLineMT no-undo serialize-name "MT_MarkLine"
++/*  define temp-table TempMarkLineMT no-undo serialize-name "MT_MarkLines"*/
+      field LineId as integer serialize-name "LineId"
+      field DocName as character serialize-hidden
+      field MarkCode as character  serialize-name "MarkCode"
+@@ -52,19 +52,6 @@
+      field UnitBox as character  serialize-name "UnitBox"
+   index mark DocName MarkCode.
+   
+-     
+-  define dataset ds-doc serialize-name "MT_documents"
+-      for TempTrnDocMT
+-    , TempTrnLineMTs
+-    , TempTrnLineMT
+-/*    , TempMarkLineMTs*/
+-    , TempMarkLineMT
+-    data-relation docLines     for TempTrnDocMT, TempTrnLineMTs    relation-fields (DocName, DocName) nested
+-    data-relation docLine      for TempTrnLineMTs, TempTrnLineMT     relation-fields (DocName, docname) nested 
+-/*    data-relation docLineMarks for TempTrnLineMT, TempMarkLineMTs    relation-fields (PartIDTH, PartIDTH) nested */
+-/*    data-relation docLineMark  for TempMarkLineMTs, TempMarkLineMT    relation-fields (PartIDTH, PartIDTH) nested*/
+-    data-relation docLineMark  for TempTrnLineMT, TempMarkLineMT    relation-fields (PartIDTH, PartIDTH) nested
+-  .
+   
+   define temp-table tt-user no-undo serialize-name "TH_users"
+      field user-id    as character serialize-name "userID"
+@@ -136,6 +123,50 @@
+      return hDset.
+   end.
+   
++  method public handle CreateDsDocuments(isNested as logical):
++     define variable hDset as handle no-undo.
++     create dataset hDset.
++     hDset:serialize-name = "MT_documents".
++     hDset:set-buffers(buffer TempTrnDocMT:handle,
++                       buffer TempTrnLineMT:handle,
++                       buffer TempMarkLineMT:handle).
++     
++     if isNested 
++     then do:
++        hDset:add-buffer(buffer TempTrnLineMTs:handle).
++        hDset:add-buffer(buffer TempMarkLineMTs:handle).
++        hDset:add-relation(buffer TempTrnDocMT:handle, 
++                           buffer TempTrnLineMTs:handle,
++                           "DocName,DocName",
++                           false,
++                           true).
++        hDset:add-relation(buffer TempTrnLineMTs:handle, 
++                           buffer TempTrnLineMT:handle,
++                           "DocName,DocName",
++                           false,
++                           true).
++        hDset:add-relation(buffer TempTrnLineMT:handle, 
++                           buffer TempMarkLineMTs:handle,
++                           "PartIDTH,PartIDTH",
++                           false,
++                           true).
++        hDset:add-relation(buffer TempMarkLineMTs:handle, 
++                           buffer TempMarkLineMT:handle,
++                           "PartIDTH,PartIDTH",
++                           false,
++                           true).
++        buffer TempTrnDocMT:handle:serialize-name = "MT_document".
++        buffer TempTrnLineMT:handle:serialize-name = "MT_line".
++        buffer TempMarkLineMT:handle:serialize-name = "MT_MarkLine".
++     end.
++     else do:
++        buffer TempTrnDocMT:handle:serialize-name = "MT_documents".
++        buffer TempTrnLineMT:handle:serialize-name = "MT_lines".
++        buffer TempMarkLineMT:handle:serialize-name = "MT_MarkLines".
++     end.
++     return hDset.
++  end.
++  
+   method public handle CreateDsGoodsAndBarcodes ():
+      define variable hDset as handle no-undo.
+      buffer TempBCode:handle:BUFFER-FIELD("gds-code"):serialize-hidden = yes .

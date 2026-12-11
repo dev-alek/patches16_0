@@ -1,0 +1,1052 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  31f4a717e97ddaf9c1b0ea42f3818347acdbc287
+refs #DEVBO-819 Автоматическое добавление экстентов в БД. ТН 16.0 #BTS-2723
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-819
+https://msk-exp-jira.expertek.local/browse/BTS-2723
+
+diff --git a/FixProc/addextbynews.p b/FixProc/addextbynews.p
+new file mode 100644
+--- /dev/null
++++ b/FixProc/addextbynews.p
+@@ -0,0 +1,140 @@
++block-level on error undo, throw.
++define input  parameter iParentpProc  as handle no-undo.
++define input  parameter iParentHandle as handle no-undo.
++define input  parameter iLogHandle    as handle no-undo.
++define input  parameter iParam        as character no-undo.
++
++define variable vss-revision    as character no-undo init "$Revision$":U .
++define variable vss-author      as character no-undo init "$Author$":U .
++define variable vss-date        as character no-undo init "$Date$":U .
++define variable vss-workfile    as character no-undo init "$Workfile$":U .
++define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-description as character no-undo init "Утилита создания задания на добавление экстента".
++{ cmp/vssrevis.i }
++
++{ cmp/str-glbl.i }
++{ ref/shd-attr.i }
++
++define variable mDbNum      as integer   no-undo .
++define variable mFromDbNum  as integer   no-undo .
++define variable mFileNum    as integer   no-undo .
++define variable mPerc       as integer   no-undo.
++define variable mAttr       as character no-undo.
++
++define buffer sys-ctrl      for ub.sys-ctrl.
++define buffer schedule      for ub.schedule. 
++define buffer schedule-attr for ub.schedule-attr. 
++define buffer ext-file-par  for ext-file-par.
++
++&scop task "add-extent"
++
++find sys-ctrl no-lock.
++
++assign
++   mDbNum     = integer(entry(1, iParam, {&delim-par}))
++   mFromDbNum = integer(entry(2, iParam, {&delim-par}))
++   mFileNum   = integer(entry(3, iParam, {&delim-par}))
++no-error.
++if error-status:error then do:
++  return error substitute("Ошибка передачи входных параметров в процедуру &1&2&3&2"
++                       , (this-procedure:file-name)
++                       , {&new-line}
++                       , error-status:get-message(1)).
++end.
++
++for each ext-file-par where
++         ext-file-par.db-num      = mDbNum
++     and ext-file-par.from-db-num = mFromDbNum
++     and ext-file-par.file-num    = mFileNum
++    no-lock:
++  if ext-file-par.param-type = "I" then do:
++    if ext-file-par.param-num = 1 then
++      mPerc = int(ext-file-par.param-int-value).
++  end.
++end.
++if mPerc = 0 then
++  mPerc = 90.
++
++for each schedule no-lock where
++         schedule.cre-db-num = sys-ctrl.db-num
++     and schedule.task-type  = {&btpr-type-autofree}
++  ,first schedule-attr no-lock where
++         schedule-attr.cre-db-num = schedule.cre-db-num
++     and schedule-attr.task-type  = schedule.task-type
++     and schedule-attr.task-num   = schedule.task-num
++     and schedule-attr.attr-code  =
++         substitute("schd-free-id&1&2",{&delim-par}, {&task})
++:   
++  return substitute("&1 OK: Уже есть произвольное задание для добавления экстента.&2"
++                       , (this-procedure:file-name)
++                       , {&new-line}).
++end.
++
++run schedule-attr-fill-free-props in this-procedure .
++
++do transaction
++on error undo, leave:
++  for first temp-schedule-free no-lock where
++            temp-schedule-free.free-id = {&task}:
++    create schedule.   
++    assign
++      schedule.cre-db-num      = sys-ctrl.db-num
++      schedule.task-type       = {&btpr-type-autofree}
++      schedule.task-num        = next-value(s-task-num)
++      schedule.activ           = yes
++      schedule.task-year       = "*"
++      schedule.task-month      = "*"
++      schedule.task-day        = "*"
++      schedule.task-weekday    = "*"
++      schedule.task-hour       = "0"
++      schedule.task-minute     = "40"
++      schedule.task-second     = "0"
++      schedule.db-num-char     = string(sys-ctrl.db-num)
++    no-error .
++    if error-status:error then
++    do:
++      return error substitute("Ошибка при создании задания на добавление экстента&1&2&3&2"
++                           , (this-procedure:file-name)
++                           , {&new-line}
++                           , error-status:get-message(1)).
++    end.
++    
++    run schedule-attr-get-free-props in this-procedure (
++       input {&task}
++      ,output mAttr
++    ).
++    run schedule-attr-write in this-procedure (
++       input schedule.cre-db-num
++      ,input schedule.task-type
++      ,input schedule.task-num
++      ,input substitute("schd-free-id&1add-extent",{&delim-par})
++      ,input mAttr
++    ) no-error.
++    if error-status:error then
++    do:
++      return error substitute("Ошибка при создании атрибута задания на добавление экстента &1&2&3&2"
++                           , (this-procedure:file-name)
++                           , {&new-line}
++                           , error-status:get-message(1)).
++    end.
++    run schedule-attr-write in this-procedure (
++       input schedule.cre-db-num
++      ,input schedule.task-type
++      ,input schedule.task-num
++      ,input "schedule-param-list"
++      ,input string(mPerc)
++    ) no-error.
++    if error-status:error then
++    do:
++      return error substitute("Ошибка при создании атрибута задания на добавление экстента &1&2&3&2"
++                           , (this-procedure:file-name)
++                           , {&new-line}
++                           , error-status:get-message(1)).
++    end.
++  end.
++end.
++
++return substitute("&1 OK: Создано произвольное задание на добавление экстента.&2"
++                 , (this-procedure:file-name)
++                 , {&new-line}).
++  
+diff --git a/adm/ipckwork.w b/adm/ipckwork.w
+--- a/adm/ipckwork.w
++++ b/adm/ipckwork.w
+@@ -510,7 +510,7 @@ ON CHOOSE OF b-params IN FRAME Dialog-Frame /* Пар-тры */
+ DO:
+   IF NOT AVAILABLE X_ext-file THEN RETURN NO-APPLY.
+   IF not (entry(1, X_ext-file.STATUS_, {&delim-par}) = {&save-disk-and-run}
+-  or      entry(1, X_ext-file.STATUS_, {&delim-par}) <> {&save-db-and-run}
++  or      entry(1, X_ext-file.STATUS_, {&delim-par}) = {&save-db-and-run}
+   or X_ext-file.file-type begins ({&table_cash-desk} + {&delim-key} ))
+   THEN DO:
+      MESSAGE
+diff --git a/cmp/shd-free.d b/cmp/shd-free.d
+--- a/cmp/shd-free.d
++++ b/cmp/shd-free.d
+@@ -23,3 +23,4 @@
+ "rvs-auto" "Автоматическое создание сверок" "str/rvs-auto.p" "" "" yes yes no no "" "XcLllaicGMlXKfIp" no
+ "uclcdcpc" "Расчет скидки или категории понакопительному алгоритму ДК" "utl/dcpcuq1.p" "utl/uclcdcpc.w" "" yes no no no "" "imjAjraLaQPjifib" no
+ "rep-lmchz" "Выгрузка статуса ЛМ ЧЗ в XML" "bge/rep-lmchz.p" "bge/rep-lmchz-par.w" "" yes yes no no "" "INlwOAbaoKclgacl" no
++"add-extent" "Добавление экстента в БД" "utl/addextent.p" "utl/addextent-par.w" "" yes yes no no "" "dnflbdkfjplodhfi" no
+diff --git a/nws/bin-i.p b/nws/bin-i.p
+--- a/nws/bin-i.p
++++ b/nws/bin-i.p
+@@ -536,6 +536,7 @@ on endkey undo main-block, return error 
+                                                             )
+                        else return-value.
+ 
++      run write-to-log in p-log-handle (v-res-message).
+     end.
+     find first buf_ext-file-par where
+               buf_ext-file-par.db-num = buf_Ext-file.db-num
+diff --git a/utl/addextent-par.w b/utl/addextent-par.w
+new file mode 100644
+--- /dev/null
++++ b/utl/addextent-par.w
+@@ -0,0 +1,504 @@
++&ANALYZE-SUSPEND _VERSION-NUMBER UIB_v8r12 GUI
++&ANALYZE-RESUME
++/* Connected Databases 
++          ub               PROGRESS
++*/
++&Scoped-define WINDOW-NAME CURRENT-WINDOW
++&Scoped-define FRAME-NAME Dialog-Frame
++
++
++/* Temp-Table and Buffer definitions                                    */
++DEFINE TEMP-TABLE temp-obj NO-UNDO LIKE inkas
++       field fact-order as decimal
++       field c-inkas-code like ub.c-inkas.inkas-code
++       field chip-num like ub.c-inkas.chip-num.
++DEFINE TEMP-TABLE tt0-rp-by-call NO-UNDO LIKE rp-by-call.
++DEFINE TEMP-TABLE tt0-rule-by-call NO-UNDO LIKE rule-by-call.
++DEFINE TEMP-TABLE tt0-rule-call-param NO-UNDO LIKE rule-call-param.
++DEFINE BUFFER X_dis-card-type FOR dis-card-type.
++DEFINE BUFFER X_rp-by-call FOR rp-by-call.
++DEFINE BUFFER X_rule FOR rule.
++DEFINE BUFFER X_rule-by-call FOR rule-by-call.
++DEFINE BUFFER X_rule-by-profile FOR rule-by-profile.
++DEFINE BUFFER X_rule-profile FOR rule-profile.
++
++
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
++/*
++
++$Revision$
++$Author$
++$Date$
++$Workfile$
++$Archive$
++
++Параметры для добавления экстента в БД
++
++Автор: Ростовцев Александр Михайлович
++Дата создания: 03/12/2026
++Author: Rostovtsev Aleksandr
++Creation date: 03/12/2026
++
++*/
++
++/* ***************************  Definitions  ************************** */
++
++/* Parameters Definitions ---                                           */
++define input parameter parparentproc as widget-handle no-undo .
++define input parameter p-curr-host-code like ub.sysconf.host-code no-undo .
++define input parameter p-curr-obj-type  like ub.clients.obj-type no-undo .
++define input parameter p-curr-obj-code  like ub.clients.obj-code no-undo .
++define input PARAMETER p-mode           AS CHARACTER NO-UNDO.
++/*вызывается для задания параметров или перед непосредственнно выполнением*/
++/*может быть 'shd' или 'run' */
++define input parameter p-cre-db-num     as integer      no-undo .
++define input parameter p-task-type      as character    no-undo.
++define input parameter p-task-num       as integer      no-undo.
++
++/*при p-mode = 'run'*/
++define input parameter p-action         as character    no-undo.
++/**/
++define output parameter p-cancel        as logical      no-undo.
++define output parameter p-params        as character    no-undo.
++
++
++/* Local Variable Definitions ---                                       */
++define variable vss-revision    as character no-undo init "$Revision$":U .
++define variable vss-author      as character no-undo init "$Author$":U .
++define variable vss-date        as character no-undo init "$Date$":U .
++define variable vss-workfile    as character no-undo init "$Workfile$":U .
++define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-description as character no-undo init "Параметры выгрузки статуса ЛМ ЧЗ".
++{ cmp/vssrevis.i }
++{ gbl/waitfram.i }
++{ cmp/trg-def.i  }
++{ cmp/library.i  }
++{ cmp/showinf.i  }
++{ ref/shd-attr.i }
++{ gbl/cur-time.i }
++{ cmp/ini-lib.i  }
++{ gbl/getcntxt.i def }
++{ gbl/key-rec.i }
++{ rul/calldscr.i }
++DEFINE VARIABLE v-dir-save AS CHARACTER NO-UNDO.
++DEFINE VARIABLE l-dircrt AS LOGICAL NO-UNDO.
++
++DEFINE VARIABLE v-rid-list          AS CHARACTER NO-UNDO.
++define variable v-rid               as recid     no-undo .
++DEFINE VARIABLE v-ok                AS logical   NO-UNDO.
++define variable v-esys-id           as integer   no-undo .
++
++define variable ref-list as character no-undo.
++define variable ref-rec as recid no-undo.
++define buffer buf_clients for ub.clients.
++
++DEFINE VARIABLE glog AS LOGICAL NO-UNDO.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&ANALYZE-SUSPEND _UIB-PREPROCESSOR-BLOCK 
++
++/* ********************  Preprocessor Definitions  ******************** */
++
++&Scoped-define PROCEDURE-TYPE DIALOG-BOX
++&Scoped-define DB-AWARE no
++
++/* Name of designated FRAME-NAME and/or first browse and/or first query */
++&Scoped-define FRAME-NAME Dialog-Frame
++
++/* Internal Tables (found by Frame, Query & Browse Queries)             */
++&Scoped-define INTERNAL-TABLES X_rule-profile rule X_dis-card-type
++
++/* Definitions for DIALOG-BOX Dialog-Frame                              */
++&Scoped-define QUERY-STRING-Dialog-Frame FOR EACH X_rule-profile SHARE-LOCK, ~
++      EACH rule WHERE TRUE /* Join to X_rule-profile incomplete */ SHARE-LOCK, ~
++      EACH X_dis-card-type WHERE TRUE /* Join to X_rule-profile incomplete */ SHARE-LOCK
++&Scoped-define OPEN-QUERY-Dialog-Frame OPEN QUERY Dialog-Frame FOR EACH X_rule-profile SHARE-LOCK, ~
++      EACH rule WHERE TRUE /* Join to X_rule-profile incomplete */ SHARE-LOCK, ~
++      EACH X_dis-card-type WHERE TRUE /* Join to X_rule-profile incomplete */ SHARE-LOCK.
++&Scoped-define TABLES-IN-QUERY-Dialog-Frame X_rule-profile rule ~
++X_dis-card-type
++&Scoped-define FIRST-TABLE-IN-QUERY-Dialog-Frame X_rule-profile
++&Scoped-define SECOND-TABLE-IN-QUERY-Dialog-Frame rule
++&Scoped-define THIRD-TABLE-IN-QUERY-Dialog-Frame X_dis-card-type
++
++
++/* Standard List Definitions                                            */
++&Scoped-Define ENABLED-OBJECTS b-save b-quit f-perc 
++&Scoped-Define DISPLAYED-OBJECTS f-perc 
++
++/* Custom List Definitions                                              */
++/* List-1,List-2,List-3,List-4,List-5,List-6                            */
++
++/* _UIB-PREPROCESSOR-BLOCK-END */
++&ANALYZE-RESUME
++
++
++
++/* ***********************  Control Definitions  ********************** */
++
++/* Define a dialog box                                                  */
++
++/* Definitions of the field level widgets                               */
++DEFINE BUTTON b-quit AUTO-END-KEY 
++     LABEL "&Отмена" 
++     SIZE 12 BY 1
++     BGCOLOR 8 .
++
++DEFINE BUTTON b-save 
++     LABEL "Сохранить" 
++     SIZE 12 BY 1
++     BGCOLOR 8 .
++
++DEFINE VARIABLE f-perc AS INTEGER FORMAT ">>9":U INITIAL 0 
++     LABEL "Заполненность последнего экстента" 
++     VIEW-AS FILL-IN 
++     SIZE 7 BY 1 TOOLTIP "Введите заполненность последнего экстента в процентах"
++     BGCOLOR 8 FGCOLOR 4  NO-UNDO.
++
++/* Query definitions                                                    */
++&ANALYZE-SUSPEND
++DEFINE QUERY Dialog-Frame FOR 
++      X_rule-profile, 
++      rule, 
++      X_dis-card-type SCROLLING.
++&ANALYZE-RESUME
++
++/* ************************  Frame Definitions  *********************** */
++
++DEFINE FRAME Dialog-Frame
++     b-save AT ROW 1 COL 2
++     b-quit AT ROW 1 COL 14
++     f-perc AT ROW 2.43 COL 3
++     "%" VIEW-AS TEXT
++          SIZE 8 BY .62 AT ROW 2.67 COL 50 WIDGET-ID 2
++     SPACE(1.19) SKIP(1.22)
++    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
++         SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
++         TITLE "Параметры добавления экстента в БД"
++         DEFAULT-BUTTON b-save CANCEL-BUTTON b-quit.
++
++
++/* *********************** Procedure Settings ************************ */
++
++&ANALYZE-SUSPEND _PROCEDURE-SETTINGS
++/* Settings for THIS-PROCEDURE
++   Type: DIALOG-BOX
++   Allow: Basic,Browse,DB-Fields,Query
++   Temp-Tables and Buffers:
++      TABLE: temp-obj T "?" NO-UNDO ub inkas
++      ADDITIONAL-FIELDS:
++          field fact-order as decimal
++          field c-inkas-code like ub.c-inkas.inkas-code
++          field chip-num like ub.c-inkas.chip-num
++      END-FIELDS.
++      TABLE: tt0-rp-by-call T "?" NO-UNDO ub rp-by-call
++      TABLE: tt0-rule-by-call T "?" NO-UNDO ub rule-by-call
++      TABLE: tt0-rule-call-param T "?" NO-UNDO ub rule-call-param
++      TABLE: X_dis-card-type B "?" ? ub dis-card-type
++      TABLE: X_rp-by-call B "?" ? ub rp-by-call
++      TABLE: X_rule B "?" ? ub rule
++      TABLE: X_rule-by-call B "?" ? ub rule-by-call
++      TABLE: X_rule-by-profile B "?" ? ub rule-by-profile
++      TABLE: X_rule-profile B "?" ? ub rule-profile
++   END-TABLES.
++ */
++&ANALYZE-RESUME _END-PROCEDURE-SETTINGS
++
++
++
++/* ***********  Runtime Attributes and AppBuilder Settings  *********** */
++
++&ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
++/* SETTINGS FOR DIALOG-BOX Dialog-Frame
++   FRAME-NAME                                                           */
++ASSIGN 
++       FRAME Dialog-Frame:SCROLLABLE       = FALSE
++       FRAME Dialog-Frame:HIDDEN           = TRUE.
++
++/* SETTINGS FOR FILL-IN f-perc IN FRAME Dialog-Frame
++   ALIGN-L                                                              */
++/* _RUN-TIME-ATTRIBUTES-END */
++&ANALYZE-RESUME
++
++
++/* Setting information for Queries and Browse Widgets fields            */
++
++&ANALYZE-SUSPEND _QUERY-BLOCK DIALOG-BOX Dialog-Frame
++/* Query rebuild information for DIALOG-BOX Dialog-Frame
++     _TblList          = "Temp-Tables.X_rule-profile,ub.rule WHERE Temp-Tables.X_rule-profile ...,Temp-Tables.X_dis-card-type WHERE Temp-Tables.X_rule-profile ..."
++     _Options          = "SHARE-LOCK"
++     _Query            is OPENED
++*/  /* DIALOG-BOX Dialog-Frame */
++&ANALYZE-RESUME
++
++ 
++
++
++
++/* ************************  Control Triggers  ************************ */
++
++&Scoped-define SELF-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL Dialog-Frame Dialog-Frame
++ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Параметры добавления экстента в БД */
++DO:
++  APPLY "END-ERROR":U TO SELF.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-quit
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-quit Dialog-Frame
++ON CHOOSE OF b-quit IN FRAME Dialog-Frame /* Отмена */
++DO:
++      assign
++        p-cancel = yes
++    .
++
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-save
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-save Dialog-Frame
++ON CHOOSE OF b-save IN FRAME Dialog-Frame /* Сохранить */
++DO:
++  ASSIGN
++    f-perc
++  .
++  RUN proc-save IN THIS-PROCEDURE NO-ERROR.
++  IF ERROR-STATUS:ERROR THEN RETURN NO-APPLY.
++  APPLY "GO" TO FRAME {&FRAME-NAME}.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&UNDEFINE SELF-NAME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame 
++
++
++/* ***************************  Main Block  *************************** */
++
++/* Parent the dialog-box to the ACTIVE-WINDOW, if there is no parent.   */
++IF VALID-HANDLE(ACTIVE-WINDOW) AND FRAME {&FRAME-NAME}:PARENT eq ?
++THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
++
++{ gbl/getcntxt.i get }
++
++/* Now enable the interface and wait for the exit condition.            */
++/* (NOTE: handle ERROR and END-KEY so cleanup code will always fire.    */
++MAIN-BLOCK:
++DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
++   ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
++  if p-mode = 'shd':U then do:
++    assign
++    frame {&frame-name} :title = frame {&frame-name} :title +
++                      substitute(". &1: Задача номер &2"
++                      , p-task-type
++                      , p-task-num )
++    .
++  end.
++  run init-param-values in this-procedure  no-error .
++  if error-status :error then undo, return error .
++/*  RUN init-fields in this-procedure no-error.     */
++/*  if error-status :error then undo, return error .*/
++  RUN enable_UI.
++  WAIT-FOR GO OF FRAME {&FRAME-NAME}.
++END.
++RUN disable_UI.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* **********************  Internal Procedures  *********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE attach-attr-to-schedule-line Dialog-Frame 
++PROCEDURE attach-attr-to-schedule-line :
++/*------------------------------------------------------------------------------
++  Purpose:     
++  Parameters:  <none>
++  Notes:       
++------------------------------------------------------------------------------*/
++DEFINE INPUT PARAMETER p-param-list AS CHARACTER NO-UNDO.
++  define buffer buf_schedule      for schedule.
++  define buffer buf_schedule-attr for schedule-attr.
++  define buffer lock-batchprocess for ub.batchprocess.
++
++  /*данная конкретная задача может быть ТОЛЬКО ОДНА в одной БД - отследим*/
++  /*заблокируем*/
++  run gbl/lock-prc.p
++    (input {&lock-prc-schd-free}
++    ,input 'add-extent':U
++    ,input 0
++    ,input 0
++    ,input '':U
++    ,input ""
++    ,input ""
++    ,input (
++    "Добавление экстента в БД"
++    )
++    ,input yes
++    ,buffer lock-batchprocess
++    ) no-error .
++
++  FIND FIRST buf_schedule-attr NO-LOCK WHERE
++    buf_schedule-attr.task-type   = p-task-type
++    and buf_schedule-attr.cre-db-num = INTEGER(p-cre-db-num)
++    and buf_schedule-attr.attr-code = ({&attr-schd-free-id} + {&delim-par} + 'add-extent') NO-ERROR.
++  IF AVAILABLE  buf_schedule-attr
++    AND buf_schedule-attr.task-num <> p-task-num
++    AND buf_schedule-attr.task-num <> - 1
++    and p-task-num <> - 1
++    THEN 
++  DO:
++    MESSAGE
++      substitute("Уже есть расписание добавления экстента в БД &1&2" +
++      "номер расписания &3"
++      ,buf_schedule-attr.cre-db-num
++      ,{&NEW-LINE}
++      ,buf_schedule-attr.task-num)
++      VIEW-AS ALERT-BOX ERROR.
++    UNDO, RETURN ERROR.
++  END.
++  find first buf_schedule no-lock
++    where buf_schedule.task-type   = p-task-type
++    and buf_schedule.cre-db-num  = INTEGER(p-cre-db-num)
++    and buf_schedule.task-num    = p-task-num
++    no-error.
++  if not available buf_schedule
++    and (  p-task-type   <> {&btpr-type-autofree}
++    or p-task-num    <> -1 )
++    then 
++  do:
++    message
++      vss-workfile vss-revision vss-description
++      skip 
++      "Не найдена строка расписания."
++      skip return-value
++      skip trim(error-status :get-message(1))
++      trim(error-status :get-message(2))
++      trim(error-status :get-message(3))
++      view-as alert-box error.
++    undo, return error .
++  end.
++/*message p-task-type "task" p-task-num "db" p-db-num-char view-as alert-box.*/
++  run schedule-attr-write in this-procedure (
++    input INTEGER(p-cre-db-num)
++    , input p-task-type
++    , input p-task-num
++    , input {&attr-schedule-param-list-h}
++    , input p-param-list
++    ).
++
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
++PROCEDURE disable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     DISABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we clean-up the user-interface by deleting
++               dynamic widgets we have created and/or hide 
++               frames.  This procedure is usually called when
++               we are ready to "clean-up" after running.
++------------------------------------------------------------------------------*/
++  /* Hide all frames. */
++  HIDE FRAME Dialog-Frame.
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE enable_UI Dialog-Frame  _DEFAULT-ENABLE
++PROCEDURE enable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     ENABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we display/view/enable the widgets in the
++               user-interface.  In addition, OPEN all queries
++               associated with each FRAME and BROWSE.
++               These statements here are based on the "Other 
++               Settings" section of the widget Property Sheets.
++------------------------------------------------------------------------------*/
++
++  {&OPEN-QUERY-Dialog-Frame}
++  GET FIRST Dialog-Frame.
++  DISPLAY f-perc 
++      WITH FRAME Dialog-Frame.
++  ENABLE b-save b-quit f-perc 
++      WITH FRAME Dialog-Frame.
++  VIEW FRAME Dialog-Frame.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE init-param-values Dialog-Frame 
++PROCEDURE init-param-values :
++do
++on error undo, return error
++:
++define variable v-param-list    as character     no-undo.
++define variable v-param-type    as character     no-undo.
++  
++  /* Прочитаем атрибуты */
++  run schedule-attr-value in this-procedure (
++        input p-cre-db-num  
++      , input p-task-type
++      , input p-task-num 
++      , input {&attr-schedule-param-list-h}
++      ,output v-param-list
++      ,output v-param-type
++  ).
++ 
++          
++  if v-param-list <> ""  then 
++  do:
++       f-perc  = int(v-param-list) no-error.
++  end.  
++END. /*do*/
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE proc-save Dialog-Frame 
++PROCEDURE proc-save :
++DEFINE VARIABLE v-param-list AS CHARACTER NO-UNDO.
++
++  v-param-list = string(f-perc).
++
++  run attach-attr-to-schedule-line in this-procedure ( INPUT v-param-list ).
++
++  run schedule-attr-write in this-procedure (input p-cre-db-num, 
++                                             input p-task-type,
++                                             input p-task-num,
++                                             input {&attr-schedule-obj-list-h},
++                                             input "").
++ 
++  
++
++  message "Параметры сохранены!" view-as alert-box information.
++
++
++
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+diff --git a/utl/addextent.p b/utl/addextent.p
+new file mode 100644
+--- /dev/null
++++ b/utl/addextent.p
+@@ -0,0 +1,354 @@
++block-level on error undo, throw.
++/*
++
++$Revision$
++$Author$
++$Date$
++$Workfile$
++$Archive$
++
++Процедура добавления extent в БД
++
++Автор: Ростовцев Александр
++Дата создания: 25/11/2026
++Author: Aleksandr Rostovtsev
++Creation date: 25/11/2026
++
++
++*/
++define input parameter parparentproc    as WIDGET-HANDLE no-undo .
++define input parameter p-parent-handle  as WIDGET-HANDLE no-undo .
++define input parameter p-log-handle     as HANDLE        no-undo .
++define input parameter p-cre-db-num     as INTEGER       no-undo .
++define input parameter p-task-type      as CHARACTER     no-undo .
++define input parameter p-task-num       as INTEGER       no-undo .
++define input parameter p-db-num         as INTEGER       no-undo .
++
++define variable vss-revision    as char no-undo init "$Revision$":U .
++define variable vss-author      as char no-undo init "$Author$":U .
++define variable vss-date        as char no-undo init "$Date$":U .
++define variable vss-workfile    as char no-undo init "$Workfile$":U .
++define variable vss-archive     as char no-undo init "$Archive$":U .
++define variable vss-description as char no-undo init "Процедура добавления extent в БД".
++
++{ cmp/trg-def.i }
++{ cmp/library.i }
++{ gbl/key-rec.i }
++{ ref/shd-attr.i }
++
++define temp-table tt-st 
++  field areaName        as character
++  field areaNum         as character
++  index areaName areaName
++.
++
++define variable mPathDLC   as character no-undo.
++define variable mPathDB    as character no-undo.
++define variable mPathLog   as character no-undo.
++define variable mPathStat  as character no-undo.
++define variable mFileLog   as character no-undo.
++define variable mFileLog2  as character no-undo.
++define variable mFileStat  as character no-undo.
++define variable mBusySize  as decimal   no-undo.
++define variable mBusyPerc  as integer   no-undo.
++define variable mLastExt   as integer   no-undo.
++define variable mFirstBusy as logical   no-undo init true.
++define variable mAddExtent as logical   no-undo init false.
++define variable mFileAdd   as character no-undo.
++define variable mFileBat   as character no-undo.
++define variable mNewExt    as character no-undo.
++define variable mNamePC    as character no-undo.
++define variable mDbNum     as character no-undo.
++define variable mAreaSize  as decimal   no-undo.
++define variable mParamList as character no-undo.
++define variable mParamType as character no-undo.
++define variable mParamDB   as character no-undo.
++define variable mParamH    as character no-undo.
++define variable mCount     as integer   no-undo.
++
++define buffer buf_AreaExtent for ub._AreaExtent.
++define buffer sys-ctrl       for ub.sys-ctrl.
++
++define stream prt.
++define stream prtstat.
++define stream st.
++define stream ext.
++
++&scop slesh "~\"
++&scop outprt  put stream prt unformatted
++&scop outstat put stream prtstat unformatted
++&scop comma ";"
++&scop prtbegin substitute("&1-&2",string(today,"99.99.9999"),string(time,"HH:MM:SS")) {&comma} mNamePC {&comma} mDbNum {&comma}
++&scop prtfile  "log_ext_add.log"
++&scop prtfile2 "log_ext_add.log_2"
++&scop statfile "status_ext_add.log"
++
++get-key-value section "startup"  key "dlc"    value mPathDLC .
++get-key-value section "REP-SETS" key "logdir" value mPathLog .
++get-key-value section "news" key "nws-exch-dir" value mPathStat .
++if mPathLog = "" then
++  mPathLog = session:temp-directory. 
++
++/*run gbl/inidebug.p.*/
++mPathStat = substitute("&2&1&3-000",{&slesh},mPathStat,
++            if length(string(p-cre-db-num)) <= 3 
++              then string(p-cre-db-num,"999") 
++              else string(p-cre-db-num,"99999")). 
++os-create-dir value(mPathStat).
++mFileStat = substitute("&2&1&3",{&slesh},mPathStat,{&statfile}).
++mFileLog  = mPathLog + {&slesh} + {&prtfile}.
++mFileLog2 = mPathLog + {&slesh} + {&prtfile2}.
++if search(mFileLog2) <> ? then
++  os-delete value(mFileLog2).
++if search(mFileLog) <> ? then
++   os-rename value(mFileLog) value(mFileLog2).
++output stream prt to value(mFileLog).
++
++mParamDB = dbparam("ub").
++do mCount = 1 to num-entries(mParamDB):
++  mParamH = entry(mCount, mParamDB).
++  if mParamH begins "-H" and
++     entry(2,mParamH," ") <> "localhost" and
++     entry(2,mParamH," ") <> "127.0.0.1"
++  then do:
++    {&outprt}
++      "Добавление экстента возможно только на локальной БД;"
++      skip.
++    .
++    return.
++  end.  
++end.    
++
++output stream prtstat to value(mFileStat).
++
++run schedule-attr-value in this-procedure (
++      input  p-cre-db-num
++    , input  p-task-type
++    , input  p-task-num
++    , input  {&attr-schedule-param-list-h}
++    , output mParamList
++    , output mParamType
++).
++if mParamList = "":U then
++do:
++  mBusyPerc = 90.
++  {&outprt}
++    substitute("Параметр заполненности последнего экстента не задан: по умолчанию &1", mBusyPerc) 
++    skip
++  .
++end.
++else
++  mBusyPerc = int(mParamList).
++
++find first sys-ctrl no-lock no-error.
++mDbNum  = if avail sys-ctrl 
++          then string(sys-ctrl.db-num)
++          else "not_defined".
++mNamePC = if OS-GETENV("COMPUTERNAME") <> "" 
++          then OS-GETENV("COMPUTERNAME") 
++          else "not_defined".  
++
++
++for each _AreaStatus no-lock where
++         _AreaStatus._AreaStatus-Areanum > 6
++  ,first _Area no-lock where
++         _Area._Area-Num = _AreaStatus._AreaStatus-AreaNum
++:
++  mAreaSize = 0.
++  mLastExt  = 0.
++  AREA:
++  for each _AreaExtent no-lock where 
++           _AreaExtent._Area-Recid = recid(_Area)
++    ,first _FileList no-lock where
++            entry(num-entries(_FileList._FileList-Name, {&slesh}),
++                             _FileList._FileList-Name, {&slesh})
++              = entry(num-entries(_AreaExtent._Extent-Path, {&slesh}),
++                                  _AreaExtent._Extent-Path, {&slesh})
++  :
++/*if _Area._Area-Num = 23 then run gbl/inidebug.p.*/
++    if _Filelist._FileList-name = _AreaStatus._AreaStatus-Lastextent then
++    do:
++      mLastExt = _AreaExtent._Extent-number.   
++      if _AreaExtent._Extent-type < 32 then
++        mBusySize = dec(_FileList._FileList-Size) * 100 / (2 * 1024 * 1024).
++      else if _AreaExtent._Extent-type > 32 then
++        mBusySize = ( (DEC(_AreaStatus._AreaStatus-Hiwater) * dec(_Area._Area-blocksize) - mAreaSize ) / 
++                      dec(_FileList._FileList-Size * 1024) ) * 100.
++    end.
++    else do:
++      if mLastExt <> 0 and _AreaExtent._Extent-number > mLastExt then
++        mBusySize = 0.
++      else
++        mBusySize = dec(_FileList._FileList-Size) * 100 / (2 * 1024 * 1024).
++      mAreaSize = mAreaSize +  dec(_FileList._FileList-Size * 1024).  
++    end.
++    if mBusySize < 0 then
++      mBusySize = 0.
++    
++    {&outprt}
++      {&prtbegin}
++      _FileList._FileList-Name {&comma}
++      left-trim(right-trim(right-trim(string(mBusySize,">>9.99"),"0"),".")," ") "%" {&comma}
++      if _AreaExtent._Extent-type < 32 then "variable" else "fixed" {&comma}
++    .
++    if _FileList._FileList-name = _AreaStatus._AreaStatus-Lastextent and 
++        mBusySize >= mBusyPerc then
++    do:
++      mPathDB  = substring(
++        _FileList._FileList-Name, 1, r-index(_FileList._FileList-Name,{&slesh}) - 1
++      ).
++      if mFirstBusy then
++      do:
++        run getStrct in this-procedure no-error.
++        if error-status:error then
++        do:
++          message return-value view-as alert-box. 
++          return error return-value.
++        end. 
++        mFirstBusy = false.  
++      end.
++      if can-find(first buf_AreaExtent where
++        buf_AreaExtent._Area-number = _AreaExtent._Area-number and
++        buf_AreaExtent._Extent-number > _AreaExtent._Extent-number
++      ) then  /* extent уже создан */ 
++      do:
++        {&outprt}
++          "not_required" skip
++        .
++        next AREA.
++      end.
++
++      {&outprt}
++        "required" skip
++      .
++
++      for first tt-st no-lock where
++                tt-st.areaName = _Areastatus._AreaStatus-Areaname
++      :
++        mNewExt  = substring(_FileList._FileList-Name, 1, r-index(_FileList._FileList-Name, "d")) 
++                 + string(_AreaExtent._Extent-number + 1).
++        mFileAdd = mPathDB + {&slesh} + "ubadd.txt".
++        output stream ext to value(mFileAdd).
++        put stream ext unformatted
++          "d ~"" tt-st.areaName "~":"
++          tt-st.areaNum " "
++          mNewExt skip
++        .
++        output stream ext close.
++        output stream ext to addext.bat.
++        put stream ext unformatted
++          "cd " mPathDB skip
++          mPathDLC "\bin\prostrct.bat addonline ub ubadd.txt" skip
++          "exit" skip
++        .
++        output stream ext close.
++        os-command silent addext.bat.
++        {&outprt}
++          {&prtbegin}
++          mNewExt {&comma}
++          
++        .
++        mAddExtent = true.
++        if search(mNewExt) <> ? then
++        do:
++          os-command silent st.bat.
++          {&outprt}
++            "OK" skip
++          .
++          {&outstat}
++            {&prtbegin}
++            _FileList._FileList-Name {&comma}
++            "OK" skip
++          .
++        end.              
++        else do:
++          {&outprt}
++            "NOT_OK" skip
++          .
++          {&outstat}
++            {&prtbegin}
++            _FileList._FileList-Name {&comma}
++            "NOT_OK" skip
++          .
++        end.
++      end.
++    end.
++    else
++      {&outprt}
++        "not_required" skip
++      .
++    
++  end.
++end.
++
++finally:
++  output stream prt close.
++  if not mAddExtent then
++  do:
++    {&outstat}
++      {&prtbegin}
++        "not_required" {&comma}
++        "not_required" skip
++    .
++  end.
++  output stream prtstat close.
++  
++  os-delete value(mFileAdd).
++  os-delete addext.bat.
++  os-delete st.bat.
++end finally.
++
++procedure GetStrct:
++  
++  define variable vFileST    as character no-undo.
++  define variable vReadStr   as character no-undo.
++  define variable vArea      as character no-undo.
++  define variable vPos1      as integer   no-undo.
++  define variable vPos2      as integer   no-undo.
++  
++  output stream st to st.bat.
++  put stream st unformatted
++    "cd " mPathDB skip
++    mPathDLC "\bin\prostrct.bat list ub" skip
++    "exit" skip
++  .
++  output stream st close.
++  
++  os-command silent st.bat.
++  
++  vFileST = mPathDB + {&slesh} + "ub.st".
++  if search(vFileST) <> ? then
++  do:
++    input stream st from value(vFileST).
++    repeat:
++      import stream st unformatted vReadStr no-error.
++      if error-status:error then
++        return error vReadStr + "~n" + error-status:get-message(1). 
++      vReadStr = replace(vReadStr,'"','').
++      if vReadStr begins "d" then
++      do:
++        assign
++          vPos1 = index(vReadStr, ":")  
++          vArea = substring(vReadStr, 3, vPos1 - 3) 
++        no-error.
++        .
++        if error-status:error then
++          return error vReadStr + "~n" + error-status:get-message(1). 
++        if not can-find(first tt-st where tt-st.areaName = vArea) then
++        do:
++          create tt-st.
++          assign
++            tt-st.areaName = vArea
++            vPos2 = index(vReadStr, " ", vPos1)
++            tt-st.areaNum  = substring( vReadStr, vPos1 + 1, vPos2 - vPos1)
++          no-error.
++          if error-status:error then
++            return error vReadStr + "~n" + error-status:get-message(1). 
++        end.
++      end.
++    end.
++    input stream st close.
++  end.
++  else 
++    return error "Файл " + vFileST + " не найден.".
++end procedure.

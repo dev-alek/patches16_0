@@ -1,0 +1,20 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  96b5f1bad2f50cd33b54a4566acafe49eb81a17b
+refs #DEVBO-742 Доработка УПД по возвратам #ZI-142
+Изменение номера партии при редактировании партии закрыто на изменение.
+https://msk-exp-jira.expertek.local/browse/DEVBO-742
+https://msk-exp-jira.expertek.local/browse/ZI-142
+
+diff --git a/str/parts-f.w b/str/parts-f.w
+--- a/str/parts-f.w
++++ b/str/parts-f.w
+@@ -4090,7 +4090,7 @@ PROCEDURE enable-fields :
+      end.
+ 
+       assign
+-        parts.part-code     :sensitive = (v-can-change-part-code = true
++        parts.part-code     :sensitive = (v-create-part = true
+                                           and v-alcohol-prod = false
+                                          )
+       .

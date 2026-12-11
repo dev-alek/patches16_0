@@ -1,0 +1,25 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  26606dd86ae5e72a7e895f4b3f581114eecab7f0
+refs #DEVBO-811 Доработка отчета ТУ и Суточного отчета #BTS-2797
+Выявлена ошибка в данных при выгрузке отчетов в ИС УРТ. Данные финансового отчета дублируются в данные для отчета по товарам. Для type=9 тег <report-json> заполняется.
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-811
+https://msk-exp-jira.expertek.local/browse/ZI-971
+https://msk-exp-jira.expertek.local/browse/BTS-2797
+
+diff --git a/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls b/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
+--- a/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
++++ b/ibs/th/bge/1crn/subjects/exp-chkSlipHead.cls
+@@ -152,7 +152,10 @@ class ibs.th.bge.1crn.subjects.exp-chkSl
+             insw:write-data-element (  "kass-num":U,   string(bf_chk-slip-head.cash-num)    ).
+             insw:write-data-element (  "type":U,   string(bf_chk-slip-head.kind)    ).
+             insw:write-data-element (  "report-txt":U,  v-report-txt ).
+-            insw:write-data-element (  "report-json":U,  v-report-json ).
++            if bf_chk-slip-head.kind <> 9 then
++            do:
++              insw:write-data-element (  "report-json":U,  v-report-json ).
++            end.
+             insw:end-element ("kass-report") .
+         end.
+         finally:

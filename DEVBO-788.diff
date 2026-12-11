@@ -1,0 +1,20 @@
+# HG changeset patch
+# User EShklyar
+# Parent  5d0b0d36fd04d5f1d221dfcc7b1ae9482d086fbf
+refs #DEVBO-788 Заявки по ЗИ "Контрольные процедуры СО" #BTS-2668
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-788
+https://msk-exp-jira.expertek.local/browse/BTS-2668
+
+diff --git a/str/diffSuspChk.w b/str/diffSuspChk.w
+--- a/str/diffSuspChk.w
++++ b/str/diffSuspChk.w
+@@ -90,7 +90,7 @@ DEFINE VARIABLE v-link-chk AS CHARACTER 
+     VIEW-AS FILL-IN 
+     SIZE 44.13 BY 1 NO-UNDO.
+ 
+-DEFINE VARIABLE v-susp-chk AS CHARACTER FORMAT "X(256)":U 
++DEFINE VARIABLE v-susp-chk AS CHARACTER FORMAT "X(250)":U 
+     VIEW-AS FILL-IN 
+     SIZE 87 BY 1 NO-UNDO.
+ 

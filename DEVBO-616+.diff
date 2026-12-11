@@ -1,0 +1,649 @@
+# HG changeset patch
+# User DARuban
+# Parent  288a9da013caf7e7e1865cdc659888ec65f7bd93
+refs #DEVBO-616 Передача данных на Тсд по коробам
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-616
+
+diff --git a/ibs/th/skt/Commands/TSDCommand.cls b/ibs/th/skt/Commands/TSDCommand.cls
+--- a/ibs/th/skt/Commands/TSDCommand.cls
++++ b/ibs/th/skt/Commands/TSDCommand.cls
+@@ -40,6 +40,7 @@ class ibs.th.skt.Commands.TSDCommand inh
+   { ibs/th/skt/ControlledClients/TSDMT.i}
+   &scop CRLF chr(13) + chr(10)
+   &scop HdEnd chr(13) + chr(10) + chr(13) + chr(10)
++  
+   define variable mdelFile as character no-undo init "DBInit.exe System.Data.SQLite.dll".
+   define variable mdelFilezp as character no-undo init "DBInit.exe,System.Data.SQLite.dll".
+   method private void deletefileAfter(resp as class IResponse, idir as char):
+@@ -332,7 +333,7 @@ class ibs.th.skt.Commands.TSDCommand inh
+        startStep('Начало загрузки документов.').
+ /*       if (vProt = "1.0" or vProt = "2.0" or vProt eq "")*/
+ /*       then do:                                          */
+-          if not parseCSV(vdir)
++          if not parseCSV(vdir,vProt ne "1.0" and vProt ne "2.0" and vProt ne "" and vProt ne ?)
+           then do:
+ /*             resp:condition = resp:STSlist:ReciveCommand:NameProp.*/
+ /*             return.                                              */
+@@ -361,12 +362,7 @@ class ibs.th.skt.Commands.TSDCommand inh
+           tsd:docLineMarkPrint(vdir).
+        end.
+        else do:
+-          tsd:docPrint("csv","utf-8",1).
+-          tsd:writeResult(vdir + "\MT_documents.csv","utf-8").
+-          tsd:docPrint("csv","utf-8",3).
+-          tsd:writeResult(vdir + "\MT_line.csv","utf-8").
+-          tsd:docPrint("csv","utf-8",4).
+-          tsd:writeResult(vdir + "\MT_MarkLines.csv","utf-8").
++          tsd:docPrint("csv","utf-8",vdir).
+        end.
+        startStep('Начало загрузки документов в ТСД.').
+        os-delete value(vdir + "\documents_new.s3db").
+@@ -469,7 +465,7 @@ class ibs.th.skt.Commands.TSDCommand inh
+     end.
+     define variable hRoot       as handle    no-undo.
+     define variable hDoc        as handle    no-undo.
+-  
++    
+     create x-document hDoc.
+     hDoc:encoding = "utf-8".
+     hDoc:load("longchar",req:Content,no).
+@@ -573,9 +569,10 @@ class ibs.th.skt.Commands.TSDCommand inh
+         end.
+       when "TH_ALL" then 
+         do:
++          tsd:cp = "utf-8".
+           define variable vProtocol as character no-undo.
+           vProtocol = req:HeadHTTP:getValue("TSD-protocol").
+-          if (vProtocol ne "1.0" and vProtocol ne "2.0" and vProtocol ne "")
++          if (vProtocol ne "1.0" and vProtocol ne "2.0" and vProtocol ne "" and vProtocol ne ?)
+           then do:
+              tsd:ResType = "csv".
+           end.
+@@ -635,13 +632,13 @@ class ibs.th.skt.Commands.TSDCommand inh
+         do:
+           tsd:GoodsClear().
+           tsd:getGoods().
+-          tsd:GoodsPrint(tsd:ResType).
++          tsd:GoodsPrint(tsd:ResType,?).
+         end.
+       when "TH_barcodes" then 
+         do:
+           tsd:BarcodesClear().
+           tsd:getBarcodes(req:HeadHTTP:getValue("TSD-protocol")).
+-          tsd:BarcodesPrint(tsd:ResType, req:HeadHTTP:getValue("TSD-protocol")).
++          tsd:BarcodesPrint(tsd:ResType, ?, req:HeadHTTP:getValue("TSD-protocol")).
+           
+         end.
+      when "TH_goodsAndBarcodes" then 
+@@ -806,7 +803,7 @@ class ibs.th.skt.Commands.TSDCommand inh
+   end method.
+ 
+   
+-  method private logical parseCSV( idir as char ):
++  method private logical parseCSV( idir as char, idelim as logical ):
+     
+     define variable lResult    as logical   no-undo.
+     define variable cFactQnty  as character no-undo.
+@@ -834,7 +831,11 @@ class ibs.th.skt.Commands.TSDCommand inh
+        input from value(SearchFile(vFilename)) convert source "UTF-8". 
+        repeat:  
+          create TempTrnDocMT.
+-         import TempTrnDocMT no-error.
++         if idelim
++         then
++            import delimiter ";" TempTrnDocMT no-error.
++         else
++            import                               TempTrnDocMT no-error.
+          if error-status:error
+          then
+             delete TempTrnDocMT.
+@@ -851,7 +852,11 @@ class ibs.th.skt.Commands.TSDCommand inh
+        input from value(SearchFile(vFilename)) convert source "UTF-8".
+        repeat:  
+          create TempTrnLineMT.
+-         import TempTrnLineMT no-error.
++         if idelim
++         then
++            import delimiter ";" TempTrnLineMT no-error.
++         else
++            import TempTrnLineMT no-error.
+          if error-status:error
+          then
+             delete TempTrnLineMT.
+@@ -872,7 +877,11 @@ class ibs.th.skt.Commands.TSDCommand inh
+        input from value(SearchFile(vFilename)) convert source "UTF-8".
+        repeat:  
+          create TempMarkLineMT.
+-         import TempMarkLineMT no-error.
++         if idelim
++         then
++            import delimiter ";" TempMarkLineMT no-error.
++         else
++            import TempMarkLineMT no-error.
+          if error-status:error
+          then
+             delete TempMarkLineMT.
+diff --git a/ibs/th/skt/ControlledClients/TSD.cls b/ibs/th/skt/ControlledClients/TSD.cls
+--- a/ibs/th/skt/ControlledClients/TSD.cls
++++ b/ibs/th/skt/ControlledClients/TSD.cls
+@@ -37,7 +37,7 @@ class ibs.th.skt.ControlledClients.TSD i
+    
+   &scop delimiteFld chr(30)
+   &scop delimiterLine chr(31)
+-  &scop delimiteCSVFld chr(32)
++  &scop delimiteCSVFld chr(59)
+   &scop delimiteCSVLine chr(13) + chr(10)
+   define variable DumpType as character no-undo init "xml,csv,json".
+   
+@@ -551,19 +551,23 @@ class ibs.th.skt.ControlledClients.TSD i
+   end.
+   
+   method public void writeResult (iFile as char, iencode as char):
++     writeResult(SomeStr, iFile, ?).
++  end.
++  
++  method public void writeResult (iText as longchar, iFile as char, iencode as char):
+       if(iencode eq ?)
+       then do:
+          copy-lob
+-            from object SomeStr 
++            from object iText 
+             to file iFile
+             no-convert
+          .
+        end.
+        else do:
+           copy-lob
+-            from object SomeStr 
++            from object iText 
+             to  file iFile
+-            convert  TARGET CODEPAGE iencode
++            convert  target codepage iencode
+           .
+        end.
+   end.
+@@ -571,7 +575,7 @@ class ibs.th.skt.ControlledClients.TSD i
+   
+   method public void WriteUsers (idir as char):
+      GetUsers ().
+-     UsersPrint(ResType, idir + "\TH_users." + if ResType eq ? or ResType eq "" then "txt" else ResType ).
++     UsersPrint(ResType, idir).
+   end.
+   
+   
+@@ -593,24 +597,22 @@ class ibs.th.skt.ControlledClients.TSD i
+   method public void UsersPrint (type as character):
+      UsersPrint(type,?).
+   end.
+-  method public void UsersPrint (type as char, file as char):
++  method public void UsersPrint (type as char, idir as char):
++    define variable file as character no-undo.
+     if    lookup (type, dumptype) > 0 
+     then do:
+-       ttprint(type, dataset ds-user :handle).
+-       if (file ne "" and file ne ?)
+-       then
+-          writeResult(file,"utf-8").
++       ttprint(type, dataset ds-user :handle,cp, idir).
+     end.
+     else do:
+-       if file eq ?
+-       then
+-          file = "temp_tsd.txt".
++       file = (if idir eq ? or idir eq ""
++              then "" 
++              else (idir + "/")) + buffer tt-user:serialize-name + ".txt".
+        tsdstreamopen(file).
+        for each tt-user no-lock:
+          put stream tsdstream unformatted tt-user.user-id + {&delimiteFld} + tt-user.user-login + {&delimiterLine}.
+     end.
+     tsdstreamclose().
+-       if file = "temp_tsd.txt"
++       if idir eq ?
+        then
+           setResult(file).
+   end.
+@@ -618,7 +620,7 @@ class ibs.th.skt.ControlledClients.TSD i
+   
+   method public void WriteObjects (idir as char):
+      getObjects().
+-     ObjectsPrint(ResType, idir + "\TH_objects." + if ResType eq ? or ResType eq "" then "txt" else ResType ).
++     ObjectsPrint(ResType, idir).
+   end.
+   
+   
+@@ -654,33 +656,34 @@ class ibs.th.skt.ControlledClients.TSD i
+     end.
+     
+   end.
++  
+   method public void ObjectsPrint (type as char):
+      ObjectsPrint(type, ?).
+   end.
+-  method public void ObjectsPrint (type as char,file as char):
++  
++  method public void ObjectsPrint (type as char,idir as char):
++    define variable file as character no-undo.
+     define buffer buf_clients   for ub.clients.
++    define buffer Objects for tt-Objects.
+     if    lookup (type, dumptype) > 0 
+     then do:
+-       ttprint(type, dataset ds-Objects :handle).
+-       if (file ne "" and file ne ?)
+-       then
+-          writeResult(file,"utf-8").
++       ttprint(type, dataset ds-Objects :handle,cp, idir).
+     end.
+     else do:
+-       if file eq ""
+-       then
+-          file = "temp_tsd.txt".
++       file = (if idir eq ? or idir eq ""
++              then "" 
++              else (idir + "/")) + buffer Objects:serialize-name + ".txt".
+        tsdstreamopen(file).
+        for each tt-Objects no-lock:
+-     put stream tsdstream unformatted 
+-         string (tt-Objects.obj-code) + {&delimiteFld} + 
+-         tt-Objects.obj-type + {&delimiteFld} + 
+-         tt-Objects.obj-name + 
+-      {&delimiterLine}.
+-    end.
++         put stream tsdstream unformatted 
++            string (tt-Objects.obj-code) + {&delimiteFld} + 
++            tt-Objects.obj-type + {&delimiteFld} + 
++            tt-Objects.obj-name + 
++            {&delimiterLine}.
++       end.
+     end.
+     tsdstreamclose().
+-       if file = "temp_tsd.txt"
++       if idir ne ?
+        then
+           setResult(file).
+   end.
+@@ -688,7 +691,7 @@ class ibs.th.skt.ControlledClients.TSD i
+   method public void WriteClients (idir as character):
+      ClientsClear().
+      getClients().
+-     ClientsPrint(resType, idir + "\TH_clients."  + if ResType eq ? or ResType eq "" then "txt" else ResType ).
++     ClientsPrint(resType, idir).
+   end.
+   
+   
+@@ -709,21 +712,21 @@ class ibs.th.skt.ControlledClients.TSD i
+        .
+     end.
+   end.
++  
+   method public void ClientsPrint (type as char):
+      ClientsPrint(type,?).
+   end.
+-  method public void ClientsPrint (type as char,file as char):
++  
++  method public void ClientsPrint (type as char,idir as char):
++    define variable file as character no-undo.
+     if    lookup (type, dumptype) > 0 
+     then do:
+-       ttprint(type, dataset ds-Clients :handle).
+-       if (file ne "" and file ne ?)
+-       then
+-          writeResult(file,"utf-8").
++       ttprint(type, dataset ds-Clients :handle,cp,idir).
+     end.
+     else do:
+-       if file eq ""
+-       then
+-          file = "temp_tsd.txt".
++       file = (if idir eq ? or idir eq ""
++              then "" 
++              else (idir + "/")) + buffer tt-Clients:serialize-name + ".txt".
+     
+     
+        tsdstreamopen(file). 
+@@ -731,7 +734,7 @@ class ibs.th.skt.ControlledClients.TSD i
+          put stream tsdstream unformatted string (tt-Clients.obj-code) + {&delimiteFld} + tt-Clients.obj-type + {&delimiteFld} + tt-Clients.obj-name + {&delimiterLine}.
+     end.
+     tsdstreamclose().
+-       if file = "temp_tsd.txt"
++       if idir ne ?
+        then
+           setResult(file).
+      end.
+@@ -919,43 +922,44 @@ class ibs.th.skt.ControlledClients.TSD i
+     end.
+   end.
+    
+-  method public void GoodsPrint (type as char):
++  method public void GoodsPrint (type as char,idir as char):
++    define variable file as character no-undo.
+     if    lookup (type, dumptype) > 0 
+     then do on error undo, leave:
+        define variable hDset as handle no-undo.
+        hDset = CreateDsGoods().
+           
+-       ttprint(type, hDset).
++       ttprint(type, hDset,cp,idir).
+        finally:
+            delete object hDset no-error.
+         end.   
+     end.
+     else do:
+-       if type eq ""
+-       then
+-          type = "temp_tsd.txt".
++       file = (if idir eq ? or idir eq ""
++              then "" 
++              else (idir + "/")) + buffer tt-Goods:serialize-name + ".txt".
+     
+     
+-    tsdstreamopen( type).
+-    cicle:
+-    for each tt-goods:
+-            put stream tsdstream unformatted 
+-        string (tt-goods.gds-code) + {&delimiteFld} + 
+-        trim (tt-goods.gds-name, chr (9)) + {&delimiteFld} + 
+-        tt-goods.unit-base + {&delimiteFld} +
+-        decToString( 0 /*tt-goods.priceSale */) + {&delimiteFld} +
+-        decToString(0 /*tt-goods.vatPc */) + {&delimiteFld} +
+-        tt-goods.countryName  + {&delimiteFld} +
++       tsdstreamopen( file).
++       cicle:
++       for each tt-goods:
++          put stream tsdstream unformatted 
++             string (tt-goods.gds-code) + {&delimiteFld} + 
++             trim (tt-goods.gds-name, chr (9)) + {&delimiteFld} + 
++             tt-goods.unit-base + {&delimiteFld} +
++             decToString( 0 /*tt-goods.priceSale */) + {&delimiteFld} +
++             decToString(0 /*tt-goods.vatPc */) + {&delimiteFld} +
++             tt-goods.countryName  + {&delimiteFld} +
+                 "Состав" /*tt-goods.struct*/ + {&delimiteFld} +
+-        decToString(tt-goods.factQnty) + {&delimiteFld} + 
+-        decToString(tt-goods.freeQnty) + {&delimiterLine}.
++             decToString(tt-goods.factQnty) + {&delimiteFld} + 
++             decToString(tt-goods.freeQnty) + {&delimiterLine}.
+ 
+-    end.
++       end.
+     
+-    tsdstreamclose().
+-     if type = "temp_tsd.txt"
++       tsdstreamclose().
++       if idir ne ?
+        then
+-          setResult(type).
++          setResult(file).
+      end.    
+   end.
+ 
+@@ -984,19 +988,15 @@ class ibs.th.skt.ControlledClients.TSD i
+            create tt-barcodes.
+            tt-barcodes.gds-code = tt-Goods.gds-code.
+         end.
+-        ttprint(type, hDset,cp,1).
+-        if (idir ne "" and idir ne ?)
+-        then
+-           writeResult(idir + "\TH_goods." + resType,"utf-8").
+-           ttprint(type, hDset,cp,3).
+-           writeResult(idir + "\TH_barcodes." + resType,"utf-8").
++        ttprint(type, hDset,cp,idir).
++        
+         finally:
+            delete object hDset no-error.
+         end.   
+      end.
+      else do:
+-        GoodsPrint(idir + "\TH_goods.txt").
+-        BarcodesPrint(idir + "\TH_barcodes.txt", iprotocol).
++        GoodsPrint(type, idir).
++        BarcodesPrint(type, idir, iprotocol).
+      end.
+   end.
+ 
+@@ -1004,37 +1004,38 @@ class ibs.th.skt.ControlledClients.TSD i
+     getGoodsAndBarcodes(no,yes,iprotocol).  
+   end.
+   
+-  method public void BarcodesPrint (type as char, iprotocol as character):
++  method public void BarcodesPrint (type as char, idir as character, iprotocol as character):
++     define variable file as character no-undo.
+      if lookup (type, dumptype) > 0 
+      then do on error undo, leave:
+        define variable hDset as handle no-undo.
+        hdset = CreateDsBarcodes ().
+     
+-       ttprint(type,hDset).
++       ttprint(type,hDset,cp,idir).
+        finally:
+            delete object hDset no-error.
+         end.   
+     end.
+     else do:
+-       if type eq ""
+-       then
+-          type = "temp_tsd.txt".
++       file = (if idir eq ? or idir eq ""
++              then "" 
++              else (idir + "/")) + buffer TempBCode:serialize-name + ".txt".
+     
+     
+-       tsdstreamopen(type).
++       tsdstreamopen(file).
+ 
+-    if iprotocol = "1.0" or iprotocol = ""  then do:
+-        for each TempBCode:
++       if iprotocol = "1.0" or iprotocol = ""  then do:
++          for each TempBCode:
+             put stream tsdstream unformatted
+             string (TempBCode.gds-code) + {&delimiteFld} +
+             TempBCode.b-str + {&delimiteFld} +
+             decToString( TempBCode.priceSale) + {&delimiteFld} +
+             TempBCode.unit-cli + {&delimiteFld} +
+             decToString(TempBCode.cliBaseRate) + {&delimiterLine} .
+-        end .
++           end .
+         end.
+-     else do:
+-        for each TempBCode:
++        else do:
++           for each TempBCode:
+             put stream tsdstream unformatted
+             string (TempBCode.gds-code) + {&delimiteFld} +
+             TempBCode.b-str + {&delimiteFld} +
+@@ -1042,16 +1043,16 @@ class ibs.th.skt.ControlledClients.TSD i
+             TempBCode.unit-cli + {&delimiteFld} +
+             decToString(TempBCode.cliBaseRate) + {&delimiteFld} +
+             string(TempBCode.flags) + {&delimiterLine} .
+-        end.         
+-    end.
++           end.         
++        end.
+     
+-    tsdstreamclose().
+-       if type = "temp_tsd.txt"
+-       then
+-          setResult(type).
++        tsdstreamclose().
++        if idir ne ?
++        then
++           setResult(file).
+      end.
+     
+-    BarcodesClear().
++     BarcodesClear().
+   end.
+ 
+   
+@@ -1920,7 +1921,7 @@ method public void createTrn(buffer clie
+     and bf_curr-accnt.exch-date <= v-today use-index pi no-lock no-error.
+   if not available bf_curr-accnt then 
+   do:
+-    message "На дату" v-today "неизвестен курс базовой валюты." SKIP
++    message "На дату" v-today "неизвестен курс базовой валюты." skip
+       "Сумма по документу в валюте будет рассчитана при закрытии на факт".
+   end.
+   else 
+@@ -1928,8 +1929,8 @@ method public void createTrn(buffer clie
+     assign
+       bf_trn-doc.base-rate  = bf_curr-accnt.exch-rate
+       bf_trn-doc.base-scale = bf_curr-accnt.exch-scale.
+-  END.
+-  ASSIGN
++  end.
++  assign
+     bf_trn-doc.exch-code  = 0
+     bf_trn-doc.exch-rate  = 1
+     bf_trn-doc.exch-scale = 1.
+@@ -2142,7 +2143,7 @@ end.
+             end.
+             utd-marking-lines.sts = ObjSrv:Env:Marking:Sts:Mark:Checked_:KeyIntDB.
+             if available marking
+-            THEN
++            then
+                utd-marking-lines.mark = marking.mark.
+          end.
+         end.
+@@ -3168,12 +3169,10 @@ end.
+     end.
+   
+   method public void docWrite():
+-     docPrint(resType,cp, 1).
++     docPrint(resType,cp, ?).
+      
+   end.
+-  method public void docPrint(type as char,encoding as char, numbuffer as int):
+-     if numbuffer eq 1
+-     then
++  method public void docPrint(type as char,encoding as char, idir as char):
+      for each TempTrnDocMT no-lock:
+         create TempTrnLineMTs.
+         TempTrnLineMTs.DocName = TempTrnDocMT.DocName.
+@@ -3186,9 +3185,9 @@ end.
+      end.
+       
+      ttPrint(type,
+-        DATASET  ds-doc:handle,
++        dataset ds-doc:handle,
+         encoding,
+-        numbuffer).
++        idir).
+      empty temp-table TempTrnLineMTs .
+ /*     empty temp-table TempMarkLineMTs.*/
+         /*
+@@ -3364,25 +3363,34 @@ end.
+   end.
+   
+    
+-  method public void ttPrint(type as char,htable as handle):
+-     ttPrint(type, htable, cp, 1).
+-  end.
++/*  method public void ttPrint(type as char,htable as handle):*/
++/*     ttPrint(type, htable, cp, 1).                          */
++/*  end.                                                      */
+   
+-  method public void ttPrint(type as char, htable as handle, encoding as char, NumBuffer as int):
++  method public void ttPrint(type as char, ihandle as handle, encoding as char, iDir as char):
+      if type eq "xml"
+-     then
+-        htable:WRITE-XML("longchar",SomeStr, true, encoding, ?, false, true ,false,true).
++     then do:
++        SomeStr = "".
++        ihandle:write-xml("longchar",SomeStr, true, encoding, ?, false, true ,false,true).
++        if idir ne "" and idir ne ?
++        then 
++           writeResult(SomeStr, idir + "\" + ihandle:serialize-name + "." + type, cp).
++     end.
+      else if type eq "json"
+      then do:
+-        htable:WRITE-json("longchar",SomeStr,false,?,false,false,false).
++        ihandle:write-json("longchar",SomeStr,false,?,false,false,false).
++        if idir ne "" and idir ne ?
++        then 
++           writeResult(SomeStr, idir + "\" + ihandle:serialize-name + "." + type, cp).
+      end.
+      else if type eq "csv"
+      then do:
+-        SomeStr = printCSV(htable, true, NumBuffer).
++        SomeStr = printCSV(ihandle, true, idir).
+      end.
+      else
+         SomeStr = getStatusXml(false,"Тип ответа не подерживается responseType должно быть xml или json") .
+   end.
++  
+   method public character  getFieldName(ifield as handle ):
+       return if     ifield:label ne ""
+                 and ifield:label ne ?
+@@ -3402,7 +3410,34 @@ end.
+                    else string(ifield:buffer-value)
+              ) + '"'.
+   end method.
+-  method private longchar printCSV(ihandle as handle, addHead as logical, numBuffer as int):
++  
++  method private longchar printCSV(ihandle as handle, addHead as logical, idir as char):
++     define variable vi as integer no-undo.
++     define variable Result as longchar no-undo.
++     define variable dumpTable as longchar no-undo.
++     define variable vBuffer as handle no-undo.
++     define variable vEncod as character no-undo.
++     result = "".
++     vEncod = if cp begins "windows-" then substring (cp,9) else cp.
++     if ihandle:type eq "dataset"
++     then do vi = 1 to ihandle:num-buffers :
++        VBuffer = ihandle:get-buffer-handle(vi).
++        dumpTable =  printCSVBuffer(VBuffer, addHead).
++        result = result + dumpTable.
++        if idir ne "" and idir ne ?
++        then 
++           writeResult(dumpTable, idir + "\" + vBuffer:serialize-name + ".csv", vEncod).
++     end.
++     else do:
++        result = printCSVBuffer(ihandle, addHead).
++        if idir ne "" and idir ne ?
++        then 
++           writeResult(result, idir + "\" + ihandle:serialize-name + ".csv", vEncod).
++     end.
++     return result.
++  end.
++  
++  method private longchar printCSVBuffer(ihandle as handle, addHead as logical):
+      define variable vItm as integer  no-undo.
+       define variable vhBuffer as handle no-undo.
+       define variable vhQry as handle no-undo.
+@@ -3422,13 +3457,14 @@ end.
+          vHQry = ihandle.
+          
+       end.
+-      else if ihandle:type eq "dataset"
+-      then
+-         vhBuffer = ihandle:GET-BUFFER-HANDLE(numBuffer).
+-      
++/*      else if ihandle:type eq "dataset"                  */
++/*      then                                               */
++/*         vhBuffer = ihandle:GET-BUFFER-HANDLE(numBuffer).*/
++/*                                                         */
+       else do:
+          return getStatusXml(false,"Недопустимый тип handle возможные хандлы temp-table или buffer или query").
+       end.
++      
+       if vhBuffer eq ?
+       then do:
+         return getStatusXml(false,"Не удалось определить буфер для работы").
+@@ -3476,7 +3512,7 @@ end.
+      empty temp-table TempTrnLineMTs.
+      empty temp-table TempTrnLineMT.
+   end.
+-  define STREAM sReadDir.
++  define stream sReadDir.
+   
+   define temp-table tt-version no-undo
+      field fnAME    as character 
+@@ -3521,7 +3557,7 @@ end.
+                  then
+                     ttfile.device = vPureName.
+                  else assign 
+-                    ttfile.device  = CAPS(substring (vPureName,1,mpos - 1))
++                    ttfile.device  = caps(substring (vPureName,1,mpos - 1))
+                     ttfile.version = substring (vPureName,  mpos + 1)
+                  .
+               end.

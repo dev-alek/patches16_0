@@ -1,0 +1,162 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  cbb65549e92d1531094429976023c2c927cc9f4b
+refs #DEVBO-785  Перенос настройки таймаута сканирования в глобальную переменную SCAN_TIMEOUT_MS
+
+diff --git a/cmp/str-glb4.p b/cmp/str-glb4.p
+--- a/cmp/str-glb4.p
++++ b/cmp/str-glb4.p
+@@ -151,6 +151,11 @@ run filwrlib_append-new-line in this-pro
+ run filwrlib_append-new-line in this-procedure ( input "&global-define fin-calc-obj {&fin-calc-obj}" ).
+ 
+ 
++/* ТАЙМАУТ СКАНИРОВАНИЯ МС */
++&GLOB SCAN_TIMEOUT_MS 2000
++run filwrlib_append-new-line in this-procedure ( input "&global-define SCAN_TIMEOUT_MS {&SCAN_TIMEOUT_MS}" ).
++
++
+ /************************************** имена атрибутов ub.clients-attr ****************************************************/
+ 
+ /* Дата с которой существуют документы */
+diff --git a/str/Mark_Collect.w b/str/Mark_Collect.w
+--- a/str/Mark_Collect.w
++++ b/str/Mark_Collect.w
+@@ -1747,7 +1747,7 @@ if not v-manual
+     if v-scan-str = ""
+       then etime(yes).
+     else
+-      if etime > 700
++      if etime > {&SCAN_TIMEOUT_MS}
+         then v-scan-str = "".
+   v-scan-str = v-scan-str + last-event:label.
+ end.
+diff --git a/str/UPD_browse.w b/str/UPD_browse.w
+--- a/str/UPD_browse.w
++++ b/str/UPD_browse.w
+@@ -7215,7 +7215,7 @@ PROCEDURE proc-any-key :
+       
+       if  not v-manual and v-scan-str ne ""
+       then do: 
+-         if etime > 2000
++         if etime > {&SCAN_TIMEOUT_MS}
+             then 
+          do:
+             if  log-manager:logfile-name ne ?
+diff --git a/str/add-fbr-marks.w b/str/add-fbr-marks.w
+--- a/str/add-fbr-marks.w
++++ b/str/add-fbr-marks.w
+@@ -872,7 +872,7 @@ PROCEDURE proc-any-key :
+     if v-scan-str = ""
+       then etime(yes).
+     else
+-      if etime > 700
++      if etime > {&SCAN_TIMEOUT_MS}
+         then v-scan-str = "".
+   v-scan-str = v-scan-str + last-event:label.
+ end.
+diff --git a/str/chs-alcmarks.w b/str/chs-alcmarks.w
+--- a/str/chs-alcmarks.w
++++ b/str/chs-alcmarks.w
+@@ -1439,7 +1439,7 @@ PROCEDURE proc-any-key :
+         if v-scan-str = ""
+             then etime(yes).
+         else
+-            if etime > 700
++            if etime > {&SCAN_TIMEOUT_MS}
+                 then v-scan-str = "".
+     v-scan-str = v-scan-str + last-event:label.
+ end.
+diff --git a/str/chs-fbr-marks.w b/str/chs-fbr-marks.w
+--- a/str/chs-fbr-marks.w
++++ b/str/chs-fbr-marks.w
+@@ -5,11 +5,11 @@
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
+ /*
+ 
+-$Revision$
+-$Author$
+-$Date$
+-$Workfile$
+-$Archive$
++$Revision: f29df1d5f130, 3104, rls $
++$Author: DRuban $
++$Date: Вт авг 09 09:15:01 2022 +0300 $
++$Workfile: chs-fbr-marks.w $
++$Archive: str/chs-fbr-marks.w $
+ 
+ Сканирование акцизных марок
+ 
+@@ -24,11 +24,11 @@ Creation date: 07/09/07
+ using ibs.th.str.marking.handlers.*.
+ using ibs.th.str.utd.handlers.introduce.
+ 
+-define variable vss-revision    as character no-undo init "$Revision$":U .
+-define variable vss-author      as character no-undo init "$Author$":U .
+-define variable vss-date        as character no-undo init "$Date$":U .
+-define variable vss-workfile    as character no-undo init "$Workfile$":U .
+-define variable vss-archive     as character no-undo init "$Archive$":U .
++define variable vss-revision    as character no-undo init "$Revision: f29df1d5f130, 3104, rls $":U .
++define variable vss-author      as character no-undo init "$Author: DRuban $":U .
++define variable vss-date        as character no-undo init "$Date: Вт авг 09 09:15:01 2022 +0300 $":U .
++define variable vss-workfile    as character no-undo init "$Workfile: chs-fbr-marks.w $":U .
++define variable vss-archive     as character no-undo init "$Archive: str/chs-fbr-marks.w $":U .
+ define variable vss-description as character no-undo init "Сканирование акцизных марок".
+ { gbl/objsrv.i }
+ { cmp/vssrevis.i }
+@@ -640,7 +640,7 @@ if not ObjSrv:Env:ParametrsOfSection:Get
+     if v-scan-str = ""
+       then v-timedelay = etime.
+       else
+-        if etime - v-timedelay > 700
++        if etime - v-timedelay > {&SCAN_TIMEOUT_MS}
+           then v-scan-str = "".
+   v-scan-str = v-scan-str + last-event:label.
+ end.
+diff --git a/str/chs-marks.w b/str/chs-marks.w
+--- a/str/chs-marks.w
++++ b/str/chs-marks.w
+@@ -916,7 +916,7 @@ PROCEDURE proc-any-key :
+     if v-scan-str = ""
+       then v-timedelay = etime.
+       else
+-        if etime - v-timedelay > 700
++        if etime - v-timedelay > {&SCAN_TIMEOUT_MS}
+           then v-scan-str = "".
+   v-scan-str = v-scan-str + last-event:label.
+ end.
+diff --git a/str/fbr-doc-dish-marks-add.w b/str/fbr-doc-dish-marks-add.w
+--- a/str/fbr-doc-dish-marks-add.w
++++ b/str/fbr-doc-dish-marks-add.w
+@@ -602,7 +602,7 @@ if not v-manual
+     if v-scan-str = ""
+       then etime(yes).
+     else
+-      if etime > 700
++      if etime > {&SCAN_TIMEOUT_MS}
+         then v-scan-str = "".
+   v-scan-str = v-scan-str + last-event:label.
+ end.
+diff --git a/str/fbr-doc-ingr-marks-add.w b/str/fbr-doc-ingr-marks-add.w
+--- a/str/fbr-doc-ingr-marks-add.w
++++ b/str/fbr-doc-ingr-marks-add.w
+@@ -794,7 +794,7 @@ if not v-manual
+     if v-scan-str = ""
+       then etime(yes).
+     else
+-      if etime > 700
++      if etime > {&SCAN_TIMEOUT_MS}
+         then v-scan-str = "".
+   v-scan-str = v-scan-str + last-event:label.
+ end.
+diff --git a/str/mark_browse.w b/str/mark_browse.w
+--- a/str/mark_browse.w
++++ b/str/mark_browse.w
+@@ -3105,7 +3105,7 @@ PROCEDURE proc-any-key :
+         if v-scan-str = ""
+             then etime(yes).
+         else
+-            if etime > 700
++            if etime > {&SCAN_TIMEOUT_MS}
+                 then v-scan-str = "".
+     v-scan-str = v-scan-str + last-event:label.
+ end.

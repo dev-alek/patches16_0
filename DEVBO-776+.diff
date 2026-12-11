@@ -1,0 +1,64 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  73dd297a07bb9ce7bafe38e07e12499a5b01e12e
+refs #DEVBO-776+ Отчет по анализу параметров АРМ кассира
+
+diff --git a/rep/cash-param.p b/rep/cash-param.p
+--- a/rep/cash-param.p
++++ b/rep/cash-param.p
+@@ -153,10 +153,11 @@ end function.
+               for each cash-list no-lock where cash-list.obj-code = obj-list.obj-code:
+                 for each buf_cash-param-hist where buf_cash-param-hist.obj-code = obj-list.obj-code and
+                   buf_cash-param-hist.obj-type = obj-list.obj-type and
+-                  buf_cash-param-hist.cash-num = cash-list.cash-num and
+-                  buf_cash-param-hist.device = integer(cash-list.deviceCode):
+-                  if parDesk <> "-1" then 
+-                    if lookup(string(buf_cash-param-hist.device), parDesk, ",") = 0 then next .
++                  buf_cash-param-hist.cash-num = cash-list.cash-num 
++/*                and buf_cash-param-hist.device = integer(cash-list.deviceCode) */
++                  :
++/*                  if parDesk <> "-1" then 
++                    if lookup(string(buf_cash-param-hist.device), parDesk, ",") = 0 then next . */
+                   if parParam = "choose" then 
+                   do:
+                     find first tt-choose-code where tt-choose-code.section = buf_cash-param-hist.param_section and 
+@@ -175,6 +176,18 @@ end function.
+                     end.
+                     else next .
+                   end.  
++
++                  find first tt-param exclusive-lock
++                  where tt-param.obj-code        = buf_cash-param-hist.obj-code
++                  and tt-param.obj-type        = buf_cash-param-hist.obj-type
++                  and tt-param.CashNum         = buf_cash-param-hist.cash-num
++                  and tt-param.ParamGroup      = buf_cash-param-hist.param_group
++                  and tt-param.ParamName       = buf_cash-param-hist.param_name
++                  and tt-param.ParamSection    = buf_cash-param-hist.param_section
++                  and tt-param.Device          = cash-list.deviceCode
++                  and tt-param.KeyBoardNameDop = buf_cash-param-hist.param_name
++                  no-error.
++                  if not available tt-param then do:
+                   create tt-param .
+                   assign
+                     tt-param.obj-code        = buf_cash-param-hist.obj-code
+@@ -183,14 +196,18 @@ end function.
+                     tt-param.ParamGroup      = buf_cash-param-hist.param_group
+                     tt-param.ParamName       = buf_cash-param-hist.param_name
+                     tt-param.CurrentValue    = buf_cash-param-hist.param_value
+-                    tt-param.Device          = string(buf_cash-param-hist.device)
++                    tt-param.Device          = cash-list.deviceCode
+                     tt-param.ParamSection    = buf_cash-param-hist.param_section
+                     tt-param.KeyboardName    = buf_cash-param-hist.param_value_dop
+                     tt-param.flag            = "current"
+                     tt-param.DateTime        = buf_cash-param-hist.tstamp
+                     tt-param.KeyBoardNameDop = buf_cash-param-hist.param_name
+                     .
+-                  tt-param.DeviceName   = mdevice:GetLabel(buf_cash-param-hist.device).
++                   end.
++
++
++                  /* tt-param.DeviceName   = mdevice:GetLabel(buf_cash-param-hist.device). */
++                  tt-param.DeviceName   = mdevice:GetLabel(int(cash-list.deviceCode)).
+                   tt-param.SectionName   = msection:GetLabel(int(buf_cash-param-hist.param_section)).
+       
+                   find first clients no-lock where clients.obj-code = tt-param.obj-code and

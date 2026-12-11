@@ -1,0 +1,30 @@
+# HG changeset patch
+# User SSlivenko
+# Parent  89b8424e1272acd6173c92215fa2284626405543
+refs #DEVBO-782 ќтображаетс€ окно сканировани€ марок при закрытии документа производства с товаром, на котором установлен объемно-артикульный учет #BTS-2649
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-782
+https://msk-exp-jira.expertek.local/browse/BTS-2649
+
+diff --git a/str/fbr-fact.p b/str/fbr-fact.p
+--- a/str/fbr-fact.p
++++ b/str/fbr-fact.p
+@@ -194,7 +194,8 @@ fact-close:
+ 
+     { gbl/hostcode.i buf_fbr-doc.obj-type buf_fbr-doc.obj-code v-host-code }
+     EDOParSec = ObjSrv:Env:ParametrsOfSection:GetSectionEDO(buf_fbr-doc.obj-type, buf_fbr-doc.obj-code).
+-    
++  
++  /* BTS-2649 убираем проверку 
+   /*ѕроверка на маркированность альтернативных рецептов*/
+   varvalue = "" .
+   for each buf_fbr-line no-lock where buf_fbr-line.doc-code = buf_fbr-doc.doc-code and
+@@ -232,7 +233,7 @@ fact-close:
+       undo, return error substitute( "ƒокумент производства закрыть невозможно. &1. &2", return-value, trim(error-status :get-message(1)) ).
+     end.
+   end .
+-  
++  */
+   define variable v-marks-qnty as decimal no-undo .
+   define variable vGtin as character no-undo .
+   define variable vGtinQnty as decimal no-undo .

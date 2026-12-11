@@ -1,0 +1,31 @@
+# HG changeset patch
+# User SSlivenko
+# Parent  89b8424e1272acd6173c92215fa2284626405543
+refs #DEVBO-749 Невозможность провести приемку УПД с транспортной упаковкой в составе с типом маркировки отличным от воды и сигарет. #BTS-2564
+Убран дебаггер
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-749
+https://msk-exp-jira.expertek.local/browse/BTS-2564
+
+diff --git a/ibs/th/bge/1crn/import/impedi-doc.cls b/ibs/th/bge/1crn/import/impedi-doc.cls
+--- a/ibs/th/bge/1crn/import/impedi-doc.cls
++++ b/ibs/th/bge/1crn/import/impedi-doc.cls
+@@ -406,7 +406,6 @@ class ibs.th.bge.1crn.import.imp{&impcla
+                   release utd-marking-lines.
+                end.
+ 
+-run gbl/inidebug.p.
+                for each utd-marking-lines where utd-marking-lines.db-num  eq utd-lines.db-num
+                                             and utd-marking-lines.doc-id  eq utd-lines.doc-id
+                                             and utd-marking-lines.LineNum eq utd-lines.LineNum
+@@ -422,10 +421,8 @@ run gbl/inidebug.p.
+                           and marking.sts = objSrv:Env:Marking:Sts:Mark:MarkError:KeyIntDB then
+                           marking.sts = objSrv:Env:Marking:Sts:Mark:GrayZone:KeyIntDB.
+                        end. 
+-/*out2log(utd.db-num, utd.doc-id, utd-marking-lines.mark, 0).*/
+                   end.
+                end.
+-/*run gbl/inidebug.p.*/
+                if     vGdsCode     eq ?
+                   and v-i-counter2 > 0
+                then

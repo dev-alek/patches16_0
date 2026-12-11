@@ -1,0 +1,75 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  9018058c86c6b20ca56caf691035227c330a59e5
+refs #DEVBO-755+1 Доработка ЭФ Окно входа в систему #BTS-2789
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-755
+https://msk-exp-jira.expertek.local/browse/BTS-2789
+
+diff --git a/adm/l-i-arc.w b/adm/l-i-arc.w
+--- a/adm/l-i-arc.w
++++ b/adm/l-i-arc.w
+@@ -453,7 +453,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-diadoc.w b/adm/l-i-diadoc.w
+--- a/adm/l-i-diadoc.w
++++ b/adm/l-i-diadoc.w
+@@ -457,7 +457,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   password:VISIBLE = FALSE.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+diff --git a/adm/l-i-free.w b/adm/l-i-free.w
+--- a/adm/l-i-free.w
++++ b/adm/l-i-free.w
+@@ -174,7 +174,27 @@ THEN w-login:HIDDEN = no.
+ &ANALYZE-RESUME
+ 
+  
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON VALUE-CHANGED OF password_display IN FRAME FRAME-A DO:
++    IF NOT v-updating THEN DO:
++        ASSIGN password:SCREEN-VALUE = password_display:SCREEN-VALUE.
++    END.
++END.
++&ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL password_display w-login
++ON ANY-KEY OF password_display IN FRAME FRAME-A DO:
++    IF LASTKEY = KEY-CODE("CTRL-V") THEN DO:
++           ASSIGN 
++           v-updating = TRUE
++           password:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           password_display:SCREEN-VALUE = System.Windows.Forms.Clipboard:GetText()
++           v-updating = FALSE.
++           System.Windows.Forms.Clipboard:Clear().
++           RETURN NO-APPLY.
++    END.
++END.
++&ANALYZE-RESUME
+ 
+ 
+ /* ************************  Control Triggers  ************************ */
+diff --git a/adm/l-i-is_PM.w b/adm/l-i-is_PM.w
+--- a/adm/l-i-is_PM.w
++++ b/adm/l-i-is_PM.w
+@@ -449,7 +449,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display  b-OK b-quit 
++  ENABLE IMAGE-1 name password_display  b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.

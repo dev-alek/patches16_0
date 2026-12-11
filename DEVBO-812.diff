@@ -1,0 +1,491 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  2e26dcfbe2963deae159fd5222e30ea9a305f006
+refs #DEVBO-812 КОНТРОЛЬНЫЕ ПРОЦЕДУРЫ СО #ZI-475 #DEVBO-2756
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-812
+https://msk-exp-jira.expertek.local/browse/ZI-475
+https://msk-exp-jira.expertek.local/browse/BTS-2756
+
+diff --git a/adm/shattr36.w b/adm/shattr36.w
+--- a/adm/shattr36.w
++++ b/adm/shattr36.w
+@@ -74,9 +74,9 @@ define variable v-to-create    as logica
+ 
+ /* Standard List Definitions                                            */
+ &Scoped-Define ENABLED-OBJECTS b-exit b-quit b-help tb-autodate tb-autodtsh ~
+-tb-newordsh v-diffshft v-difftime
++tb-newordsh tb-shiftparam v-diffshft v-difftime
+ &Scoped-Define DISPLAYED-OBJECTS tb-autodate tb-autodtsh tb-newordsh ~
+-v-diffshft v-difftime
++tb-shiftparam v-diffshft v-difftime
+ 
+ /* Custom List Definitions                                              */
+ /* List-1,List-2,List-3,List-4,List-5,List-6                            */
+@@ -129,6 +129,10 @@ DEFINE VARIABLE tb-newordsh AS LOGICAL I
+      VIEW-AS TOGGLE-BOX
+      SIZE 50.5 BY .83 NO-UNDO.
+ 
++DEFINE VARIABLE tb-shiftparam AS LOGICAL INITIAL no 
++     LABEL "Проверка отклонений по чек-листу" 
++     VIEW-AS TOGGLE-BOX
++     SIZE 50.6 BY .81 NO-UNDO.
+ 
+ /* ************************  Frame Definitions  *********************** */
+ 
+@@ -139,12 +143,13 @@ DEFINE FRAME Dialog-Frame
+      tb-autodate AT ROW 3 COL 6 WIDGET-ID 2
+      tb-autodtsh AT ROW 4 COL 6 WIDGET-ID 4
+      tb-newordsh AT ROW 5 COL 6 WIDGET-ID 10
+-     v-diffshft AT ROW 6 COL 4 COLON-ALIGNED NO-LABEL WIDGET-ID 6
+-     v-difftime AT ROW 7.25 COL 4 COLON-ALIGNED NO-LABEL WIDGET-ID 22
++     tb-shiftparam AT ROW 6 COL 6 WIDGET-ID 24
++     v-diffshft AT ROW 7.19 COL 4 COLON-ALIGNED NO-LABEL WIDGET-ID 6
++     v-difftime AT ROW 8.43 COL 4 COLON-ALIGNED NO-LABEL WIDGET-ID 22
+      "- Допустимая разница между календарной и сменной датами" VIEW-AS TEXT
+-          SIZE 57.5 BY 1 AT ROW 6 COL 15 WIDGET-ID 12
++          SIZE 57.5 BY 1 AT ROW 7.19 COL 15 WIDGET-ID 12
+      "- Допустимое превышение ВРЕМЕНИ ЗАКРЫТИЯ СМЕНЫ над текущим (в минутах)" VIEW-AS TEXT
+-          SIZE 70.5 BY 1 AT ROW 7.25 COL 15 WIDGET-ID 18
++          SIZE 70.5 BY 1 AT ROW 8.43 COL 15 WIDGET-ID 18
+      SPACE(2.37) SKIP(0.49)
+     WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER
+          SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE
+@@ -317,10 +322,10 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  DISPLAY tb-autodate tb-autodtsh tb-newordsh v-diffshft v-difftime
++  DISPLAY tb-autodate tb-autodtsh tb-newordsh tb-shiftparam v-diffshft v-difftime
+       WITH FRAME Dialog-Frame.
+-  ENABLE b-exit b-quit b-help tb-autodate tb-autodtsh tb-newordsh v-diffshft
+-         v-difftime
++  ENABLE b-exit b-quit b-help tb-autodate tb-autodtsh tb-newordsh tb-shiftparam
++         v-diffshft v-difftime
+       WITH FRAME Dialog-Frame.
+   VIEW FRAME Dialog-Frame.
+   {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
+@@ -434,6 +439,12 @@ on error undo, return error
+           tb-newordsh :private-data in frame {&frame-name} = "recid=" + string(recid(thbjattr_thbj-attr))
+         .
+       end.
++      when {&attr-obj-date_shiftparam} then do:
++        assign
++          tb-shiftparam = thbjattr_thbj-attr.property-value-logical
++          tb-shiftparam :private-data in frame {&frame-name} = "recid=" + string(recid(thbjattr_thbj-attr))
++        .
++      end.
+       when {&attr-obj-date_diffshft} then do:
+         assign
+           v-diffshft = thbjattr_thbj-attr.property-value-integer
+@@ -474,6 +485,7 @@ on error undo, return error
+          tb-autodate
+          tb-autodtsh
+          tb-newordsh
++         tb-shiftparam 
+          v-diffshft
+          v-difftime
+       WITH FRAME Dialog-Frame.
+@@ -504,6 +516,7 @@ on error undo, return error
+       tb-autodate
+       tb-autodtsh
+       tb-newordsh
++      tb-shiftparam
+       v-diffshft
+       v-difftime
+       fh = frame {&frame-name}:first-child
+diff --git a/adm/shattri.p b/adm/shattri.p
+--- a/adm/shattri.p
++++ b/adm/shattri.p
+@@ -2957,7 +2957,7 @@ end.
+ 
+     end.
+     when {&attr-obj-date} then do:
+-      v-prop-code = "{&bef-attr-obj-date_autodate},{&bef-attr-obj-date_autodtsh},{&bef-attr-obj-date_newordsh}"  .
++      v-prop-code = "{&bef-attr-obj-date_autodate},{&bef-attr-obj-date_autodtsh},{&bef-attr-obj-date_newordsh},{&bef-attr-obj-date_shiftparam}"  .
+ &scop ptype logical
+ &scop prop-value no
+ &scop prop-code entry(v-ii, v-prop-code)
+diff --git a/cmp/str-glbt.p b/cmp/str-glbt.p
+--- a/cmp/str-glbt.p
++++ b/cmp/str-glbt.p
+@@ -522,7 +522,7 @@ attr-wnd-size
+ { cmp/cr-prep.i 1 attr-obj-date obj-date " " obj-date }
+ 
+ { cmp/cr-prepc.i 1 prop-list-attr-obj-date
+-"autodate,autodtsh,newordsh,diffshft,difftime"
++"autodate,autodtsh,newordsh,shiftparam,diffshft,difftime"
+ attr-obj-date
+ }
+ 
+diff --git a/gbl/attr-lib.p b/gbl/attr-lib.p
+--- a/gbl/attr-lib.p
++++ b/gbl/attr-lib.p
+@@ -4828,11 +4828,12 @@ 1-ый лист сменного отчета (топливо)~
+ &scop user-can-edit-attr-obj-date true
+ &scop output-display-attr-obj-date false
+ &scop other-attr-obj-date 'spr-ext=adm\shattr36.w/init-ext=adm\shattri.p':U
+-&scop prop-type-list-attr-obj-date 'logical,logical,logical,integer,integer'
++&scop prop-type-list-attr-obj-date 'logical,logical,logical,logical,integer,integer'
+ &scop prop-label-list-attr-obj-date '~
+ Автоматическое изменение даты на обычном объекте~
+ ,Автоматическое изменение даты на сменном объекте~
+ ,Новый принцип формирования номеров смен~
++,Проверка отклонений по чек-листу~
+ ,Допустимая разница между календарной и сменной датами~
+ ,Допустимое превышение ВРЕМЕНИ ЗАКРЫТИЯ СМЕНЫ над текущим (в минутах)~
+ '
+diff --git a/gbl/sht-clos.p b/gbl/sht-clos.p
+--- a/gbl/sht-clos.p
++++ b/gbl/sht-clos.p
+@@ -287,30 +287,94 @@ do transaction
+ /* Проверки отклонений */
+ define variable prc-dev-mass as decimal no-undo .
+ define variable dev-paid-trans as decimal no-undo .
+-{ str/shiftClosCheckDiff.i }
++define variable v-value-character as character  no-undo .
++define variable v-value-date      as date       no-undo .
++define variable v-value-decimal   as decimal    no-undo .
++define variable v-value-integer   as integer    no-undo .
++define variable v-value-logical   as logical    no-undo .
++define variable v-tth             as handle     no-undo .
++define variable v-param-type            as character no-undo .
+ 
+-find first ub.shift-param exclusive-lock where ub.shift-param.obj-code = p-curr-obj-code and
+-    ub.shift-param.obj-type = p-curr-obj-type and
+-    ub.shift-param.shift-date = v-shift-date and
+-    ub.shift-param.shift-name = v-shift-name and
+-    ub.shift-param.shift-num = v-shift-num and
+-    ub.shift-param.gds-code = 0 and
+-    ub.shift-param.pl-code = 0 no-error .
+-if not available (ub.shift-param) then 
++/* Проверяем включение параметра "Проверка отклонений по чек-листу" */
++run adm/shattri.p ( input "get":U
++                  , input  p-curr-obj-type
++                  , input  p-curr-obj-code
++                  , input  {&attr-obj-date}
++                  , input  {&attr-obj-date_shiftparam}
++                  , output v-value-character
++                  , output v-value-date
++                  , output v-value-decimal
++                  , output v-value-integer
++                  , output v-value-logical
++                  , output v-param-type
++                  , input-output table-handle v-tth
++                  ) no-error .
++if error-status :error then do:
++   /* параметр может быть не задан */
++   assign
++      v-value-logical = FALSE
++   .
++end.
++if v-value-logical then 
+ do:
+-    create ub.shift-param .
++    /*если включен, запускаем сверки*/
++    { str/shiftClosCheckDiff.i }
++    
++    find first ub.shift-param exclusive-lock where
++               ub.shift-param.obj-type = p-curr-obj-type 
++           and ub.shift-param.obj-code = p-curr-obj-code 
++           and ub.shift-param.shift-date = v-shift-date 
++           and ub.shift-param.shift-name = v-shift-name 
++           and ub.shift-param.shift-num = v-shift-num 
++           and ub.shift-param.gds-code = 0
++           and ub.shift-param.pl-code = 0
++    no-error .
++    if not available (ub.shift-param) then
++    do:
++        create ub.shift-param .
++        assign
++            ub.shift-param.obj-code   = p-curr-obj-code
++            ub.shift-param.obj-type   = p-curr-obj-type
++            ub.shift-param.shift-date = v-shift-date
++            ub.shift-param.shift-name = v-shift-name
++            ub.shift-param.shift-num  = v-shift-num
++            ub.shift-param.gds-code = 0
++            ub.shift-param.pl-code = 0 .
++    end.
+     assign
+-        ub.shift-param.obj-code   = p-curr-obj-code 
+-        ub.shift-param.obj-type   = p-curr-obj-type 
+-        ub.shift-param.shift-date = v-shift-date 
+-        ub.shift-param.shift-name = v-shift-name 
+-        ub.shift-param.shift-num  = v-shift-num .
++        ub.shift-param.prc-dev-mass   = prc-dev-mass
++        ub.shift-param.dev-paid-trans = dev-paid-trans
++        .
+ end.
+-assign
+-    ub.shift-param.prc-dev-mass   = prc-dev-mass
+-    ub.shift-param.dev-paid-trans = dev-paid-trans
+-    .
+-
++else do:
++    /* если выключен, удаляем сверки и отчеты */
++    for each ub.shift-param exclusive-lock where 
++             ub.shift-param.obj-type = p-curr-obj-type and
++             ub.shift-param.obj-code = p-curr-obj-code and
++             ub.shift-param.shift-num = v-shift-num and
++             ub.shift-param.shift-date = v-shift-date
++    :
++      delete ub.shift-param.
++    end.
++    
++    for each ub.reportShift exclusive-lock where 
++             ub.reportShift.obj-code = p-curr-obj-code and
++             ub.reportShift.obj-type = p-curr-obj-type and
++             ub.reportShift.shift-date = v-shift-date and
++             ub.reportShift.shift-num = v-shift-num
++    :
++     delete ub.reportShift.
++    end.
++    
++    for each ub.susp-chk exclusive-lock where 
++             ub.susp-chk.obj-type = p-curr-obj-type and
++             ub.susp-chk.obj-code = p-curr-obj-code and
++             ub.susp-chk.shift-num = v-shift-num and
++             ub.susp-chk.shift-date = v-shift-date
++    :
++      delete ub.susp-chk.
++    end.
++end.
+ 
+ find first buf_shift-obj
+     where buf_shift-obj.obj-type = p-curr-obj-type
+diff --git a/ibs/th/bge/1crn/subjects/exp-reportShift.cls b/ibs/th/bge/1crn/subjects/exp-reportShift.cls
+--- a/ibs/th/bge/1crn/subjects/exp-reportShift.cls
++++ b/ibs/th/bge/1crn/subjects/exp-reportShift.cls
+@@ -178,8 +178,8 @@ class ibs.th.bge.1crn.subjects.exp-repor
+         insw:write-data-element (  "shift-num":U,   string(buf_reportShift.shift-num)    ).
+         insw:write-data-element (  "shift-number":U,   string(buf_reportShift.shift-name)    ).
+         insw:write-data-element (  "type":U,   string(buf_reportShift.report-type)    ).
+-        insw:write-data-element (  "operator":U,  string(buf_reportShift.fio) ).
+-        insw:write-data-element (  "id-user":U,   entry(2,buf_reportShift.user-id,"-")  ).
++/*        insw:write-data-element (  "operator":U,  string(buf_reportShift.fio) ).          */
++/*        insw:write-data-element (  "id-user":U,   entry(2,buf_reportShift.user-id,"-")  ).*/
+         insw:write-data-element (  "report-html":U,  report-html ).
+         insw:write-data-element (  "report-json":U,  report-json ).
+         insw:end-element ("TH-report") .
+diff --git a/ibs/th/bge/1crn/subjects/shift.cls b/ibs/th/bge/1crn/subjects/shift.cls
+--- a/ibs/th/bge/1crn/subjects/shift.cls
++++ b/ibs/th/bge/1crn/subjects/shift.cls
+@@ -135,11 +135,11 @@ class ibs.th.bge.1crn.subjects.shift imp
+               and buf_reportShift.shift-date = buf_shift-obj.shift-date
+               and buf_reportShift.shift-num  = buf_shift-obj.shift-num
+               and buf_reportShift.report-type  = 0 no-error .
+-          if not avail buf_reportShift then
++          if avail buf_reportShift then
+           do:
+-              Msg = substitute("Чек лист за смену &1 &2 не найден.", buf_shift-obj.shift-date, buf_shift-obj.shift-num).
+-              return error.
+-          end.
++/*              Msg = substitute("Чек лист за смену &1 &2 не найден.", buf_shift-obj.shift-date, buf_shift-obj.shift-num).*/
++/*              return error.                                                                                             */
++/*          end.                                                                                                          */
+           mypar =
+               "X-DATE-START = " + string(buf_reportShift.shift-date, "99/99/9999") + {&comma-char} +
+               "X-SHIFT-START = " + string(buf_reportShift.shift-num) + {&comma-char} +
+@@ -194,10 +194,10 @@ class ibs.th.bge.1crn.subjects.shift imp
+ /*          insw:write-data-element (  "shift-number":U,   string(buf_reportShift.shift-name)    ).*/
+           insw:write-data-element (  "checklist-html":U,  report-html1 ).
+           insw:write-data-element (  "suspicious-chk":U,  if buf_reportShift.flag then "1" else "0" ).
+-          insw:write-data-element (  "operator":U,  string(buf_reportShift.fio) ).
+-          insw:write-data-element (  "id-user":U,   entry(2,buf_reportShift.user-id,"-")  ).
++/*          insw:write-data-element (  "operator":U,  string(buf_reportShift.fio) ).          */
++/*          insw:write-data-element (  "id-user":U,   entry(2,buf_reportShift.user-id,"-")  ).*/
+           insw:end-element ("checklist") .
+-
++          end.
+       end.
+     insw:end-element ({&tag-message}) .
+     
+diff --git a/str/shift-params.w b/str/shift-params.w
+--- a/str/shift-params.w
++++ b/str/shift-params.w
+@@ -1,4 +1,3 @@
+-&ANALYZE-SUSPEND _VERSION-NUMBER AB_v10r12 GUI
+ &ANALYZE-RESUME
+ &Scoped-define WINDOW-NAME CURRENT-WINDOW
+ &Scoped-define FRAME-NAME Dialog-Frame
+@@ -72,7 +71,7 @@ DEFINE BUTTON b-quit AUTO-END-KEY
+     SIZE 10 BY 1 TOOLTIP "Выход"
+     BGCOLOR 8 .
+ 
+-DEFINE VARIABLE Dev-paid-trans AS DECIMAL   FORMAT "->9.99":U INITIAL 1 
++DEFINE VARIABLE Dev-paid-trans AS character
+     VIEW-AS FILL-IN 
+     SIZE 8.5 BY 1
+     NO-UNDO.
+@@ -81,7 +80,7 @@ DEFINE VARIABLE f-shift        AS CHARACTER FORMAT "X(256)":U INITIAL "Смена: 19/08/2024 Номер: 1 Порядок: 1"
+     VIEW-AS FILL-IN 
+     SIZE 39.5 BY 1 NO-UNDO.
+ 
+-DEFINE VARIABLE id-check       AS INTEGER   FORMAT "999999999":U INITIAL 1 
++DEFINE VARIABLE id-check       AS character 
+     VIEW-AS FILL-IN 
+     SIZE 11.5 BY 1
+     NO-UNDO.
+@@ -91,7 +90,7 @@ DEFINE VARIABLE id-shift       AS INTEGE
+     SIZE 11.5 BY 1
+     NO-UNDO.
+ 
+-DEFINE VARIABLE Prc-dev-mass   AS DECIMAL   FORMAT "->9.99":U INITIAL .65 
++DEFINE VARIABLE Prc-dev-mass   AS character 
+     VIEW-AS FILL-IN 
+     SIZE 8.5 BY 1
+     NO-UNDO.
+@@ -220,9 +219,10 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+         if available (ub.shift-param) then 
+         do:
+             assign
+-                dev-paid-trans = ub.shift-param.dev-paid-trans
+-                prc-dev-mass   = ub.shift-param.prc-dev-mass
++                dev-paid-trans = string(ub.shift-param.dev-paid-trans, "->9.99")
++                prc-dev-mass   = string(ub.shift-param.prc-dev-mass, "->9.99")
+                 .
++        end.
+             find first buf_reportShift exclusive-lock where buf_reportShift.shift-date = p-shift-date and
+                 buf_reportShift.shift-num = p-shift-num and buf_reportShift.obj-code = p-obj-code and
+                 buf_reportShift.obj-type = p-obj-type and buf_reportShift.report-type = 1 no-error .
+@@ -236,14 +236,14 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+                 buf_reportShift.obj-type = p-obj-type and buf_reportShift.report-type = 0 no-error .
+             if available (buf_reportShift) then 
+             do:
+-                id-check = buf_reportShift.id .
++                id-check = string(buf_reportShift.id, ">>>>>>>>>>9") .
+             end.
+-            else id-check = 0 .
+-        end.
+-        else 
+-        do:
+-            return .
+-        end.
++            else id-check = "" .
++/*        end.        */
++/*        else        */
++/*        do:         */
++/*            return .*/
++/*        end.        */
+     end.
+     else 
+     do:
+@@ -262,16 +262,16 @@ DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAI
+         if available (ub.shift-param) then 
+         do:
+             assign
+-                dev-paid-trans = ub.shift-param.dev-paid-trans
+-                prc-dev-mass   = ub.shift-param.prc-dev-mass
++                dev-paid-trans = string(ub.shift-param.dev-paid-trans,"->9.99")
++                prc-dev-mass   = string(ub.shift-param.prc-dev-mass, "->9.99")
+                 .            
+         end.
+         else return .    
+         end.
+         else do:
+             assign
+-                dev-paid-trans = ub.shift-param.dev-paid-trans
+-                prc-dev-mass   = ub.shift-param.prc-dev-mass
++                dev-paid-trans = string(ub.shift-param.dev-paid-trans,"->9.99")
++                prc-dev-mass   = string(ub.shift-param.prc-dev-mass, "->9.99")
+                 .  
+         end.               
+     end.
+diff --git a/str/sht-all.w b/str/sht-all.w
+--- a/str/sht-all.w
++++ b/str/sht-all.w
+@@ -604,6 +604,46 @@ END.
+ /* _UIB-CODE-BLOCK-END */
+ &ANALYZE-RESUME
+ 
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL br-shift d-shifts
++ON VALUE-CHANGED OF br-shift IN FRAME d-shifts
++DO:
++  define variable vView as logical no-undo init no.
++  define buffer buf_shift-param for ub.shift-param.  
++  define buffer buf_reportShift for ub.reportShift.  
++    
++  if available X_shift-obj then
++  do:
++    find first buf_reportShift no-lock where 
++               buf_reportShift.obj-code = p-curr-obj-code 
++           and buf_reportShift.obj-type = p-curr-obj-type 
++           and buf_reportShift.shift-date = X_shift-obj.shift-date 
++           and buf_reportShift.shift-num = X_shift-obj.shift-num 
++           and buf_reportShift.report-type = 1 
++         no-error .
++    if avail buf_reportShift then do:
++      vView = yes.
++    end.
++    else do:
++       find first buf_shift-param no-lock where 
++                  buf_shift-param.obj-type = p-curr-obj-type 
++              and buf_shift-param.obj-code = p-curr-obj-code 
++              and buf_shift-param.shift-num = X_shift-obj.shift-num 
++              and buf_shift-param.shift-date = X_shift-obj.shift-date 
++              and buf_shift-param.gds-code = 0 
++              and buf_shift-param.pl-code = 0 
++            no-error .
++      if avail buf_shift-param then
++        vView = yes.
++    end.
++  end.
++  
++  if vView 
++    then enable  b-param with frame {&frame-name}.
++    else disable b-param with frame {&frame-name}.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
+ 
+ &Scoped-define SELF-NAME mi-petrol
+ &ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL mi-petrol d-shifts
+@@ -1246,6 +1286,7 @@ else do :
+   hide b-mark in FRAME {&frame-name}.
+ end .
+ RUN OpenBr IN THIS-PROCEDURE.
++apply "value-changed" to br-shift in frame {&frame-name}.
+ END PROCEDURE.
+ 
+ procedure smenUcr:
+diff --git a/trg/sht-objw.p b/trg/sht-objw.p
+--- a/trg/sht-objw.p
++++ b/trg/sht-objw.p
+@@ -843,6 +843,7 @@ do
+                 define variable v-value-date      as date      no-undo .
+                 define variable v-value-decimal   as decimal   no-undo .
+                 define variable v-value-logical   as logical   no-undo .
++                define variable v-value-integer   as integer    no-undo .
+                 define variable v-tth             as handle    no-undo .
+                 define variable v-param-type      as character no-undo .
+ 
+@@ -1183,7 +1184,27 @@ do
+             end.
+         end.
+ 
+-        if ub.shift-obj.status_ = {&sht-closed} then 
++        /* Проверяем включение параметра "Проверка отклонений по чек-листу" */
++        run adm/shattri.p ( input "get":U
++                          , input  ub.shift-obj.obj-type
++                          , input  ub.shift-obj.obj-code
++                          , input  {&attr-obj-date}
++                          , input  {&attr-obj-date_shiftparam}
++                          , output v-value-character
++                          , output v-value-date
++                          , output v-value-decimal
++                          , output v-value-integer
++                          , output v-value-logical
++                          , output v-param-type
++                          , input-output table-handle v-tth
++                          ) no-error .
++        if error-status :error then do:
++           /* параметр может быть не задан */
++           assign
++              v-value-logical = FALSE
++           .
++        end.
++        if v-value-logical and ub.shift-obj.status_ = {&sht-closed} then 
+         do:
+             /* Чек-лист */
+             define buffer buf_user-account for ub.user-account .

@@ -1,0 +1,194 @@
+# HG changeset patch
+# User DaRuban
+# Parent  036ce44bcc45c4ebdd3af4f87a77ce399fe89edd
+refs #BTS-2805 данные не грузятся
+анализ есть нужный объект в звпрашиваемой бд при запросе GETSETTINGS
+при получение пишется в лог если нет магазина и справочники отправляются
+При загрузке документов выдаем ошибку на тсд если в th нет магазина
+https://msk-exp-jira.expertek.local/browse/BTS-2805
+
+diff --git a/ibs/th/skt/Commands/TSDCommand.cls b/ibs/th/skt/Commands/TSDCommand.cls
+--- a/ibs/th/skt/Commands/TSDCommand.cls
++++ b/ibs/th/skt/Commands/TSDCommand.cls
+@@ -226,23 +226,29 @@ class ibs.th.skt.Commands.TSDCommand inh
+        tsd:CurrDecSeparator = entry (4, list-par, "?")
+        tsd:IsMarkOn = if entry (5, list-par, "?") = "true" then true else false
+        no-error.
+-       define variable vProt as character no-undo.
+-       vProt = req:HeadHTTP:getValue("TSD-protocol").
+-       define variable vDbinit as character no-undo.
+-       vDbinit = copyDbInit(vdir ,vProt) no-error.
+-       if error-status:error
++       if tsd:checkObj(tsd:ObjType,tsd:ObjCode)
+        then do:
+-          vMesForTsd = return-value.
+-          return.
+-       end.       
+-       define variable vpid as integer no-undo.
+-       vpid = runProc(vdir ,vDbinit + ' ExpDoc 30 31 >DBInitExpDoc.txt').
++          define variable vProt as character no-undo.
++          vProt = req:HeadHTTP:getValue("TSD-protocol").
++          define variable vDbinit as character no-undo.
++          vDbinit = copyDbInit(vdir ,vProt) no-error.
++          if error-status:error
++          then do:
++             vMesForTsd = return-value.
++             return.
++          end.       
++          define variable vpid as integer no-undo.
++          vpid = runProc(vdir ,vDbinit + ' ExpDoc 30 31 >DBInitExpDoc.txt').
+        
+-       resp:condition = resp:STSlist:WriteStatusAndWait:NameProp.
+-       resp:ParamWait:setParam("pid",string(vpid)).
+-       resp:ParamWait:setParam("status","Step1").
++          resp:condition = resp:STSlist:WriteStatusAndWait:NameProp.
++          resp:ParamWait:setParam("pid",string(vpid)).
++          resp:ParamWait:setParam("status","Step1").
+           
+-       vOk = true.
++          vOk = true.
++       end.
++       else do:
++          vMesForTsd = substitute ("Обекта &1&2 нет в текущей базе данных.", tsd:ObjType, tsd:ObjCode).
++       end.
+        finally:
+          if (vOk ne true)
+          then do:
+@@ -429,9 +435,9 @@ class ibs.th.skt.Commands.TSDCommand inh
+       vDbinit = copyDbInit(idir,iprotocol) no-error.
+       if error-status:error
+       then do:
+-         logWrite:LogStr = return-value.
++/*         logWrite:LogStr = return-value.*/
+          ErrStatus = true.
+-         return error . 
++         return error return-value. 
+       end.      
+     
+       return runProc(idir, vDbinit + ' Dict 30 31 >DBInitDict.txt' 
+@@ -569,7 +575,13 @@ class ibs.th.skt.Commands.TSDCommand inh
+         end.
+       when "TH_ALL" then 
+         do:
++          if not tsd:checkObj(tsd:ObjType, tsd:ObjCode)
++          then do:
++             logWrite:WriteFileToLog( substitute (" !!! Для тех кто на подводной лодке. Обекта &1&2 нет в текущей базе данных.",tsd:ObjType,tsd:ObjCode)).
++                
++          end.
+           tsd:cp = "utf-8".
++          
+           define variable vProtocol as character no-undo.
+           vProtocol = req:HeadHTTP:getValue("TSD-protocol").
+           if (vProtocol ne "1.0" and vProtocol ne "2.0" and vProtocol ne "" and vProtocol ne ?)
+@@ -1179,6 +1191,12 @@ class ibs.th.skt.Commands.TSDCommand inh
+           do:
+             mObjType = hRow:get-attribute("obj_type"). 
+             mObjCode = hRow:get-attribute("obj_code").
++            if tsd:ObjType eq ? or tsd:ObjType eq ""
++            then assign
++               tsd:ObjCode = int(mObjCode)
++               tsd:ObjType = mObjType
++            no-error.
++               
+           end.
+           
+       end case.
+diff --git a/ibs/th/skt/Commands/markingcmd.cls b/ibs/th/skt/Commands/markingcmd.cls
+--- a/ibs/th/skt/Commands/markingcmd.cls
++++ b/ibs/th/skt/Commands/markingcmd.cls
+@@ -140,7 +140,7 @@ class ibs.th.skt.Commands.markingcmd inh
+       convert target codepage "UTF-8".
+     if not hndlSocket:connected()
+     then do:
+-       LogWrite:LogStr = " " + "Клиент отключился.".
++       LogWrite:WriteFileToLog( "Клиент отключился.").
+        return false.
+     end.
+     glog = hndlsocket:write(mbuffer1,1,get-size(mbuffer1)).
+@@ -152,7 +152,7 @@ class ibs.th.skt.Commands.markingcmd inh
+         return false.
+     end.
+     set-size(mbuffer1) = 0.
+-    LogWrite:LogStr = LogWrite:LogStr + " " + string (marking:SomeStr).
++    LogWrite:WriteFileToLog (marking:SomeStr).
+     return true.
+       
+   end method.
+diff --git a/ibs/th/skt/ControlledClients/TSD.cls b/ibs/th/skt/ControlledClients/TSD.cls
+--- a/ibs/th/skt/ControlledClients/TSD.cls
++++ b/ibs/th/skt/ControlledClients/TSD.cls
+@@ -65,11 +65,11 @@ class ibs.th.skt.ControlledClients.TSD i
+     set.
+ 
+   define public property ObjCode as integer no-undo
+-    private get.
++    get.
+     set.
+     
+   define public property ObjType as character no-undo
+-    private get.
++    get.
+     set (arg as char):
+        ObjType = if arg eq "sho"
+                  then
+@@ -506,6 +506,18 @@ class ibs.th.skt.ControlledClients.TSD i
+       if ivalue eq "" or ivalue eq ? then return "".                              
+       return substitute ("<&1>&2</&1>",iteg,ivalue).
+   end.
++  
++  method public logical checkObj (iObjType as character, iObjCode as integer ):
++     define buffer buf_clients   for ub.clients.
++     find first buf_clients no-lock 
++         where buf_clients.obj-type eq iObjType 
++           and buf_clients.obj-code eq iObjCode 
++           and buf_clients.db-num   eq dbnum no-error.
++     return available (buf_clients). 
++  end.
++  
++  
++  
+   method public void getSettings ():
+     
+     define variable confPar   as character no-undo.
+@@ -513,7 +525,6 @@ class ibs.th.skt.ControlledClients.TSD i
+     define variable validSN   as logical   no-undo init ?.
+     define variable validObj  as logical   no-undo init ?.
+     
+-    define buffer buf_clients   for ub.clients.
+     run gbl/conf-rd.p ("tsd-list", "", "", 0, "", "", "", no, output confPar, output parType) no-error.
+     if SN ne ? and SN ne ""
+     then
+@@ -524,9 +535,7 @@ class ibs.th.skt.ControlledClients.TSD i
+     SomeStr = substring (SomeStr,index(SomeStr,">") + 1).
+     if ObjType ne ? and ObjType ne "" 
+     then do:
+-      find first buf_clients no-lock 
+-         where buf_clients.obj-type = ObjType and buf_clients.obj-code = ObjCode no-error.
+-      validObj = available (buf_clients). 
++      validObj = checkObj(ObjType,ObjCode). 
+     end.
+     importVersion(). 
+     SomeStr = getStatusXml(true, "",
+@@ -672,7 +681,7 @@ class ibs.th.skt.ControlledClients.TSD i
+     else do:
+        file = (if idir eq ? or idir eq ""
+               then "" 
+-              else (idir + "/")) + buffer Objects:serialize-name + ".txt".
++              else (idir + "/")) + buffer tt-Objects:serialize-name + ".txt".
+        tsdstreamopen(file).
+        for each tt-Objects no-lock:
+          put stream tsdstream unformatted 
+diff --git a/ibs/th/skt/ControlledClients/marking.cls b/ibs/th/skt/ControlledClients/marking.cls
+--- a/ibs/th/skt/ControlledClients/marking.cls
++++ b/ibs/th/skt/ControlledClients/marking.cls
+@@ -215,8 +215,8 @@ CLASS ibs.th.skt.ControlledClients.marki
+ 
+     fix-codepage(vLC) = "UTF-8".
+ 
+-    LogWrite:LogStr = SUBSTITUTE("Авторизация маркированной продукции &1",
+-      req:QueryPar).
++    LogWrite:WriteFileToLog(SUBSTITUTE("Авторизация маркированной продукции &1",
++      req:QueryPar)).
+ 
+     ASSIGN
+       listActionsByMark = SUBSTITUTE("&1,&2", 

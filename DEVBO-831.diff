@@ -1,0 +1,61 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  176df77891ad9a2be4996a24a000a918e8c6ecb9
+refs #DEVBO-831 ѕри добавлении марки товара, котора€ добавлена в базу “Ќ через сканирование на кассе, в интерфейсе "марки по строке/документу" кол-во по данной марке 0, а ед.изм. "?" #BTS-2844
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-831
+https://msk-exp-jira.expertek.local/browse/BTS-2844
+
+diff --git a/str/Mark_Collect.w b/str/Mark_Collect.w
+--- a/str/Mark_Collect.w
++++ b/str/Mark_Collect.w
+@@ -1638,8 +1638,11 @@ PROCEDURE temp-mark :
+                                            and utd-marking-lines-attr.attr-code eq "box-qnty"
+        no-lock no-error.
+        if avail utd-marking-lines-attr
+-       then
++       then do:
+           tt-marking-lines.box-qnty = dec(utd-marking-lines-attr.attr-value).
++          tt-marking-lines.unit-ext = (if tt-marking-lines.box-qnty = 1 then "UNIT" 
++                                       else if tt-marking-lines.box-qnty > 1 then "LEVEL1" else "").
++       end.
+           
+        if tt-marking-lines.isMark then 
+        do:
+@@ -1648,7 +1651,7 @@ PROCEDURE temp-mark :
+              assign
+                 tt-marking-lines.sts         = buf_marking.sts
+                 tt-marking-lines.unit        = buf_marking.unit
+-                tt-marking-lines.unit-ext    = buf_marking.unit-ext
++                tt-marking-lines.unit-ext    = buf_marking.unit-ext  when tt-marking-lines.unit-ext = "" or tt-marking-lines.unit-ext = ? 
+                 tt-marking-lines.box-qnty    = buf_marking.box-qnty  when tt-marking-lines.box-qnty eq 0 or tt-marking-lines.box-qnty eq ?
+                 tt-marking-lines.mark-parent = buf_marking.mark-parent
+              .
+diff --git a/str/mark_collect.i b/str/mark_collect.i
+--- a/str/mark_collect.i
++++ b/str/mark_collect.i
+@@ -1,5 +1,6 @@
+ {cmp/str-glbl.i}
+ {utl/gtin.i}
++{str/utd-attr.i}
+ {def/funcmet.i CrCheckMarkDoc char} 
+    (v-cntxt-obj-type as char,
+    v-cntxt-obj-code as int,
+@@ -289,6 +290,17 @@ v-attr-value = gdsoattr-value (input   {
+       buf_utd-marking-lines.db-num    = idb-num
+       buf_utd-marking-lines.doc-level = 1
+     .
++    &if "{1}" eq "no"
++    &then
++    setattrUtdMarkingLines(
++       input buf_utd.db-num
++      ,input buf_utd.doc-id
++      ,input buf_utd-lines.LineNum
++      ,input buf_marking.mark
++      ,input "box-qnty"
++      ,string(v-GTIN-qnty) 
++    ).
++    &endif
+   end .
+   else do :
+     create buf_marking .

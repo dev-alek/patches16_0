@@ -1,0 +1,19 @@
+# HG changeset patch
+# User SSlivenko
+# Parent  613bb7ecacb0aba5e593d86798e0797b022655bd
+refs #DEVBO-813 Ошибка при создании документов сверки и фиксации книжного количества в приходной накладной. #BTS-2741
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-813
+https://msk-exp-jira.expertek.local/browse/BTS-2741
+
+diff --git a/str/all-docs.w b/str/all-docs.w
+--- a/str/all-docs.w
++++ b/str/all-docs.w
+@@ -66,6 +66,7 @@ define variable vss-description as character no-undo initial "Список документов":U .
+ { str/invMulti.i }
+ { ref/gds-attr.i }
+ { gbl/color.i }
++{ str/temp_suspChk.i NEW}
+ 
+ define variable v-sale             as   logical               no-undo.
+ define variable bcol                                as   handle                        extent no-undo.

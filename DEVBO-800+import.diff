@@ -1,0 +1,409 @@
+# HG changeset patch
+# User DaRuban
+# Parent  c92da1f4ad9ebec1e9b2ecdb9ce1e7931cda62f5
+refs #DEVBO-800 !!! Разработка !!! ЭФ роли пользователей
+Загрузка пользователей по тз
+
+diff --git a/utl/import-users.p b/utl/import-users.p
+--- a/utl/import-users.p
++++ b/utl/import-users.p
+@@ -1,5 +1,5 @@
+ block-level on error undo, throw.
+-DEFINE INPUT PARAMETER parparentproc AS HANDLE NO-UNDO.
++define input parameter parparentproc as handle no-undo.
+ 
+ define variable vss-revision    as character no-undo init "$Revision$":U .
+ define variable vss-author      as character no-undo init "$Author$":U .
+@@ -66,7 +66,7 @@ glog = no.
+ message
+ "Импорт пользователей из файла" skip
+ "Продолжить?"
+-view-as alert-box question buttons YES-NO update glog.
++view-as alert-box question buttons yes-no update glog.
+ if glog <> true then return.
+ 
+ /* выбор роли  */ 
+@@ -266,7 +266,7 @@ FUNCTION generate-login RETURNS CHARACTE
+         i = i + 1.
+     END.
+     
+-    v-base = v-words[1] + v-words[2] + v-words[3] + TRIM(p-azs).
++    v-base = v-words[1] + v-words[2] + v-words[3] /* + TRIM(p-azs) */ .
+ 
+     v-base = LC(v-base). 
+     DO i = 1 TO LENGTH(v-base):
+@@ -286,7 +286,7 @@ FUNCTION generate-login RETURNS CHARACTE
+     
+     DO WHILE CAN-FIND(FIRST user-login WHERE user-login.user-login = v-login):
+         v-suffix = STRING(v-cnt).
+-        IF LENGTH(v-suffix) = 1 THEN v-suffix = "0" + v-suffix.
++/*        IF LENGTH(v-suffix) = 1 THEN v-suffix = "0" + v-suffix.*/
+         
+         IF LENGTH(v-base + v-suffix) > 64 THEN
+             v-login = SUBSTRING(v-base, 1, 64 - LENGTH(v-suffix)) + v-suffix.
+@@ -306,7 +306,7 @@ PROCEDURE process-user-row :
+     define input parameter p-role-code as integer   no-undo.
+     define input parameter p-db-num    as integer   no-undo.
+     define input parameter p-host-code as integer   no-undo. 
+-    define output parameter p-login    as character no-undo.
++    define output parameter o-login    as character no-undo.
+ 
+     define buffer buf-user-account for user-account.
+     define buffer buf-user-obj for user-obj.
+@@ -317,180 +317,216 @@ PROCEDURE process-user-row :
+     define variable v-middle    as character no-undo.
+     define variable v-cnt       as integer   no-undo.
+     define variable v-find-id   as character no-undo.
+-    define variable v-new-id    as character no-undo.
+     define variable v-obj-type  as character no-undo init "маг". 
+ 
+     v-last   = entry(1, p-fio, " ").
+     v-first  = if num-entries(p-fio, " ") >= 2 then entry(2, p-fio, " ") else "".
+     v-middle = if num-entries(p-fio, " ") >= 3 then entry(3, p-fio, " ") else "".
+ 
+-    for each buf-user-account no-lock
++    find buf-user-account
+         where buf-user-account.last-name   = v-last
+           and buf-user-account.first-name  = v-first
+           and buf-user-account.second-name = v-middle
+-          and can-find(first buf-user-obj 
+-                       where buf-user-obj.user-id = buf-user-account.user-id
+-                         and buf-user-obj.obj-type = v-obj-type
+-                         and buf-user-obj.obj-code = integer(p-azk)): 
+-        v-cnt = v-cnt + 1.
+-        v-find-id = buf-user-account.user-id.
+-    end.
+-
+-    if v-cnt = 1 then do:
+-        run update-or-create-login (v-find-id, p-fio, p-azk, p-password, p-db-num).
+-        run assign-role-to-user (v-find-id, p-role-code, p-db-num, 0).
+-        find first user-login no-lock where user-login.user-id = v-find-id no-error.
+-        if available user-login then p-login = user-login.user-login.
++          and buf-user-account.status_     = 0
++    no-lock no-error.
++    if not available  buf-user-account
++    then do:
++       if ambiguous buf-user-account
++       then do:
++          block-role:
++          for each buf-user-account
++             where buf-user-account.last-name   = v-last
++               and buf-user-account.first-name  = v-first
++               and buf-user-account.second-name = v-middle
++               and buf-user-account.status_     = 0
++          no-lock:
++             find first action-post-user-login no-lock
++                  where action-post-user-login.db-num           = 0
++                    and action-post-user-login.action-head-code = 0
++                    and action-post-user-login.user-id          = buf-user-account.user-id
++                    and action-post-user-login.action-post-code = p-role-code no-error.
++             if available action-post-user-login
++             then
++                leave block-role.
++          end.
++       end.
++       if not available buf-user-account
++       then
++          run create-new-user-account (v-last, v-first, v-middle, output v-find-id).
++       else
++          v-find-id = buf-user-account.user-id.
++       
+     end.
+-    else if v-cnt > 1 then do:
+-        v-find-id = "".
+-        for each buf-user-account no-lock
+-            where buf-user-account.last-name   = v-last
+-              and buf-user-account.first-name  = v-first
+-              and buf-user-account.second-name = v-middle
+-              and can-find(first buf-user-obj 
+-                           where buf-user-obj.user-id = buf-user-account.user-id
+-                             and buf-user-obj.obj-type = v-obj-type
+-                             and buf-user-obj.obj-code = integer(p-azk)): 
+-            
+-            if can-find(first buf-action-post-user-login 
+-                        where buf-action-post-user-login.user-id = buf-user-account.user-id
+-                          and buf-action-post-user-login.action-post-code = p-role-code) then do:
+-                v-find-id = buf-user-account.user-id.
+-                leave.
+-            end.
+-        end.
++    else 
++       v-find-id = buf-user-account.user-id.
++    run add-obj  (p-db-num, v-find-id, "маг", p-azk).
++    run add-host (p-db-num, v-find-id, p-host-code).
++    run update-or-create-login (v-find-id, p-fio, p-azk, p-password, p-db-num, output o-login).
++    run assign-role-to-user (v-find-id, p-role-code, 0, 0).
++end procedure.
+ 
+-        if v-find-id <> "" then do:
+-            run update-or-create-login (v-find-id, p-fio, p-azk, p-password, p-db-num).
+-            run assign-role-to-user (v-find-id, p-role-code, p-db-num, 0).
+-            find first user-login no-lock where user-login.user-id = v-find-id no-error.
+-            if available user-login then p-login = user-login.user-login.
+-        end.
+-        else do:
+-            run create-new-user (v-last, v-first, v-middle, p-azk, p-password, p-role-code, p-host-code, p-db-num, output v-new-id).
+-            find first user-login no-lock where user-login.user-id = v-new-id no-error.
+-            if available user-login then p-login = user-login.user-login.
+-        end.
+-    end.
+-    else do:
+-        run create-new-user (v-last, v-first, v-middle, p-azk, p-password, p-role-code, p-host-code, p-db-num, output v-new-id).
+-        find first user-login no-lock where user-login.user-id = v-new-id no-error.
+-        if available user-login then p-login = user-login.user-login.
+-    end.
+-END PROCEDURE.
+-
+-PROCEDURE create-new-user :
++procedure create-new-user-account :
+     define input parameter p-last      as character no-undo.
+     define input parameter p-first     as character no-undo.
+     define input parameter p-middle    as character no-undo.
+-    define input parameter p-azk       as character no-undo. 
+-    define input parameter p-password  as character no-undo.
+-    define input parameter p-role-code as integer   no-undo.
+-    define input parameter p-host-code as integer   no-undo.
+-    define input parameter p-db-num    as integer   no-undo.
+     define output parameter p-new-id   as character no-undo.
+     
+     define variable v-new-id   as character no-undo.
+-    define variable v-obj-type as character no-undo init "маг". 
+     
+-    do transaction on error undo, return error:
+-        v-new-id = substitute("&1-&2", v-cntxt-db-num, next-value(s-user-id)).
+-        create user-account.
+-        assign
+-            user-account.user-id     = v-new-id
+-            user-account.status_     = 0
+-            user-account.nik         = p-last + " " + p-first + " " + p-middle 
+-            user-account.last-name   = p-last
+-            user-account.first-name  = p-first
+-            user-account.second-name = p-middle
+-            .
+-        
++    v-new-id = substitute("&1-&2", v-cntxt-db-num, next-value(s-user-id)).
++    create user-account.
++    assign
++       user-account.user-id     = v-new-id
++       user-account.status_     = 0
++       user-account.nik         = p-last + " " + p-first + " " + p-middle 
++       user-account.last-name   = p-last
++       user-account.first-name  = p-first
++       user-account.second-name = p-middle
++    .
++    assign p-new-id = v-new-id.
++end.
++
++procedure add-obj:
++   define input parameter i-db-num    as integer   no-undo.
++   define input parameter i-user-id   as character no-undo.
++   define input parameter i-obj-type  as character no-undo.
++   define input parameter i-obj-code  as character no-undo. 
++   
++   
++   define variable v-obj-type as character no-undo init "маг". 
++   define buffer user-obj for ub.user-obj.
++   
++   find first user-obj where user-obj.db-num   = i-db-num
++                         and user-obj.user-id  = i-user-id
++                         and user-obj.obj-type = i-obj-type
++                         and user-obj.obj-code = integer(i-obj-code)
++   no-lock no-error.
++   if not available user-obj
++   then do:
++   
+         create user-obj.
+         assign
+-            user-obj.db-num   = p-db-num
+-            user-obj.user-id  = v-new-id
+-            user-obj.obj-type = v-obj-type
+-            user-obj.obj-code = integer(p-azk) 
+-            .
+-
+-        create user-host.
+-        assign
+-            user-host.db-num    = p-db-num
+-            user-host.user-id   = v-new-id
+-            user-host.host-code = p-host-code
++            user-obj.db-num   = i-db-num
++            user-obj.user-id  = i-user-id
++            user-obj.obj-type = i-obj-type
++            user-obj.obj-code = integer(i-obj-code) 
+             .
+-    
+-        run update-or-create-login (v-new-id, p-last + " " + p-first + " " + p-middle, p-azk, p-password, p-db-num) no-error.
+-        run assign-role-to-user (v-new-id, p-role-code, p-db-num, 0) no-error.
+-        
+-        assign p-new-id = v-new-id.
+-    end.
+-END PROCEDURE.
++   end.
++end.
+ 
+-PROCEDURE update-or-create-login :
+-    define input parameter p-user-id  as character no-undo.
+-    define input parameter p-fio      as character no-undo.
+-    define input parameter p-azk      as character no-undo.
+-    define input parameter p-password as character no-undo.
+-    define input parameter p-db-num   as integer   no-undo.
++procedure add-host:
++   define input parameter i-db-num    as integer   no-undo.
++   define input parameter i-user-id   as character no-undo.
++   define input parameter i-host-code as integer   no-undo.
++   
++   define buffer user-host for ub.user-host.
++   
++   find first user-host where user-host.db-num    = i-db-num
++                          and user-host.user-id   = i-user-id
++                          and user-host.host-code = i-host-code
++   no-lock no-error.
++   if not  available user-host
++   then do:
++      create user-host.
++      assign
++         user-host.db-num    = i-db-num
++         user-host.user-id   = i-user-id
++         user-host.host-code = i-host-code
++      .
++   end.
++end procedure.
+ 
+-    define buffer buf-user-login for user-login.
+-    define buffer buf-user-login-attr for user-login-attr.
+-    define variable v-login-name as character no-undo.
++procedure update-or-create-login :
++   define input  parameter p-user-id    as character no-undo.
++   define input  parameter p-fio        as character no-undo.
++   define input  parameter p-azk        as character no-undo.
++   define input  parameter p-password   as character no-undo.
++   define input  parameter p-db-num     as integer   no-undo.
++   define output parameter o-login-name as character no-undo.
+ 
+-    do transaction on error undo, return error:
+-        find first buf-user-login exclusive-lock
+-            where buf-user-login.user-id = p-user-id no-error.
+-            
+-        if not available buf-user-login then do:
+-            v-login-name = generate-login(p-fio, p-azk).
+-           
+-           create buf-user-login.
+-            assign
+-                buf-user-login.db-num     = p-db-num 
+-                buf-user-login.user-id    = p-user-id
+-                buf-user-login.user-login = v-login-name
+-                buf-user-login.status_    = 0
+-                buf-user-login.whole-send-news = 0
+-            .
+-        end.
+-        define variable v-encode-value as character no-undo.
++   define buffer buf-user-login      for user-login.
++   define buffer buf-user-login-attr for user-login-attr.
++   
++   find first buf-user-login
++        where buf-user-login.user-id = p-user-id
++          and buf-user-login.status_ = {&bef-user-status-normal}
++   no-lock no-error.
++         
++   if not available buf-user-login 
++   then do:
++      o-login-name = generate-login(p-fio, p-azk).
++   end.
++   else do:
++      o-login-name = buf-user-login.user-login.
++      
++      find first buf-user-login where buf-user-login.user-id ne p-user-id
++                            and buf-user-login.status_       eq {&bef-user-status-normal}
++                            and buf-user-login.user-login    eq o-login-name
++                            and buf-user-login.db-num        eq p-db-num
++      no-lock no-error.
++      if available buf-user-login
++      then
++         o-login-name = generate-login(p-fio, p-azk).
++      
++   end.
++   
++   find first buf-user-login where buf-user-login.db-num     = p-db-num 
++                               and buf-user-login.user-id    = p-user-id
++   no-lock no-error.
++   if not available buf-user-login
++   then do:
++      create buf-user-login.
++      assign
++         buf-user-login.db-num     = p-db-num 
++         buf-user-login.user-id    = p-user-id
++         buf-user-login.user-login = o-login-name
++         
++      .
++   end.
++   else do:
++      find first buf-user-login where buf-user-login.db-num     = p-db-num 
++                                  and buf-user-login.user-id    = p-user-id
++      exclusive-lock.
++      buf-user-login.status_    = {&bef-user-status-normal}.
++   
++   end.
++   define variable v-encode-value as character no-undo.
+         /* даже если уже существует, принудительно прописываем */
+-        run adm/pswd-enc.p ( INPUT  ENCODE( p-password )
+-                           , OUTPUT v-encode-value
++   run adm/pswd-enc.p ( input  encode( p-password )
++                      , output v-encode-value
+                         ) .
+-        ASSIGN
+-           v-encode-value = ENCODE( v-encode-value )
+-        .
+-        assign buf-user-login.user-password-encoded = v-encode-value no-error.
++   assign
++      buf-user-login.status_    = {&bef-user-status-normal} 
++      buf-user-login.user-password-encoded = encode( v-encode-value )
++   .
+         
+-        find first buf-user-login-attr exclusive-lock
+-            where buf-user-login-attr.db-num  = p-db-num
+-              and buf-user-login-attr.user-id = p-user-id
+-              and buf-user-login-attr.attr-code = "ChangPwdNextConect" no-error.
++   find first buf-user-login-attr exclusive-lock
++        where buf-user-login-attr.db-num  = p-db-num
++          and buf-user-login-attr.user-id = p-user-id
++          and buf-user-login-attr.attr-code = "ChangPwdNextConect" no-error.
+         
+-        if available buf-user-login-attr then do:
+-            assign buf-user-login-attr.attr-value = "0".
+-        end.
+-        else do:
+-            create buf-user-login-attr.
+-            assign
+-                buf-user-login-attr.db-num    = p-db-num
+-                buf-user-login-attr.user-id   = p-user-id
+-                buf-user-login-attr.attr-code = "ChangPwdNextConect"
+-                buf-user-login-attr.attr-value = "0"
+-                .
+-        end.
+-    end.
+-END PROCEDURE.
++   if available buf-user-login-attr 
++   then do:
++      assign buf-user-login-attr.attr-value = "0".
++   end.
++   else do:
++      create buf-user-login-attr.
++      assign
++         buf-user-login-attr.db-num    = p-db-num
++         buf-user-login-attr.user-id   = p-user-id
++         buf-user-login-attr.attr-code = "ChangPwdNextConect"
++         buf-user-login-attr.attr-value = "0"
++      .
++   end.
++
++end procedure.
+ 
+ PROCEDURE assign-role-to-user :
+     define input parameter p-user-id         as character no-undo.
+     define input parameter p-role-code       as integer   no-undo.
+     define input parameter p-db-num          as integer   no-undo.
+     define input parameter p-action-head-code as integer   no-undo.
+-    p-db-num = 0.
++    
+     find first action-post-user-login exclusive-lock
+         where action-post-user-login.db-num           = p-db-num
+           and action-post-user-login.action-head-code = p-action-head-code

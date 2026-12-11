@@ -1,0 +1,81 @@
+# HG changeset patch
+# User DARuban
+# Parent  1ebf07c283d8b6ca0aeb73270b25c48603b2c93a
+refs #DEVBO-616 Передача данных на Тсд по коробам
+Сделана проверка MD5 При приеме пакета и выгрузке пакета без внешних утилит
+https://msk-exp-jira.expertek.local/browse/DEVBO-616
+
+diff --git a/ibs/th/skt/Commands/IResponse.cls b/ibs/th/skt/Commands/IResponse.cls
+--- a/ibs/th/skt/Commands/IResponse.cls
++++ b/ibs/th/skt/Commands/IResponse.cls
+@@ -112,6 +112,7 @@ class ibs.th.skt.Commands.IResponse abst
+          to object Content 
+          convert target codepage pagecode.
+       end.
++      content-Md5 = caps(string(hex-encode(md5-digest(Content)))).
+    end.
+    
+    method public void setContent(arg as char ):
+@@ -155,15 +156,15 @@ class ibs.th.skt.Commands.IResponse abst
+          otherwise vConType = "raw".
+       end.
+       set-size(Content) = 0.
+-      run gbl/md5.p (
+-          input  file-information:full-pathname
+-         ,output content-Md5 /* p-md5-signature */
+-         ) .
+       set-size(Content) = file-information:file-size + 1.    
+       copy-lob from file file-information:full-pathname to Content.
+       Content-Type = vConType.
++      /* Получаем MD5-хеш */
++      content-Md5 = caps(string(hex-encode(md5-digest(Content)))).
++
+       if iparam = "savefile"
+       then do:
++         
+          define variable vSaveFile  as character no-undo.
+          define variable vpos       as integer no-undo.
+          vSaveFile = replace (file-information:file-name,"\","/").
+diff --git a/ibs/th/skt/HeadHttp.cls b/ibs/th/skt/HeadHttp.cls
+--- a/ibs/th/skt/HeadHttp.cls
++++ b/ibs/th/skt/HeadHttp.cls
+@@ -51,6 +51,7 @@ class ibs.th.skt.HeadHttp inherits objth
+    define public property userAgent     as character no-undo get. set.
+    
+    define public property contentType   as character no-undo get. set.
++   define public property contentMD5   as character no-undo get. set.
+     
+    /*------------------------------------------------------------------------------
+     Purpose:
+@@ -87,6 +88,9 @@ class ibs.th.skt.HeadHttp inherits objth
+             else if  v-hd-line  begins "content-type:"  then  do:
+                contentType = trim(substring(v-hd-line,14,length(v-hd-line))).
+             end.
++            if  v-hd-line  begins "Content-MD5"  then  do:
++                contentMD5 = trim (entry(2,v-hd-line,":")," ").
++            end.
+             else if  v-hd-line  begins "user-agent:"  then  do:
+                userAgent = trim(substring(v-hd-line,13,length(v-hd-line))).
+             end.
+diff --git a/ibs/th/skt/SktServer.cls b/ibs/th/skt/SktServer.cls
+--- a/ibs/th/skt/SktServer.cls
++++ b/ibs/th/skt/SktServer.cls
+@@ -448,6 +448,18 @@ class ibs.th.skt.SktServer:
+                   v-pos-buf = v-pos-buf + v-bytes
+                .
+          end.
++         if(HeadHttp:contentMD5 ne "")
++         then do:
++            define variable md5 as character no-undo.
++            md5 = caps(string(hex-encode(md5-digest(mbuffer-in)))).
++            if md5 ne HeadHttp:contentMD5
++            then do:
++               logWrite:WriteFileToLog(substitute ("Не совпадает контрольная сумма в заголовке &1, тела запроса: &2",HeadHttp:contentMD5, md5)).
++               resp-head =  substitute("HTTP/1.0 400 Bad Request&1Server: 4GL&1Message: The specified content-md5 did not match what we received&2",{&CRLF},{&HdEnd}).
++               writeResponse (hSocket , resp-head).
++               leave ContBlock.
++            end.
++         end.
+ /*         if not (              mbuffer-in = ?              */
+ /*                  or get-size (mbuffer-in) = ?             */
+ /*                  or get-size (mbuffer-in) = 0)            */

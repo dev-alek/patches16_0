@@ -1,0 +1,20 @@
+# HG changeset patch
+# User EShklyar
+# Parent  dd392a41b9945e8f2fdcf597b3303917de771264
+refs #DEVBO-788 Заявки по ЗИ "Контрольные процедуры СО" #BTS-2670
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-788
+https://msk-exp-jira.expertek.local/browse/BTS-2670
+
+diff --git a/str/diffSuspChk.w b/str/diffSuspChk.w
+--- a/str/diffSuspChk.w
++++ b/str/diffSuspChk.w
+@@ -185,7 +185,7 @@ ON CHOOSE OF b-quit IN FRAME Dialog-Frame /* Выход */
+                 v-susp = buf_reason.CodeName .
+             end.
+         end.
+-        if v-susp-chk = "" then p-susp-chk = v-susp .
++        if CsuspChk <> "0" then p-susp-chk = v-susp .
+         else p-susp-chk = v-susp + ": " + v-susp-chk .
+         p-link-chk = v-link-chk .
+             

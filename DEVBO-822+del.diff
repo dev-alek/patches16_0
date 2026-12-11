@@ -1,0 +1,537 @@
+# HG changeset patch
+# User DARuban
+# Parent  23bcfde567563497a987da87c62f7a088438e5de
+refs #DEVBO-822 Загрузка данных счетчиков ТРК
+Удаление данных счетчиков
+https://msk-exp-jira.expertek.local/browse/DEVBO-822
+
+diff --git a/cmp/menu.txt b/cmp/menu.txt
+--- a/cmp/menu.txt
++++ b/cmp/menu.txt
+@@ -1410,9 +1410,10 @@ m-i "Автоматические задания"                                 "int,m_autopush-exe"                                           "m_autopush"               "m_news"                   ""                                                                "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res,chk-is-fin"                         "all,off,str,shp,res,fin,adm"              ""  ""
+ m-i "Расписание"                                             "par,adm/schedule.w"                                           "m_schedule"               "m_news"                   "chk-user-adm"                                                    "object"  ""                                                                               "all,adm"                                  ""  ""
+ m-i "Документы, пришедшие по новостям"                       "par,str/nwsdchis.w"                                           "m_nwsdchis"               "m_news"                   ""                                                                "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res,chk-is-fin"                         "all,off,str,shp,res,fin,adm"              ""  ""
+ m-i "Выполняющиеся распределенные команды СПН"               "int,m_nwsdistrcmd-exe"                                        "m_nwsdistrcmd"            "m_news"                   ""                                                                "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res,chk-is-fin"                         "all,off,str,shp,res,fin,adm"              ""  ""
+-s-m "Сверка ТРК"                                             "?"                                                            "m_trk"                    "m_serv"                   ""                                                                "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res,chk-is-fin"                         "all,off,str,shp,res,fin,adm"              ""  ""
+-m-i "Просмотр счетчиков    "                                 "int,m_trk-view-exe"                                           "m_trkview"                "m_trk"                    ""                                                                "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res,chk-is-fin"                         "all,off,str,shp,res,fin,adm"              ""  ""
+-m-i "Загрузка счетчиков"                                     "int,m_trk-load-exe"                                           "m_trkload"                "m_trk"                    ""                                                                "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res,chk-is-fin"                         "all,off,str,shp,res,fin,adm"              ""  ""
++s-m "Сверка ТРК"                                             "?"                                                            "m_trk"                    "m_serv"                   "chk-develop"                                                     "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res,chk-is-fin"                         "all,adm"                                  ""  ""
++m-i "Просмотр счетчиков    "                                 "int,m_trk-view-exe"                                           "m_trkview"                "m_trk"                    "chk-develop"                                                     "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res,chk-is-fin"                         "all,adm"                                  ""  ""
++m-i "Загрузка счетчиков"                                     "int,m_trk-load-exe"                                           "m_trkload"                "m_trk"                    "chk-develop"                                                     "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res,chk-is-fin"                         "all,adm"                                  ""  ""
++m-i "Удаление счетчиков"                                     "ext,str/trk-del-form.p"                                       "m_trkdel"                 "m_trk"                    "chk-develop"                                                     "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res,chk-is-fin"                         "all,adm"                                  ""  ""
+ s-m "Ассортиментная политика"                                "?"                                                            "m_assort-polit"           "m_serv"                   ""                                                                "object"  "chk-is-off,chk-is-str,chk-is-shp,chk-is-res"                                    "all,off,str,shp,res"                      ""  ""
+ s-m "Ра&зное"                                                "?"                                                            "m_other"                  "m_serv"                   ""                                                                "object"  ""                                                                               "all,off,str,shp,res,fin,bge,adm"          ""  ""
+ m-i "Калькулятор"                                            "ext,gbl/run-calc.p"                                           "m_ms-calc"                "m_other"                  ""                                                                "object"  ""                                                                               "all,off,str,shp,res,fin,bge,adm"          ""  ""
+diff --git a/gbl/dm-menu.p b/gbl/dm-menu.p
+--- a/gbl/dm-menu.p
++++ b/gbl/dm-menu.p
+@@ -44,6 +44,7 @@ define variable vss-description as character no-undo initial "Создание динамического меню":U .
+ { gbl/cur-time.i }
+ { str/lib-farh.i }
+ { gbl/cd-attr.i }
++{ utl/search.i }
+ 
+ define temp-table temp-menu-toggle no-undo
+   field item-code      as integer
+@@ -11010,6 +11011,26 @@ procedure chk-goods_add :
+ 
+ end procedure. /* chk-goods_add */
+ 
++procedure chk-develop :
++
++  define output parameter p-enable-item as logical   no-undo .
++  define variable v-sys-key as char no-undo.
++  do
++  on error undo, return error return-value
++  :
++    
++    { gbl/currsysk.i
++      v-sys-key
++      no-error
++    }
++    if error-status:error then return error.
++    p-enable-item = ((v-sys-key eq {&SuperSysKey}) or (objExists("gbl/dm-menu.r","f") eq ?)).
++  end.
++
++end procedure. /* chk-develop */
++
++
++
+ procedure chk-user-adm :
+ 
+   define output parameter p-enable-item as logical   no-undo .
+diff --git a/ibs/th/ref/trkdel.cls b/ibs/th/ref/trkdel.cls
+new file mode 100644
+--- /dev/null
++++ b/ibs/th/ref/trkdel.cls
+@@ -0,0 +1,256 @@
++ /*------------------------------------------------------------------------
++    File        : trkdel
++    Purpose     : 
++    Syntax      : 
++    Description : 
++    Author(s)   : Daru
++    Created     : Sun Nov 08 07:04:12 MSK 2026
++    Notes       : 
++  ----------------------------------------------------------------------*/
++using Progress.Windows.Form.
++  
++block-level on error undo, throw.
++class ibs.th.ref.trkdel inherits Form : 
++
++   define private variable components as System.ComponentModel.IContainer no-undo.
++    define private variable buttonOk as System.Windows.Forms.Button no-undo.
++    define private variable buttonCancel as System.Windows.Forms.Button no-undo.
++   define private variable dateEnd as System.Windows.Forms.DateTimePicker no-undo.
++   define private variable dateStart as System.Windows.Forms.DateTimePicker no-undo.
++   define private variable label1 as System.Windows.Forms.Label no-undo.
++   define private variable label3 as System.Windows.Forms.Label no-undo.
++   define private variable label2 as System.Windows.Forms.Label no-undo.
++   define private variable pump as System.Windows.Forms.ComboBox no-undo.
++   define private variable nozzle as System.Windows.Forms.ComboBox no-undo.
++    
++   constructor public trkdel( ):
++   
++      super().
++      InitializeComponent ( ).
++      catch e as Progress.Lang.Error:
++         undo, throw e.
++      end catch.      
++
++   end constructor.
++
++   destructor public trkdel( ):
++
++      if valid-object(components) then do:
++         cast(components, System.IDisposable):Dispose().
++      end.
++
++   end destructor.   
++
++    method private void okButton_Click (sender as System.Object, e as System.EventArgs):
++      this-object:DialogResult = System.Windows.Forms.DialogResult:Ok.
++      this-object:Close ( ). 
++   end method.
++
++   method private void cancelButton_Click (sender as System.Object, e as System.EventArgs):
++     run str/trkdel.p(if pump:text eq "все" then ? else int(pump:text), 
++                      if pump:text eq "все" then ? else int(nozzle:text), 
++                      if dateStart:checked then dateStart:value else ?, 
++                      if dateEnd:checked   then dateEnd:value   else ?) no-error.
++     if not error-status:error
++     then
++        message "Данные успешно удалены."
++        view-as alert-box.
++     else
++        message return-value error-status:get-message (1)
++        view-as alert-box.
++   end method.
++    
++   method private void InitializeComponent ( ):
++
++      /* NOTE: The following method is automatically generated.
++         
++         We strongly suggest that the contents of this method only be modified using the 
++         Visual Designer to avoid any incompatible modifications.
++         
++         Modifying the contents of this method using a code editor will invalidate any support for this file. */
++      
++      this-object:buttonOk = new System.Windows.Forms.Button().
++      this-object:buttonCancel = new System.Windows.Forms.Button().
++      this-object:dateStart = new System.Windows.Forms.DateTimePicker().
++      this-object:label1 = new System.Windows.Forms.Label().
++      this-object:pump = new System.Windows.Forms.ComboBox().
++      this-object:label2 = new System.Windows.Forms.Label().
++      this-object:nozzle = new System.Windows.Forms.ComboBox().
++      this-object:label3 = new System.Windows.Forms.Label().
++      this-object:dateEnd = new System.Windows.Forms.DateTimePicker().
++      this-object:SuspendLayout().
++      /*  */
++      /* buttonOk */
++      /*  */
++      this-object:buttonOk:Location = new System.Drawing.Point(12, 11).
++      this-object:buttonOk:Name = "buttonOk".
++      this-object:buttonOk:Size = new System.Drawing.Size(75, 23).
++      this-object:buttonOk:TabIndex = 0.
++      this-object:buttonOk:Text = "Выход".
++      this-object:buttonOk:UseCompatibleTextRendering = true.
++      this-object:buttonOk:Click:Subscribe(this-object:okButton_Click).
++      /*  */
++      /* buttonCancel */
++      /*  */
++      this-object:buttonCancel:DialogResult = System.Windows.Forms.DialogResult:Cancel.
++      this-object:buttonCancel:Location = new System.Drawing.Point(93, 11).
++      this-object:buttonCancel:Name = "buttonCancel".
++      this-object:buttonCancel:Size = new System.Drawing.Size(75, 23).
++      this-object:buttonCancel:TabIndex = 1.
++      this-object:buttonCancel:Text = "Удалить".
++      this-object:buttonCancel:UseCompatibleTextRendering = true.
++      this-object:buttonCancel:Click:Subscribe(this-object:cancelButton_Click).
++      /*  */
++      /* dateStart */
++      /*  */
++      this-object:dateStart:Checked = false.
++      this-object:dateStart:CustomFormat = "dd.MM.yyyy HH:mm:ss.sss".
++      this-object:dateStart:Format = System.Windows.Forms.DateTimePickerFormat:Custom.
++      this-object:dateStart:Location = new System.Drawing.Point(12, 81).
++      this-object:dateStart:Name = "dateStart".
++      this-object:dateStart:ShowCheckBox = true.
++      this-object:dateStart:Size = new System.Drawing.Size(176, 20).
++      this-object:dateStart:TabIndex = 2.
++      /*  */
++      /* label1 */
++      /*  */
++      this-object:label1:Location = new System.Drawing.Point(12, 41).
++      this-object:label1:Name = "label1".
++      this-object:label1:Size = new System.Drawing.Size(37, 23).
++      this-object:label1:TabIndex = 3.
++      this-object:label1:Text = "ТРК :".
++      this-object:label1:TextAlign = System.Drawing.ContentAlignment:MiddleCenter.
++      this-object:label1:UseCompatibleTextRendering = true.
++      /*  */
++      /* pump */
++      /*  */
++      this-object:pump:FormattingEnabled = true.
++      @VisualDesigner.FormMember (NeedsInitialize="false", InitializeArray="true").
++      define variable arrayvar0 as System.Object extent 21 no-undo.
++      arrayvar0[1] = "Все".
++      arrayvar0[2] = "1".
++      arrayvar0[3] = "2".
++      arrayvar0[4] = "3".
++      arrayvar0[5] = "4".
++      arrayvar0[6] = "5".
++      arrayvar0[7] = "6".
++      arrayvar0[8] = "7".
++      arrayvar0[9] = "8".
++      arrayvar0[10] = "9".
++      arrayvar0[11] = "10".
++      arrayvar0[12] = "11".
++      arrayvar0[13] = "12".
++      arrayvar0[14] = "13".
++      arrayvar0[15] = "14".
++      arrayvar0[16] = "15".
++      arrayvar0[17] = "16".
++      arrayvar0[18] = "17".
++      arrayvar0[19] = "18".
++      arrayvar0[20] = "19".
++      arrayvar0[21] = "20".
++      this-object:pump:Items:AddRange(arrayvar0).
++      this-object:pump:Location = new System.Drawing.Point(47, 43).
++      this-object:pump:Name = "pump".
++      this-object:pump:Size = new System.Drawing.Size(121, 21).
++      this-object:pump:TabIndex = 5.
++      this-object:pump:Text = "Все".
++      /*  */
++      /* label2 */
++      /*  */
++      this-object:label2:Location = new System.Drawing.Point(174, 41).
++      this-object:label2:Name = "label2".
++      this-object:label2:Size = new System.Drawing.Size(60, 23).
++      this-object:label2:TabIndex = 6.
++      this-object:label2:Text = "Пистолет :".
++      this-object:label2:TextAlign = System.Drawing.ContentAlignment:MiddleRight.
++      this-object:label2:UseCompatibleTextRendering = true.
++      /*  */
++      /* nozzle */
++      /*  */
++      this-object:nozzle:FormattingEnabled = true.
++      @VisualDesigner.FormMember (NeedsInitialize="false", InitializeArray="true").
++      define variable arrayvar1 as System.Object extent 21 no-undo.
++      arrayvar1[1] = "Все".
++      arrayvar1[2] = "1".
++      arrayvar1[3] = "2".
++      arrayvar1[4] = "3".
++      arrayvar1[5] = "4".
++      arrayvar1[6] = "5".
++      arrayvar1[7] = "6".
++      arrayvar1[8] = "7".
++      arrayvar1[9] = "8".
++      arrayvar1[10] = "9".
++      arrayvar1[11] = "10".
++      arrayvar1[12] = "11".
++      arrayvar1[13] = "12".
++      arrayvar1[14] = "13".
++      arrayvar1[15] = "14".
++      arrayvar1[16] = "15".
++      arrayvar1[17] = "16".
++      arrayvar1[18] = "17".
++      arrayvar1[19] = "18".
++      arrayvar1[20] = "19".
++      arrayvar1[21] = "20".
++      this-object:nozzle:Items:AddRange(arrayvar1).
++      this-object:nozzle:Location = new System.Drawing.Point(241, 42).
++      this-object:nozzle:Name = "nozzle".
++      this-object:nozzle:Size = new System.Drawing.Size(121, 21).
++      this-object:nozzle:TabIndex = 7.
++      this-object:nozzle:Text = "Все".
++      /*  */
++      /* label3 */
++      /*  */
++      this-object:label3:Location = new System.Drawing.Point(194, 81).
++      this-object:label3:Name = "label3".
++      this-object:label3:Size = new System.Drawing.Size(40, 23).
++      this-object:label3:TabIndex = 8.
++      this-object:label3:Text = "-".
++      this-object:label3:TextAlign = System.Drawing.ContentAlignment:MiddleCenter.
++      this-object:label3:UseCompatibleTextRendering = true.
++      /*  */
++      /* dateEnd */
++      /*  */
++      this-object:dateEnd:CustomFormat = "dd.MM.yyyy HH:mm:ss.sss".
++      this-object:dateEnd:Format = System.Windows.Forms.DateTimePickerFormat:Custom.
++      this-object:dateEnd:Location = new System.Drawing.Point(241, 81).
++      this-object:dateEnd:Name = "dateEnd".
++      this-object:dateEnd:ShowCheckBox = true.
++      this-object:dateEnd:Size = new System.Drawing.Size(173, 20).
++      this-object:dateEnd:TabIndex = 9.
++      /*  */
++      /* trkdel */
++      /*  */
++      this-object:AcceptButton = this-object:buttonOk.
++      this-object:CancelButton = this-object:buttonCancel.
++      this-object:ClientSize = new System.Drawing.Size(426, 118).
++      this-object:Controls:Add(this-object:dateEnd).
++      this-object:Controls:Add(this-object:label3).
++      this-object:Controls:Add(this-object:nozzle).
++      this-object:Controls:Add(this-object:label2).
++      this-object:Controls:Add(this-object:pump).
++      this-object:Controls:Add(this-object:label1).
++      this-object:Controls:Add(this-object:dateStart).
++      this-object:Controls:Add(this-object:buttonCancel).
++      this-object:Controls:Add(this-object:buttonOk).
++      this-object:FormBorderStyle = System.Windows.Forms.FormBorderStyle:FixedDialog.
++      this-object:MaximizeBox = false.
++      this-object:MinimizeBox = false.
++      this-object:Name = "trkdel".
++      this-object:ShowInTaskbar = false.
++      this-object:StartPosition = System.Windows.Forms.FormStartPosition:CenterParent.
++      this-object:Text = "Удаление счетчиков ТРК".
++      this-object:ResumeLayout(false).
++      catch e as Progress.Lang.Error:
++         undo, throw e.
++      end catch.
++   end method. 
++ 
++   method public void ShowModalDialog(  ):
++      
++      wait-for this-object:ShowDialog().
++
++   end method.
++
++
++ 
++end class.
+diff --git a/ibs/th/ref/trkdel.resx b/ibs/th/ref/trkdel.resx
+new file mode 100644
+--- /dev/null
++++ b/ibs/th/ref/trkdel.resx
+@@ -0,0 +1,119 @@
++<?xml version="1.0" encoding="utf-8" standalone="no"?><root>
++  <!-- 
++    Microsoft ResX Schema 
++    
++    Version 2.0
++    
++    The primary goals of this format is to allow a simple XML format 
++    that is mostly human readable. The generation and parsing of the 
++    various data types are done through the TypeConverter classes 
++    associated with the data types.
++    
++    Example:
++    
++    ... ado.net/XML headers & schema ...
++    <resheader name="resmimetype">text/microsoft-resx</resheader>
++    <resheader name="version">2.0</resheader>
++    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
++    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
++    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
++    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
++    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
++        <value>[base64 mime encoded serialized .NET Framework object]</value>
++    </data>
++    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
++        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
++        <comment>This is a comment</comment>
++    </data>
++                
++    There are any number of "resheader" rows that contain simple 
++    name/value pairs.
++    
++    Each data row contains a name, and value. The row also contains a 
++    type or mimetype. Type corresponds to a .NET class that support 
++    text/value conversion through the TypeConverter architecture. 
++    Classes that don't support this are serialized and stored with the 
++    mimetype set.
++    
++    The mimetype is used for serialized objects, and tells the 
++    ResXResourceReader how to depersist the object. This is currently not 
++    extensible. For a given mimetype the value must be set accordingly:
++    
++    Note - application/x-microsoft.net.object.binary.base64 is the format 
++    that the ResXResourceWriter will generate, however the reader can 
++    read any of the formats listed below.
++    
++    mimetype: application/x-microsoft.net.object.binary.base64
++    value   : The object must be serialized with 
++            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
++            : and then encoded with base64 encoding.
++    
++    mimetype: application/x-microsoft.net.object.soap.base64
++    value   : The object must be serialized with 
++            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
++            : and then encoded with base64 encoding.
++
++    mimetype: application/x-microsoft.net.object.bytearray.base64
++    value   : The object must be serialized into a byte array 
++            : using a System.ComponentModel.TypeConverter
++            : and then encoded with base64 encoding.
++    -->
++  <xsd:schema xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" xmlns:xsd="http://www.w3.org/2001/XMLSchema" id="root">
++    <xsd:import namespace="http://www.w3.org/XML/1998/namespace"/>
++    <xsd:element msdata:IsDataSet="true" name="root">
++      <xsd:complexType>
++        <xsd:choice maxOccurs="unbounded">
++          <xsd:element name="metadata">
++            <xsd:complexType>
++              <xsd:sequence>
++                <xsd:element minOccurs="0" name="value" type="xsd:string"/>
++              </xsd:sequence>
++              <xsd:attribute name="name" type="xsd:string" use="required"/>
++              <xsd:attribute name="type" type="xsd:string"/>
++              <xsd:attribute name="mimetype" type="xsd:string"/>
++              <xsd:attribute ref="xml:space"/>
++            </xsd:complexType>
++          </xsd:element>
++          <xsd:element name="assembly">
++            <xsd:complexType>
++              <xsd:attribute name="alias" type="xsd:string"/>
++              <xsd:attribute name="name" type="xsd:string"/>
++            </xsd:complexType>
++          </xsd:element>
++          <xsd:element name="data">
++            <xsd:complexType>
++              <xsd:sequence>
++                <xsd:element minOccurs="0" msdata:Ordinal="1" name="value" type="xsd:string"/>
++                <xsd:element minOccurs="0" msdata:Ordinal="2" name="comment" type="xsd:string"/>
++              </xsd:sequence>
++              <xsd:attribute msdata:Ordinal="1" name="name" type="xsd:string" use="required"/>
++              <xsd:attribute msdata:Ordinal="3" name="type" type="xsd:string"/>
++              <xsd:attribute msdata:Ordinal="4" name="mimetype" type="xsd:string"/>
++              <xsd:attribute ref="xml:space"/>
++            </xsd:complexType>
++          </xsd:element>
++          <xsd:element name="resheader">
++            <xsd:complexType>
++              <xsd:sequence>
++                <xsd:element minOccurs="0" msdata:Ordinal="1" name="value" type="xsd:string"/>
++              </xsd:sequence>
++              <xsd:attribute name="name" type="xsd:string" use="required"/>
++            </xsd:complexType>
++          </xsd:element>
++        </xsd:choice>
++      </xsd:complexType>
++    </xsd:element>
++  </xsd:schema>
++  <resheader name="resmimetype">
++    <value>text/microsoft-resx</value>
++  </resheader>
++  <resheader name="version">
++    <value>2.0</value>
++  </resheader>
++  <resheader name="reader">
++    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
++  </resheader>
++  <resheader name="writer">
++    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
++  </resheader>
++</root>
+\ No newline at end of file
+diff --git a/str/send-pump-form.p b/str/send-pump-form.p
+--- a/str/send-pump-form.p
++++ b/str/send-pump-form.p
+@@ -1,4 +1,5 @@
+ define input  parameter parparentproc as handle no-undo.
+ define variable trksend as ibs.th.ref.trksend no-undo.
+ trksend = new ibs.th.ref.trksend(parparentproc).
+-wait-for System.Windows.Forms.Application:Run (trksend). 
+\ No newline at end of file
++wait-for System.Windows.Forms.Application:Run (trksend).
++delete object trksend.
+\ No newline at end of file
+diff --git a/str/trk-del-form.p b/str/trk-del-form.p
+new file mode 100644
+--- /dev/null
++++ b/str/trk-del-form.p
+@@ -0,0 +1,4 @@
++define variable trkdel as ibs.th.ref.trkdel no-undo.
++trkdel = new ibs.th.ref.trkdel().
++wait-for System.Windows.Forms.Application:Run (trkdel).
++delete object trkdel.
+\ No newline at end of file
+diff --git a/str/trkdel.p b/str/trkdel.p
+new file mode 100644
+--- /dev/null
++++ b/str/trkdel.p
+@@ -0,0 +1,54 @@
++   block-level on error undo, throw.
++  
++  
++   define input  parameter ipump       as integer  no-undo.
++   define input  parameter iNozzle      as integer  no-undo.
++   define input  parameter idateStart as datetime no-undo.
++   define input  parameter idateEnd   as datetime no-undo.
++   
++   define variable mBufTargetTable as handle    no-undo.
++   define variable mBufSourseTable as handle    no-undo.
++   define variable mQuery          as handle    no-undo.
++   define variable mWhere          as character no-undo.
++   
++   
++   create buffer mBufSourseTable for table "pump-atd".
++   create query mQuery.
++   if ipump ne ?
++   then do:
++      if mWhere ne "" then mWhere = mWhere + " and ".
++      mWhere =  mWhere + substitute ("&1.&2 eq &3",mBufSourseTable:name, "pump", ipump).
++   end.
++   if iNozzle ne ?
++   then do:
++      if mWhere ne "" then mWhere = mWhere + " and ".
++      mWhere =  mWhere + substitute ("&1.&2 eq &3",mBufSourseTable:name, "Nozzle", iNozzle).
++   end.
++   
++   if idateStart ne ?
++   then do:
++      if mWhere ne "" then mWhere = mWhere + " and ".
++      mWhere =  mWhere + substitute ("&1.&2 ge '&3'",mBufSourseTable:name, "ReferenceTime", idateStart).
++   end.
++   if idateEnd ne ?
++   then do:
++      if mWhere ne "" then mWhere = mWhere + " and ".
++      mWhere =  mWhere + substitute ("&1.&2 le '&3'",mBufSourseTable:name, "ReferenceTime", idateEnd).
++   end.
++/*   message mWhere    */
++/*   view-as alert-box.*/
++   do transaction:
++   mQuery:set-buffers(mBufSourseTable).
++   mQuery:query-prepare("preselect EACH " + mBufSourseTable:name + " where " + mWhere + " exclusive-lock").
++   mQuery:query-open().
++   mQuery:get-first().
++   
++   do while mBufSourseTable:available:
++      
++      mBufSourseTable:buffer-delete ().  
++      mQuery:get-next().
++   end.
++   mQuery:query-close().
++   delete object mQuery.
++   delete object mBufSourseTable.
++   end.
+\ No newline at end of file
+diff --git a/str/trkdel60.p b/str/trkdel60.p
+new file mode 100644
+--- /dev/null
++++ b/str/trkdel60.p
+@@ -0,0 +1,1 @@
++run str/trkdel.p (?, ?, ?, add-interval (now, -60,"days")).
+\ No newline at end of file

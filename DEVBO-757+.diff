@@ -1,0 +1,1376 @@
+# HG changeset patch
+# User BelovaMM
+# Parent  6a53281579ab3f09cc741487036e95353a3b4491
+refs #DEVBO-757 !!!Разработка!!! Огранич. выборки топлива на транзакцию #ZI-1004
+Добавлено - Администратор/Сервис/Служебные программы/ Справочник Выносных ТРК,
+Ограничение налива топлива, Платежей юридических лиц, доступ закрыт по ключу базы
+https://msk-exp-jira.expertek.local/browse/DEVBO-757
+https://msk-exp-jira.expertek.local/browse/ZI-1004
+
+diff --git a/gbl/menuloa2.p b/gbl/menuloa2.p
+--- a/gbl/menuloa2.p
++++ b/gbl/menuloa2.p
+@@ -2045,6 +2045,39 @@ define variable vss-description as chara
+   " "
+   "yes"
+ }
++
++{ gbl/menuload.i
++  {&bef-menuload_service_utility}
++  "'Справочник Выносных ТРК'"
++  "'ref/trk-remote.w'"
++  " "
++  " "
++  " "
++  "'ExpertekIBS'"
++  "yes"
++}
++
++{ gbl/menuload.i
++  {&bef-menuload_service_utility}
++  "'Справочник Платежей юридических лиц'"
++  "'ref/legal-pay.w'"
++  " "
++  " "
++  " "
++  "'ExpertekIBS'"
++  "yes"
++}
++
++{ gbl/menuload.i
++  {&bef-menuload_service_utility}
++  "'Справочник Ограничения налива топлива'"
++  "'ref/fuel-limit.w'"
++  " "
++  " "
++  " "
++  "'ExpertekIBS'"
++  "yes"
++}
+ /* -------------------------------------------------------------------------- */
+ /* {&bef-menuload_service_check}                                                  */
+ /* Сервис/ Программы проверки                                                 */
+diff --git a/ref/fuel-limit-line.w b/ref/fuel-limit-line.w
+new file mode 100644
+--- /dev/null
++++ b/ref/fuel-limit-line.w
+@@ -0,0 +1,348 @@
++&ANALYZE-SUSPEND _VERSION-NUMBER UIB_v8r12 GUI
++&ANALYZE-RESUME
++/* Connected Databases 
++          ub               PROGRESS
++*/
++&Scoped-define WINDOW-NAME CURRENT-WINDOW
++&Scoped-define FRAME-NAME Dialog-Frame
++
++
++/* Temp-Table and Buffer definitions                                    */
++DEFINE BUFFER fuel-limit FOR ub.fuel-limit.
++DEFINE BUFFER fuel-limit-line FOR ub.fuel-limit-line.
++
++
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
++/*
++
++$Revision$
++$Author$
++$Date$
++$Workfile$
++$Archive$
++
++Список выносных ТРК
++
++Автор: Белова Марина Михайловна
++Дата создания: 08/12/2026
++Author: Belova Marina
++Creation date: 08/12/2026
++
++*/
++/*          This .W file was created with the Progress UIB.             */
++/*----------------------------------------------------------------------*/
++
++/* ***************************  Definitions  ************************** */
++
++/* Parameters Definitions ---                                           */
++define input parameter parparentproc as widget-handle no-undo .
++define input parameter p-obj-type  like ub.fuel-limit-line.obj-type no-undo .
++define input parameter p-obj-code  like ub.fuel-limit-line.obj-code no-undo .
++define input parameter p-limit-id  like ub.fuel-limit-line.obj-code no-undo .
++
++/* Local Variable Definitions ---                                       */
++define variable vss-revision    AS CHAR NO-UNDO INIT "$Revision$":U.
++define variable vss-author      AS CHAR NO-UNDO INIT "$Author$":U.
++define variable vss-date        AS CHAR NO-UNDO INIT "$Date$":U.
++define variable vss-workfile    AS CHAR NO-UNDO INIT "$Workfile$":U.
++define variable vss-archive     AS CHAR NO-UNDO INIT "$Archive$":U.
++define variable vss-description AS CHAR NO-UNDO INIT "Список выносных ТРК":U.
++{ cmp/vssrevis.i }
++
++{ cmp/str-glbl.i }
++/*{ cmp/library.i }
++{ cmp/showinf.i }
++/*{ gbl/getcntxt.i def }*/
++{ cmp/r-pril.i new }*/
++{ gbl/waitfram.i }
++/*{ gbl/prn-lib.i }
++{ gbl/cur-time.i }
++{ gbl/flt-def.i }
++{ gbl/fltfield.i }*/
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&ANALYZE-SUSPEND _UIB-PREPROCESSOR-BLOCK 
++
++/* ********************  Preprocessor Definitions  ******************** */
++
++&Scoped-define PROCEDURE-TYPE DIALOG-BOX
++&Scoped-define DB-AWARE no
++
++/* Name of designated FRAME-NAME and/or first browse and/or first query */
++&Scoped-define FRAME-NAME Dialog-Frame
++&Scoped-define BROWSE-NAME br-fuel-limit-line
++
++/* Internal Tables (found by Frame, Query & Browse Queries)             */
++&Scoped-define INTERNAL-TABLES fuel-limit-line
++
++/* Definitions for BROWSE br-fuel-limit-line                            */
++&Scoped-define FIELDS-IN-QUERY-br-fuel-limit-line fuel-limit-line.limit-day fuel-limit-line.strt-time fuel-limit-line.end-time   
++&Scoped-define ENABLED-FIELDS-IN-QUERY-br-fuel-limit-line   
++&Scoped-define SELF-NAME br-fuel-limit-line
++&Scoped-define QUERY-STRING-br-fuel-limit-line FOR EACH fuel-limit-line WHERE    fuel-limit-line.obj-type = p-obj-type AND    fuel-limit-line.obj-code = p-obj-code AND    fuel-limit-line.limit-id = p-limit-id NO-LOCK INDEXED-REPOSITION
++&Scoped-define OPEN-QUERY-br-fuel-limit-line OPEN QUERY {&SELF-NAME} FOR EACH fuel-limit-line WHERE    fuel-limit-line.obj-type = p-obj-type AND    fuel-limit-line.obj-code = p-obj-code AND    fuel-limit-line.limit-id = p-limit-id NO-LOCK INDEXED-REPOSITION.
++&Scoped-define TABLES-IN-QUERY-br-fuel-limit-line fuel-limit-line
++&Scoped-define FIRST-TABLE-IN-QUERY-br-fuel-limit-line fuel-limit-line
++
++
++/* Definitions for DIALOG-BOX Dialog-Frame                              */
++&Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame ~
++    ~{&OPEN-QUERY-br-fuel-limit-line}
++
++/* Standard List Definitions                                            */
++&Scoped-Define ENABLED-OBJECTS b-quit B-Help br-fuel-limit-line 
++
++/* Custom List Definitions                                              */
++/* List-1,List-2,List-3,List-4,List-5,List-6                            */
++
++/* _UIB-PREPROCESSOR-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* ************************  Function Prototypes ********************** */
++
++
++
++/* ***********************  Control Definitions  ********************** */
++
++/* Define a dialog box                                                  */
++
++/* Definitions of the field level widgets                               */
++DEFINE BUTTON B-Help 
++     LABEL "Помо&щь" 
++     SIZE 3 BY 1
++     BGCOLOR 8 .
++
++DEFINE BUTTON b-quit AUTO-END-KEY 
++     LABEL "&Выход" 
++     SIZE 10 BY 1
++     BGCOLOR 8 .
++
++/* Query definitions                                                    */
++&ANALYZE-SUSPEND
++DEFINE QUERY br-fuel-limit-line FOR 
++      fuel-limit-line SCROLLING.
++&ANALYZE-RESUME
++
++/* Browse definitions                                                   */
++DEFINE BROWSE br-fuel-limit-line
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS br-fuel-limit-line Dialog-Frame _FREEFORM
++  QUERY br-fuel-limit-line NO-LOCK DISPLAY
++      fuel-limit-line.limit-day FORMAT "x(8)":U
++      fuel-limit-line.strt-time FORMAT "x(8)":U
++      fuel-limit-line.end-time FORMAT "x(8)":U WIDTH 13.13
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++    WITH NO-ROW-MARKERS SEPARATORS SIZE 40 BY 17.33 FIT-LAST-COLUMN.
++
++
++/* ************************  Frame Definitions  *********************** */
++
++DEFINE FRAME Dialog-Frame
++     b-quit AT ROW 1 COL 1
++     B-Help AT ROW 1 COL 38
++     br-fuel-limit-line AT ROW 2 COL 1.5 WIDGET-ID 100
++     SPACE(0.12) SKIP(0.00)
++    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
++         SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
++         TITLE "Расписание Ид: " + STRING(p-limit-id)
++         CANCEL-BUTTON b-quit.
++
++
++/* *********************** Procedure Settings ************************ */
++
++&ANALYZE-SUSPEND _PROCEDURE-SETTINGS
++/* Settings for THIS-PROCEDURE
++   Type: DIALOG-BOX
++   Allow: Basic,Browse,DB-Fields,Query
++   Temp-Tables and Buffers:
++      TABLE: fuel-limit B "?" ? ub fuel-limit
++      TABLE: fuel-limit-line B "?" ? ub fuel-limit-line
++   END-TABLES.
++ */
++&ANALYZE-RESUME _END-PROCEDURE-SETTINGS
++
++
++
++/* ***********  Runtime Attributes and AppBuilder Settings  *********** */
++
++&ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
++/* SETTINGS FOR DIALOG-BOX Dialog-Frame
++   FRAME-NAME                                                           */
++/* BROWSE-TAB br-fuel-limit-line B-Help Dialog-Frame */
++ASSIGN 
++       FRAME Dialog-Frame:SCROLLABLE       = FALSE
++       FRAME Dialog-Frame:HIDDEN           = TRUE.
++
++/* _RUN-TIME-ATTRIBUTES-END */
++&ANALYZE-RESUME
++
++
++/* Setting information for Queries and Browse Widgets fields            */
++
++&ANALYZE-SUSPEND _QUERY-BLOCK BROWSE br-fuel-limit-line
++/* Query rebuild information for BROWSE br-fuel-limit-line
++     _START_FREEFORM
++OPEN QUERY {&SELF-NAME} FOR EACH fuel-limit-line WHERE
++   fuel-limit-line.obj-type = p-obj-type AND
++   fuel-limit-line.obj-code = p-obj-code AND
++   fuel-limit-line.limit-id = p-limit-id
++NO-LOCK INDEXED-REPOSITION.
++     _END_FREEFORM
++     _Options          = "NO-LOCK INDEXED-REPOSITION"
++     _Query            is OPENED
++*/  /* BROWSE br-fuel-limit-line */
++&ANALYZE-RESUME
++
++ 
++
++
++
++/* ************************  Control Triggers  ************************ */
++
++&Scoped-define SELF-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL Dialog-Frame Dialog-Frame
++ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Расписание ограничения налива топлива на транзакцию */
++DO:
++  APPLY "END-ERROR":U TO SELF.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define BROWSE-NAME br-fuel-limit-line
++&UNDEFINE SELF-NAME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame 
++
++
++/* ***************************  Main Block  *************************** */
++
++/* Parent the dialog-box to the ACTIVE-WINDOW, if there is no parent.   */
++IF VALID-HANDLE(ACTIVE-WINDOW) AND FRAME {&FRAME-NAME}:PARENT eq ?
++THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
++{ gbl/app_help.i }
++&scop b-quit ~{&b-exit~}
++{ gbl/hot-key.i b-quit }
++/*{ gbl/setfltnm.i }*/
++
++/* Now enable the interface and wait for the exit condition.            */
++/* (NOTE: handle ERROR and END-KEY so cleanup code will always fire.    */
++MAIN-BLOCK:
++DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
++   ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
++  /*{ gbl/getcntxt.i get }*/
++  
++  RUN enable_UI.
++
++  WAIT-FOR GO OF FRAME {&FRAME-NAME}.
++END.
++RUN disable_UI.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* **********************  Internal Procedures  *********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
++PROCEDURE disable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     DISABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we clean-up the user-interface by deleting
++               dynamic widgets we have created and/or hide 
++               frames.  This procedure is usually called when
++               we are ready to "clean-up" after running.
++------------------------------------------------------------------------------*/
++  /* Hide all frames. */
++  HIDE FRAME Dialog-Frame.
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE enable_UI Dialog-Frame  _DEFAULT-ENABLE
++PROCEDURE enable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     ENABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we display/view/enable the widgets in the
++               user-interface.  In addition, OPEN all queries
++               associated with each FRAME and BROWSE.
++               These statements here are based on the "Other 
++               Settings" section of the widget Property Sheets.
++------------------------------------------------------------------------------*/
++  ENABLE b-quit B-Help br-fuel-limit-line 
++      WITH FRAME Dialog-Frame.
++  VIEW FRAME Dialog-Frame.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++/* ************************  Function Implementations ***************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION get-emitent Dialog-Frame 
++FUNCTION get-emitent RETURNS CHARACTER
++  ( input par-emitent-host-code  as integer ) :
++/*------------------------------------------------------------------------------
++  Purpose:
++    Notes:
++------------------------------------------------------------------------------*/
++
++if par-emitent-host-code = 0 then return "Глобальная".
++
++find first ub.clients no-lock where
++            ub.clients.obj-type = {&cmp} and
++            ub.clients.obj-code = par-emitent-host-code no-error.
++if not avail ub.clients then return "?".
++return ub.clients.obj-name.
++END FUNCTION.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION get-region Dialog-Frame 
++FUNCTION get-region RETURNS CHARACTER
++  ( input p-host-code as integer, input p-obj-type as character, input p-obj-code as integer ) :
++/*------------------------------------------------------------------------------
++  Purpose:
++    Notes:
++------------------------------------------------------------------------------*/
++define variable par-region as character no-undo.
++  if p-host-code = 0 and
++       p-obj-type = "":U and
++       p-obj-code = 0 then do:
++       par-region = "Глобально".
++       return par-region.
++    end.
++    if p-obj-type = "" and
++       p-obj-code = 0 then do:
++       par-region = fill({&space-char}, 2) + "Фирма" + {&space-char} + string(p-host-code).
++       return par-region.
++    end.
++    par-region = fill({&space-char}, 4) + p-obj-type + {&space-char} + string(p-obj-code).
++    return par-region.
++END FUNCTION.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION get-use-on-cd Dialog-Frame 
++FUNCTION get-use-on-cd RETURNS CHARACTER
++  ( INPUT p-mask-field AS INTEGER ) :
++&SCOPED-DEFINE use-on-cd-code string(p-mask-field)
++ RETURN {&use-on-cd-name}.   /* Function return value. */
++
++END FUNCTION.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
+diff --git a/ref/fuel-limit.w b/ref/fuel-limit.w
+new file mode 100644
+--- /dev/null
++++ b/ref/fuel-limit.w
+@@ -0,0 +1,336 @@
++&ANALYZE-SUSPEND _VERSION-NUMBER UIB_v8r12 GUI
++&ANALYZE-RESUME
++/* Connected Databases 
++          ub               PROGRESS
++*/
++&Scoped-define WINDOW-NAME CURRENT-WINDOW
++&Scoped-define FRAME-NAME Dialog-Frame
++
++
++/* Temp-Table and Buffer definitions                                    */
++DEFINE BUFFER fuel-limit FOR ub.fuel-limit.
++
++
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
++/*
++
++$Revision$
++$Author$
++$Date$
++$Workfile$
++$Archive$
++
++Справочник «Ограничение налива топлива на тразакцию» 
++
++Автор: Белова Марина Михайловна
++Дата создания: 08/12/2026
++Author: Belova Marina
++Creation date: 08/12/2026
++
++*/
++/*          This .W file was created with the Progress UIB.             */
++/*----------------------------------------------------------------------*/
++
++/* ***************************  Definitions  ************************** */
++
++/* Parameters Definitions ---                                           */
++define input parameter parparentproc as widget-handle no-undo .
++/*define input parameter p-curr-obj-type  like ub.clients.obj-type no-undo .
++define input parameter p-curr-obj-code  like ub.clients.obj-code no-undo .*/
++
++/* Local Variable Definitions ---                                       */
++define variable vss-revision    AS CHAR NO-UNDO INIT "$Revision$":U.
++define variable vss-author      AS CHAR NO-UNDO INIT "$Author$":U.
++define variable vss-date        AS CHAR NO-UNDO INIT "$Date$":U.
++define variable vss-workfile    AS CHAR NO-UNDO INIT "$Workfile$":U.
++define variable vss-archive     AS CHAR NO-UNDO INIT "$Archive$":U.
++define variable vss-description AS CHAR NO-UNDO INIT "Ограничение налива топлива на тразакцию":U.
++{ cmp/vssrevis.i }
++
++{ cmp/str-glbl.i }
++/*{ cmp/library.i }
++{ cmp/showinf.i }
++/*{ gbl/getcntxt.i def }*/
++{ cmp/r-pril.i new }*/
++{ gbl/waitfram.i }
++/*{ gbl/prn-lib.i }
++{ gbl/cur-time.i }
++{ gbl/flt-def.i }
++{ gbl/fltfield.i }*/
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&ANALYZE-SUSPEND _UIB-PREPROCESSOR-BLOCK 
++
++/* ********************  Preprocessor Definitions  ******************** */
++
++&Scoped-define PROCEDURE-TYPE DIALOG-BOX
++&Scoped-define DB-AWARE no
++
++/* Name of designated FRAME-NAME and/or first browse and/or first query */
++&Scoped-define FRAME-NAME Dialog-Frame
++&Scoped-define BROWSE-NAME br-fuel-limit
++
++/* Internal Tables (found by Frame, Query & Browse Queries)             */
++&Scoped-define INTERNAL-TABLES fuel-limit
++
++/* Definitions for BROWSE br-fuel-limit                                 */
++&Scoped-define FIELDS-IN-QUERY-br-fuel-limit fuel-limit.limit-id fuel-limit.name fuel-limit.fuel-code fuel-limit.beg-date fuel-limit.end-date fuel-limit.individ-max fuel-limit.rem-individ-max fuel-limit.rem-legal-max fuel-limit.legal-max   
++&Scoped-define ENABLED-FIELDS-IN-QUERY-br-fuel-limit   
++&Scoped-define SELF-NAME br-fuel-limit
++&Scoped-define QUERY-STRING-br-fuel-limit FOR EACH fuel-limit NO-LOCK INDEXED-REPOSITION
++&Scoped-define OPEN-QUERY-br-fuel-limit OPEN QUERY {&SELF-NAME} FOR EACH fuel-limit NO-LOCK INDEXED-REPOSITION.
++&Scoped-define TABLES-IN-QUERY-br-fuel-limit fuel-limit
++&Scoped-define FIRST-TABLE-IN-QUERY-br-fuel-limit fuel-limit
++
++
++/* Definitions for DIALOG-BOX Dialog-Frame                              */
++&Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame ~
++    ~{&OPEN-QUERY-br-fuel-limit}
++
++/* Standard List Definitions                                            */
++&Scoped-Define ENABLED-OBJECTS b-quit b-shedule B-Help br-fuel-limit 
++
++/* Custom List Definitions                                              */
++/* List-1,List-2,List-3,List-4,List-5,List-6                            */
++
++/* _UIB-PREPROCESSOR-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* ************************  Function Prototypes ********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD get-emitent Dialog-Frame 
++FUNCTION get-emitent RETURNS CHARACTER
++  ( input par-emitent-host-code  as integer )  FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD get-region Dialog-Frame 
++FUNCTION get-region RETURNS CHARACTER
++  ( input p-host-code as integer, input p-obj-type as character, input p-obj-code as integer )  FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD get-use-on-cd Dialog-Frame 
++FUNCTION get-use-on-cd RETURNS CHARACTER
++  ( INPUT p-mask-field AS INTEGER )  FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* ***********************  Control Definitions  ********************** */
++
++/* Define a dialog box                                                  */
++
++/* Definitions of the field level widgets                               */
++DEFINE BUTTON B-Help 
++     LABEL "Помо&щь" 
++     SIZE 3 BY 1
++     BGCOLOR 8 .
++
++DEFINE BUTTON b-quit AUTO-END-KEY 
++     LABEL "&Выход" 
++     SIZE 10 BY 1
++     BGCOLOR 8 .
++
++DEFINE BUTTON b-shedule AUTO-END-KEY 
++     LABEL "&Расписание" 
++     SIZE 16 BY 1
++     BGCOLOR 8 .
++
++/* Query definitions                                                    */
++&ANALYZE-SUSPEND
++DEFINE QUERY br-fuel-limit FOR 
++      fuel-limit SCROLLING.
++&ANALYZE-RESUME
++
++/* Browse definitions                                                   */
++DEFINE BROWSE br-fuel-limit
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS br-fuel-limit Dialog-Frame _FREEFORM
++  QUERY br-fuel-limit NO-LOCK DISPLAY
++      fuel-limit.limit-id FORMAT ">>>>>9":U
++      fuel-limit.name FORMAT "x(20)":U
++      fuel-limit.fuel-code FORMAT "x(10)":U
++      fuel-limit.beg-date FORMAT "99/99/9999":U
++      fuel-limit.end-date FORMAT "99/99/9999":U
++      fuel-limit.individ-max FORMAT "->,>>>,>>9":U
++      fuel-limit.rem-individ-max FORMAT "->,>>>,>>9":U      
++      fuel-limit.legal-max FORMAT "->>,>>>,>>9":U
++      fuel-limit.rem-legal-max FORMAT "->,>>>,>>9":U
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++    WITH NO-ROW-MARKERS SEPARATORS SIZE 110 BY 17.33 FIT-LAST-COLUMN.
++
++
++/* ************************  Frame Definitions  *********************** */
++
++DEFINE FRAME Dialog-Frame
++     b-quit AT ROW 1 COL 1
++     b-shedule AT ROW 1 COL 16 WIDGET-ID 4
++     B-Help AT ROW 1 COL 108
++     br-fuel-limit AT ROW 2 COL 1 WIDGET-ID 100
++     SPACE(0.24) SKIP(0.00)
++    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
++         SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
++         TITLE "Ограничение налива топлива на транзакцию"
++         CANCEL-BUTTON b-quit.
++
++
++/* *********************** Procedure Settings ************************ */
++
++&ANALYZE-SUSPEND _PROCEDURE-SETTINGS
++/* Settings for THIS-PROCEDURE
++   Type: DIALOG-BOX
++   Allow: Basic,Browse,DB-Fields,Query
++   Temp-Tables and Buffers:
++      TABLE: fuel-limit B "?" ? ub fuel-limit
++   END-TABLES.
++ */
++&ANALYZE-RESUME _END-PROCEDURE-SETTINGS
++
++
++
++/* ***********  Runtime Attributes and AppBuilder Settings  *********** */
++
++&ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
++/* SETTINGS FOR DIALOG-BOX Dialog-Frame
++   FRAME-NAME                                                           */
++/* BROWSE-TAB br-fuel-limit B-Help Dialog-Frame */
++ASSIGN 
++       FRAME Dialog-Frame:SCROLLABLE       = FALSE
++       FRAME Dialog-Frame:HIDDEN           = TRUE.
++
++/* _RUN-TIME-ATTRIBUTES-END */
++&ANALYZE-RESUME
++
++
++/* Setting information for Queries and Browse Widgets fields            */
++
++&ANALYZE-SUSPEND _QUERY-BLOCK BROWSE br-fuel-limit
++/* Query rebuild information for BROWSE br-fuel-limit
++     _START_FREEFORM
++OPEN QUERY {&SELF-NAME} FOR EACH fuel-limit NO-LOCK INDEXED-REPOSITION.
++     _END_FREEFORM
++     _Options          = "NO-LOCK INDEXED-REPOSITION"
++     _Query            is OPENED
++*/  /* BROWSE br-fuel-limit */
++&ANALYZE-RESUME
++
++ 
++
++
++
++/* ************************  Control Triggers  ************************ */
++
++&Scoped-define SELF-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL Dialog-Frame Dialog-Frame
++ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Ограничение налива топлива на транзакцию */
++DO:
++  APPLY "END-ERROR":U TO SELF.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define SELF-NAME b-shedule
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL b-shedule Dialog-Frame
++ON CHOOSE OF b-shedule IN FRAME Dialog-Frame /* Расписание */
++DO:
++    if available fuel-limit then do:
++      run ref/fuel-limit-line.w (parParentProc,
++                                 fuel-limit.obj-type,
++                                 fuel-limit.obj-code,
++                                 fuel-limit.limit-id
++                                 ) no-error.
++      return no-apply.                           
++    end.                             
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define BROWSE-NAME br-fuel-limit
++&UNDEFINE SELF-NAME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame 
++
++
++/* ***************************  Main Block  *************************** */
++
++/* Parent the dialog-box to the ACTIVE-WINDOW, if there is no parent.   */
++IF VALID-HANDLE(ACTIVE-WINDOW) AND FRAME {&FRAME-NAME}:PARENT eq ?
++THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
++{ gbl/app_help.i }
++&scop b-quit ~{&b-exit~}
++{ gbl/hot-key.i b-quit }
++/*{ gbl/setfltnm.i }*/
++
++/* Now enable the interface and wait for the exit condition.            */
++/* (NOTE: handle ERROR and END-KEY so cleanup code will always fire.    */
++MAIN-BLOCK:
++DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
++   ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
++  /*{ gbl/getcntxt.i get }*/
++  
++  RUN enable_UI.
++
++  WAIT-FOR GO OF FRAME {&FRAME-NAME}.
++END.
++RUN disable_UI.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* **********************  Internal Procedures  *********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
++PROCEDURE disable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     DISABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we clean-up the user-interface by deleting
++               dynamic widgets we have created and/or hide 
++               frames.  This procedure is usually called when
++               we are ready to "clean-up" after running.
++------------------------------------------------------------------------------*/
++  /* Hide all frames. */
++  HIDE FRAME Dialog-Frame.
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE enable_UI Dialog-Frame  _DEFAULT-ENABLE
++PROCEDURE enable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     ENABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we display/view/enable the widgets in the
++               user-interface.  In addition, OPEN all queries
++               associated with each FRAME and BROWSE.
++               These statements here are based on the "Other 
++               Settings" section of the widget Property Sheets.
++------------------------------------------------------------------------------*/
++  ENABLE b-quit b-shedule B-Help br-fuel-limit 
++      WITH FRAME Dialog-Frame.
++  VIEW FRAME Dialog-Frame.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++/* ************************  Function Implementations ***************** */
++
++
++
+diff --git a/ref/legal-pay.w b/ref/legal-pay.w
+new file mode 100644
+--- /dev/null
++++ b/ref/legal-pay.w
+@@ -0,0 +1,306 @@
++&ANALYZE-SUSPEND _VERSION-NUMBER UIB_v8r12 GUI
++&ANALYZE-RESUME
++/* Connected Databases 
++          ub               PROGRESS
++*/
++&Scoped-define WINDOW-NAME CURRENT-WINDOW
++&Scoped-define FRAME-NAME Dialog-Frame
++
++
++/* Temp-Table and Buffer definitions                                    */
++DEFINE BUFFER legal-pay FOR legal-pay.
++
++
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
++/*
++
++$Revision$
++$Author$
++$Date$
++$Workfile$
++$Archive$
++
++Справочник Форма платежа по сущности субъекта
++
++Автор: Белова Марина Михайловна
++Дата создания: 08/12/2026
++Author: Belova Marina
++Creation date: 08/12/2026
++
++*/
++/*          This .W file was created with the Progress UIB.             */
++/*----------------------------------------------------------------------*/
++
++/* ***************************  Definitions  ************************** */
++
++/* Parameters Definitions ---                                           */
++define input parameter parparentproc as widget-handle no-undo .
++/*define input parameter p-curr-obj-type  like ub.clients.obj-type no-undo .
++define input parameter p-curr-obj-code  like ub.clients.obj-code no-undo .*/
++
++/* Local Variable Definitions ---                                       */
++define variable vss-revision    AS CHAR NO-UNDO INIT "$Revision$":U.
++define variable vss-author      AS CHAR NO-UNDO INIT "$Author$":U.
++define variable vss-date        AS CHAR NO-UNDO INIT "$Date$":U.
++define variable vss-workfile    AS CHAR NO-UNDO INIT "$Workfile$":U.
++define variable vss-archive     AS CHAR NO-UNDO INIT "$Archive$":U.
++define variable vss-description AS CHAR NO-UNDO INIT "Форма платежа по сущности субъекта":U.
++{ cmp/vssrevis.i }
++
++{ cmp/str-glbl.i }
++/*{ cmp/library.i }
++{ cmp/showinf.i }
++/*{ gbl/getcntxt.i def }*/
++{ cmp/r-pril.i new }*/
++{ gbl/waitfram.i }
++/*{ gbl/prn-lib.i }
++{ gbl/cur-time.i }
++{ gbl/flt-def.i }
++{ gbl/fltfield.i }*/
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&ANALYZE-SUSPEND _UIB-PREPROCESSOR-BLOCK 
++
++/* ********************  Preprocessor Definitions  ******************** */
++
++&Scoped-define PROCEDURE-TYPE DIALOG-BOX
++&Scoped-define DB-AWARE no
++
++/* Name of designated FRAME-NAME and/or first browse and/or first query */
++&Scoped-define FRAME-NAME Dialog-Frame
++&Scoped-define BROWSE-NAME br-legal-pay
++
++/* Internal Tables (found by Frame, Query & Browse Queries)             */
++&Scoped-define INTERNAL-TABLES legal-pay
++
++/* Definitions for BROWSE br-legal-pay                                  */
++&Scoped-define FIELDS-IN-QUERY-br-legal-pay legal-pay.cdpay-code ~
++legal-pay.subject 
++&Scoped-define ENABLED-FIELDS-IN-QUERY-br-legal-pay 
++&Scoped-define QUERY-STRING-br-legal-pay FOR EACH legal-pay NO-LOCK INDEXED-REPOSITION
++&Scoped-define OPEN-QUERY-br-legal-pay OPEN QUERY br-legal-pay FOR EACH legal-pay NO-LOCK INDEXED-REPOSITION.
++&Scoped-define TABLES-IN-QUERY-br-legal-pay legal-pay
++&Scoped-define FIRST-TABLE-IN-QUERY-br-legal-pay legal-pay
++
++
++/* Definitions for DIALOG-BOX Dialog-Frame                              */
++&Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame ~
++    ~{&OPEN-QUERY-br-legal-pay}
++
++/* Standard List Definitions                                            */
++&Scoped-Define ENABLED-OBJECTS b-quit B-Help br-legal-pay 
++
++/* Custom List Definitions                                              */
++/* List-1,List-2,List-3,List-4,List-5,List-6                            */
++
++/* _UIB-PREPROCESSOR-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* ************************  Function Prototypes ********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD get-emitent Dialog-Frame 
++FUNCTION get-emitent RETURNS CHARACTER
++  ( input par-emitent-host-code  as integer )  FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD get-region Dialog-Frame 
++FUNCTION get-region RETURNS CHARACTER
++  ( input p-host-code as integer, input p-obj-type as character, input p-obj-code as integer )  FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD get-use-on-cd Dialog-Frame 
++FUNCTION get-use-on-cd RETURNS CHARACTER
++  ( INPUT p-mask-field AS INTEGER )  FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* ***********************  Control Definitions  ********************** */
++
++/* Define a dialog box                                                  */
++
++/* Definitions of the field level widgets                               */
++DEFINE BUTTON B-Help 
++     LABEL "Помо&щь" 
++     SIZE 3 BY 1
++     BGCOLOR 8 .
++
++DEFINE BUTTON b-quit AUTO-END-KEY 
++     LABEL "&Выход" 
++     SIZE 10 BY 1
++     BGCOLOR 8 .
++
++/* Query definitions                                                    */
++&ANALYZE-SUSPEND
++DEFINE QUERY br-legal-pay FOR 
++      legal-pay SCROLLING.
++&ANALYZE-RESUME
++
++/* Browse definitions                                                   */
++DEFINE BROWSE br-legal-pay
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS br-legal-pay Dialog-Frame _STRUCTURED
++  QUERY br-legal-pay NO-LOCK DISPLAY
++      legal-pay.cdpay-code FORMAT ">>>>>>9":U WIDTH 9
++      legal-pay.subject FORMAT ">>>>>>9":U WIDTH 9
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++    WITH NO-ROW-MARKERS SEPARATORS SIZE 60.13 BY 17.33 FIT-LAST-COLUMN.
++
++
++/* ************************  Frame Definitions  *********************** */
++
++DEFINE FRAME Dialog-Frame
++     b-quit AT ROW 1 COL 1
++     B-Help AT ROW 1 COL 56.5
++     br-legal-pay AT ROW 2 COL 1.5 WIDGET-ID 100
++    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
++         SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
++         TITLE "Справочник платежей юрлиц"
++         CANCEL-BUTTON b-quit.
++
++
++/* *********************** Procedure Settings ************************ */
++
++&ANALYZE-SUSPEND _PROCEDURE-SETTINGS
++/* Settings for THIS-PROCEDURE
++   Type: DIALOG-BOX
++   Allow: Basic,Browse,DB-Fields,Query
++   Temp-Tables and Buffers:
++      TABLE: legal-pay B "?" ? ub legal-pay
++   END-TABLES.
++ */
++&ANALYZE-RESUME _END-PROCEDURE-SETTINGS
++
++
++
++/* ***********  Runtime Attributes and AppBuilder Settings  *********** */
++
++&ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
++/* SETTINGS FOR DIALOG-BOX Dialog-Frame
++   FRAME-NAME                                                           */
++/* BROWSE-TAB br-legal-pay B-Help Dialog-Frame */
++ASSIGN 
++       FRAME Dialog-Frame:SCROLLABLE       = FALSE
++       FRAME Dialog-Frame:HIDDEN           = TRUE.
++
++/* _RUN-TIME-ATTRIBUTES-END */
++&ANALYZE-RESUME
++
++
++/* Setting information for Queries and Browse Widgets fields            */
++
++&ANALYZE-SUSPEND _QUERY-BLOCK BROWSE br-legal-pay
++/* Query rebuild information for BROWSE br-legal-pay
++     _TblList          = "ub.legal-pay"
++     _Options          = "NO-LOCK INDEXED-REPOSITION"
++     _FldNameList[1]   > Temp-Tables.legal-pay.cdpay-code
++"cdpay-code" ? ? "integer" ? ? ? ? ? ? no ? no no "9" yes no no "U" "" "" "" "" "" "" 0 no 0 no no
++     _FldNameList[2]   > Temp-Tables.legal-pay.subject
++"subject" ? ? "integer" ? ? ? ? ? ? no ? no no "9" yes no no "U" "" "" "" "" "" "" 0 no 0 no no
++     _Query            is OPENED
++*/  /* BROWSE br-legal-pay */
++&ANALYZE-RESUME
++
++ 
++
++
++
++/* ************************  Control Triggers  ************************ */
++
++&Scoped-define SELF-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL Dialog-Frame Dialog-Frame
++ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Справочник платежей юрлиц */
++DO:
++  APPLY "END-ERROR":U TO SELF.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define BROWSE-NAME br-legal-pay
++&UNDEFINE SELF-NAME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame 
++
++
++/* ***************************  Main Block  *************************** */
++
++/* Parent the dialog-box to the ACTIVE-WINDOW, if there is no parent.   */
++IF VALID-HANDLE(ACTIVE-WINDOW) AND FRAME {&FRAME-NAME}:PARENT eq ?
++THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
++{ gbl/app_help.i }
++&scop b-quit ~{&b-exit~}
++{ gbl/hot-key.i b-quit }
++/*{ gbl/setfltnm.i }*/
++
++/* Now enable the interface and wait for the exit condition.            */
++/* (NOTE: handle ERROR and END-KEY so cleanup code will always fire.    */
++MAIN-BLOCK:
++DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
++   ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
++  /*{ gbl/getcntxt.i get }*/
++  
++  RUN enable_UI.
++
++  WAIT-FOR GO OF FRAME {&FRAME-NAME}.
++END.
++RUN disable_UI.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* **********************  Internal Procedures  *********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
++PROCEDURE disable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     DISABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we clean-up the user-interface by deleting
++               dynamic widgets we have created and/or hide 
++               frames.  This procedure is usually called when
++               we are ready to "clean-up" after running.
++------------------------------------------------------------------------------*/
++  /* Hide all frames. */
++  HIDE FRAME Dialog-Frame.
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE enable_UI Dialog-Frame  _DEFAULT-ENABLE
++PROCEDURE enable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     ENABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we display/view/enable the widgets in the
++               user-interface.  In addition, OPEN all queries
++               associated with each FRAME and BROWSE.
++               These statements here are based on the "Other 
++               Settings" section of the widget Property Sheets.
++------------------------------------------------------------------------------*/
++  ENABLE b-quit B-Help br-legal-pay 
++      WITH FRAME Dialog-Frame.
++  VIEW FRAME Dialog-Frame.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++/* ************************  Function Implementations ***************** */
++
++
++
+diff --git a/ref/trk-remote.w b/ref/trk-remote.w
+new file mode 100644
+--- /dev/null
++++ b/ref/trk-remote.w
+@@ -0,0 +1,314 @@
++&ANALYZE-SUSPEND _VERSION-NUMBER UIB_v8r12 GUI
++&ANALYZE-RESUME
++/* Connected Databases 
++          ub               PROGRESS
++*/
++&Scoped-define WINDOW-NAME CURRENT-WINDOW
++&Scoped-define FRAME-NAME Dialog-Frame
++
++
++/* Temp-Table and Buffer definitions                                    */
++DEFINE BUFFER trk-remote FOR ub.trk-remote.
++
++
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _DEFINITIONS Dialog-Frame 
++/*
++
++$Revision$
++$Author$
++$Date$
++$Workfile$
++$Archive$
++
++Список выносных ТРК
++
++Автор: Белова Марина Михайловна
++Дата создания: 08/12/2026
++Author: Belova Marina
++Creation date: 08/12/2026
++
++*/
++/*          This .W file was created with the Progress UIB.             */
++/*----------------------------------------------------------------------*/
++
++/* ***************************  Definitions  ************************** */
++
++/* Parameters Definitions ---                                           */
++define input parameter parparentproc as widget-handle no-undo .
++/*define input parameter p-curr-obj-type  like ub.clients.obj-type no-undo .
++define input parameter p-curr-obj-code  like ub.clients.obj-code no-undo .*/
++
++/* Local Variable Definitions ---                                       */
++define variable vss-revision    AS CHAR NO-UNDO INIT "$Revision$":U.
++define variable vss-author      AS CHAR NO-UNDO INIT "$Author$":U.
++define variable vss-date        AS CHAR NO-UNDO INIT "$Date$":U.
++define variable vss-workfile    AS CHAR NO-UNDO INIT "$Workfile$":U.
++define variable vss-archive     AS CHAR NO-UNDO INIT "$Archive$":U.
++define variable vss-description AS CHAR NO-UNDO INIT "Список выносных ТРК":U.
++{ cmp/vssrevis.i }
++
++{ cmp/str-glbl.i }
++/*{ cmp/library.i }
++{ cmp/showinf.i }
++/*{ gbl/getcntxt.i def }*/
++{ cmp/r-pril.i new }*/
++{ gbl/waitfram.i }
++/*{ gbl/prn-lib.i }
++{ gbl/cur-time.i }
++{ gbl/flt-def.i }
++{ gbl/fltfield.i }*/
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&ANALYZE-SUSPEND _UIB-PREPROCESSOR-BLOCK 
++
++/* ********************  Preprocessor Definitions  ******************** */
++
++&Scoped-define PROCEDURE-TYPE DIALOG-BOX
++&Scoped-define DB-AWARE no
++
++/* Name of designated FRAME-NAME and/or first browse and/or first query */
++&Scoped-define FRAME-NAME Dialog-Frame
++&Scoped-define BROWSE-NAME br-trk-remote
++
++/* Internal Tables (found by Frame, Query & Browse Queries)             */
++&Scoped-define INTERNAL-TABLES trk-remote
++
++/* Definitions for BROWSE br-trk-remote                                 */
++&Scoped-define FIELDS-IN-QUERY-br-trk-remote trk-remote.pump-code trk-remote.type   
++&Scoped-define ENABLED-FIELDS-IN-QUERY-br-trk-remote   
++&Scoped-define SELF-NAME br-trk-remote
++&Scoped-define QUERY-STRING-br-trk-remote FOR EACH trk-remote NO-LOCK INDEXED-REPOSITION
++&Scoped-define OPEN-QUERY-br-trk-remote OPEN QUERY {&SELF-NAME} FOR EACH trk-remote NO-LOCK INDEXED-REPOSITION.
++&Scoped-define TABLES-IN-QUERY-br-trk-remote trk-remote
++&Scoped-define FIRST-TABLE-IN-QUERY-br-trk-remote trk-remote
++
++
++/* Definitions for DIALOG-BOX Dialog-Frame                              */
++&Scoped-define OPEN-BROWSERS-IN-QUERY-Dialog-Frame ~
++    ~{&OPEN-QUERY-br-trk-remote}
++
++/* Standard List Definitions                                            */
++&Scoped-Define ENABLED-OBJECTS b-quit B-Help br-trk-remote mark-num 
++&Scoped-Define DISPLAYED-OBJECTS mark-num 
++
++/* Custom List Definitions                                              */
++/* List-1,List-2,List-3,List-4,List-5,List-6                            */
++
++/* _UIB-PREPROCESSOR-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* ************************  Function Prototypes ********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD get-emitent Dialog-Frame 
++FUNCTION get-emitent RETURNS CHARACTER
++  ( input par-emitent-host-code  as integer )  FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD get-region Dialog-Frame 
++FUNCTION get-region RETURNS CHARACTER
++  ( input p-host-code as integer, input p-obj-type as character, input p-obj-code as integer )  FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _FUNCTION-FORWARD get-use-on-cd Dialog-Frame 
++FUNCTION get-use-on-cd RETURNS CHARACTER
++  ( INPUT p-mask-field AS INTEGER )  FORWARD.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* ***********************  Control Definitions  ********************** */
++
++/* Define a dialog box                                                  */
++
++/* Definitions of the field level widgets                               */
++DEFINE BUTTON B-Help 
++     LABEL "Помо&щь" 
++     SIZE 3 BY 1
++     BGCOLOR 8 .
++
++DEFINE BUTTON b-quit AUTO-END-KEY 
++     LABEL "&Выход" 
++     SIZE 10 BY 1
++     BGCOLOR 8 .
++
++DEFINE VARIABLE mark-num AS CHARACTER FORMAT "X(256)":U 
++      VIEW-AS TEXT 
++     SIZE 6 BY 1
++     FGCOLOR 4  NO-UNDO.
++
++/* Query definitions                                                    */
++&ANALYZE-SUSPEND
++DEFINE QUERY br-trk-remote FOR 
++      trk-remote SCROLLING.
++&ANALYZE-RESUME
++
++/* Browse definitions                                                   */
++DEFINE BROWSE br-trk-remote
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _DISPLAY-FIELDS br-trk-remote Dialog-Frame _FREEFORM
++  QUERY br-trk-remote NO-LOCK DISPLAY
++      trk-remote.pump-code COLUMN-LABEL "Номер ТРК" FORMAT ">>>>>>>>>>9":U
++      trk-remote.type FORMAT ">>>>>>>>>>9":U
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++    WITH NO-ROW-MARKERS SEPARATORS SIZE 60 BY 17.25 FIT-LAST-COLUMN.
++
++
++/* ************************  Frame Definitions  *********************** */
++
++DEFINE FRAME Dialog-Frame
++     b-quit AT ROW 1 COL 1
++     B-Help AT ROW 1 COL 56.5
++     br-trk-remote AT ROW 2 COL 1 WIDGET-ID 100
++     mark-num AT ROW 1 COL 12.5 COLON-ALIGNED NO-LABEL
++     SPACE(41.12) SKIP(17.32)
++    WITH VIEW-AS DIALOG-BOX KEEP-TAB-ORDER 
++         SIDE-LABELS NO-UNDERLINE THREE-D  SCROLLABLE 
++         TITLE "Список выносных ТРК"
++         CANCEL-BUTTON b-quit.
++
++
++/* *********************** Procedure Settings ************************ */
++
++&ANALYZE-SUSPEND _PROCEDURE-SETTINGS
++/* Settings for THIS-PROCEDURE
++   Type: DIALOG-BOX
++   Allow: Basic,Browse,DB-Fields,Query
++   Temp-Tables and Buffers:
++      TABLE: trk-remote B "?" ? ub trk-remote
++   END-TABLES.
++ */
++&ANALYZE-RESUME _END-PROCEDURE-SETTINGS
++
++
++
++/* ***********  Runtime Attributes and AppBuilder Settings  *********** */
++
++&ANALYZE-SUSPEND _RUN-TIME-ATTRIBUTES
++/* SETTINGS FOR DIALOG-BOX Dialog-Frame
++   FRAME-NAME                                                           */
++/* BROWSE-TAB br-trk-remote B-Help Dialog-Frame */
++ASSIGN 
++       FRAME Dialog-Frame:SCROLLABLE       = FALSE
++       FRAME Dialog-Frame:HIDDEN           = TRUE.
++
++/* _RUN-TIME-ATTRIBUTES-END */
++&ANALYZE-RESUME
++
++
++/* Setting information for Queries and Browse Widgets fields            */
++
++&ANALYZE-SUSPEND _QUERY-BLOCK BROWSE br-trk-remote
++/* Query rebuild information for BROWSE br-trk-remote
++     _START_FREEFORM
++OPEN QUERY {&SELF-NAME} FOR EACH trk-remote NO-LOCK INDEXED-REPOSITION.
++     _END_FREEFORM
++     _Options          = "NO-LOCK INDEXED-REPOSITION"
++     _Query            is OPENED
++*/  /* BROWSE br-trk-remote */
++&ANALYZE-RESUME
++
++ 
++
++
++
++/* ************************  Control Triggers  ************************ */
++
++&Scoped-define SELF-NAME Dialog-Frame
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CONTROL Dialog-Frame Dialog-Frame
++ON WINDOW-CLOSE OF FRAME Dialog-Frame /* Список выносных ТРК */
++DO:
++  APPLY "END-ERROR":U TO SELF.
++END.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++&Scoped-define BROWSE-NAME br-trk-remote
++&UNDEFINE SELF-NAME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _CUSTOM _MAIN-BLOCK Dialog-Frame 
++
++
++/* ***************************  Main Block  *************************** */
++
++/* Parent the dialog-box to the ACTIVE-WINDOW, if there is no parent.   */
++IF VALID-HANDLE(ACTIVE-WINDOW) AND FRAME {&FRAME-NAME}:PARENT eq ?
++THEN FRAME {&FRAME-NAME}:PARENT = ACTIVE-WINDOW.
++{ gbl/app_help.i }
++&scop b-quit ~{&b-exit~}
++{ gbl/hot-key.i b-quit }
++/*{ gbl/setfltnm.i }*/
++
++/* Now enable the interface and wait for the exit condition.            */
++/* (NOTE: handle ERROR and END-KEY so cleanup code will always fire.    */
++MAIN-BLOCK:
++DO ON ERROR   UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK
++   ON END-KEY UNDO MAIN-BLOCK, LEAVE MAIN-BLOCK:
++  /*{ gbl/getcntxt.i get }*/
++  
++  RUN enable_UI.
++
++  WAIT-FOR GO OF FRAME {&FRAME-NAME}.
++END.
++RUN disable_UI.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++
++/* **********************  Internal Procedures  *********************** */
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE disable_UI Dialog-Frame  _DEFAULT-DISABLE
++PROCEDURE disable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     DISABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we clean-up the user-interface by deleting
++               dynamic widgets we have created and/or hide 
++               frames.  This procedure is usually called when
++               we are ready to "clean-up" after running.
++------------------------------------------------------------------------------*/
++  /* Hide all frames. */
++  HIDE FRAME Dialog-Frame.
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++&ANALYZE-SUSPEND _UIB-CODE-BLOCK _PROCEDURE enable_UI Dialog-Frame  _DEFAULT-ENABLE
++PROCEDURE enable_UI :
++/*------------------------------------------------------------------------------
++  Purpose:     ENABLE the User Interface
++  Parameters:  <none>
++  Notes:       Here we display/view/enable the widgets in the
++               user-interface.  In addition, OPEN all queries
++               associated with each FRAME and BROWSE.
++               These statements here are based on the "Other 
++               Settings" section of the widget Property Sheets.
++------------------------------------------------------------------------------*/
++  DISPLAY mark-num 
++      WITH FRAME Dialog-Frame.
++  ENABLE b-quit B-Help br-trk-remote mark-num 
++      WITH FRAME Dialog-Frame.
++  VIEW FRAME Dialog-Frame.
++  {&OPEN-BROWSERS-IN-QUERY-Dialog-Frame}
++END PROCEDURE.
++
++/* _UIB-CODE-BLOCK-END */
++&ANALYZE-RESUME
++
++/* ************************  Function Implementations ***************** */
++
++
++

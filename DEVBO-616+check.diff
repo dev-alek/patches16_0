@@ -1,0 +1,22 @@
+# HG changeset patch
+# User DaRuban
+# Parent  4fb676a8ddc02ccd893441be411823b173571e8a
+refs #DEVBO-616 ѕередача данных на “сд по коробам
+статус проверен дл€ тсд
+https://msk-exp-jira.expertek.local/browse/DEVBO-616
+
+diff --git a/ibs/th/skt/ControlledClients/TSD.cls b/ibs/th/skt/ControlledClients/TSD.cls
+--- a/ibs/th/skt/ControlledClients/TSD.cls
++++ b/ibs/th/skt/ControlledClients/TSD.cls
+@@ -2526,8 +2526,9 @@ end.
+              else if not buf_utd-m-l.sts = ObjSrv:Env:Marking:Sts:Mark:PendingVerification:KeyIntDB
+                  and not buf_utd-m-l.sts = ObjSrv:Env:Marking:Sts:Mark:DeliveryControl:KeyIntDB          
+              then do:
+-                  if available buf_m and buf_m.sts = ObjSrv:Env:Marking:Sts:Mark:Checked_:KeyIntDB 
+-                      or buf_utd-m-l.sts = ObjSrv:Env:Marking:Sts:Mark:Checked_:KeyIntDB 
++                  if (available buf_m 
++                      and can-do(objSrv:Env:Marking:Sts:Mark:AllChecked, string(buf_m.sts) ) )
++                      or can-do(objSrv:Env:Marking:Sts:Mark:AllChecked, string(buf_utd-m-l.sts)) 
+                   then v-sts = "Check".
+                   else v-sts = "NotCorrect".
+               end.

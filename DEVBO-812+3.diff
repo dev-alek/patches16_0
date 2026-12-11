@@ -1,0 +1,56 @@
+# HG changeset patch
+# User ARostovtsev
+# Parent  7658d742c89a6c001eadd808085e1828f26eb08e
+refs #DEVBO-812  ŒÕ“–ŒÀ‹Õ€≈ œ–Œ÷≈ƒ”–€ —Œ #ZI-475 #DEVBO-2784
+
+https://msk-exp-jira.expertek.local/browse/DEVBO-812
+https://msk-exp-jira.expertek.local/browse/ZI-475
+https://msk-exp-jira.expertek.local/browse/BTS-2784
+
+diff --git a/gbl/d-askwShiftClose.w b/gbl/d-askwShiftClose.w
+--- a/gbl/d-askwShiftClose.w
++++ b/gbl/d-askwShiftClose.w
+@@ -1071,7 +1071,12 @@ PROCEDURE proc-b-print :
+             '<td text_wrap="true" num="0.00" val="' + fnc-convert-dot-to-colon(buf_shiftParam.meas-qnty,"->>>>>>>>>>>>>9.99",2) + '" style="text-align: center;">' + if buf_shiftParam.meas-qnty <> ? then fnc-convert-dot-to-colon(buf_shiftParam.meas-qnty,"->>>>>>>>>>>9.99",2) + '</td>' else "" + '</td>' skip 
+             '<td text_wrap="true" num="0.00" val="' + fnc-convert-dot-to-colon(buf_shiftParam.tech-refuell,"->>>>>>>>>>>>>9.99",2) + '" style="text-align: center;">' + if buf_shiftParam.tech-refuell <> ? then fnc-convert-dot-to-colon(buf_shiftParam.tech-refuell,"->>>>>>>>>>>9.99",2) + '</td>' else "" + '</td>' skip 
+             '<td text_wrap="true" num="0.00" val="' + fnc-convert-dot-to-colon(buf_shiftParam.diff-cash-trk,"->>>>>>>>>>>>>9.99",2) + '" style="text-align: center;">' + if buf_shiftParam.diff-cash-trk <> ? then fnc-convert-dot-to-colon(buf_shiftParam.diff-cash-trk,"->>>>>>>>>>>9.99",2) + '</td>' else "" + '</td>' skip 
+-            '<td text_wrap="true" num="0.00" val="' + fnc-convert-dot-to-colon(absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk),">>>>>>>>>>>>>9.99",2) + '" style="text-align: center;">' + if absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) <> ? then fnc-convert-dot-to-colon(absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk),">>>>>>>>>>>9.99",2) + '</td>' else "" + '</td>' skip 
++            '<td text_wrap="true" num="0.00" val="' + 
++              (if absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) <= buf_shiftParam.dev-paid-trans then "0.00" else
++                fnc-convert-dot-to-colon(absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk),">>>>>>>>>>>>>9.99",2))
++               + '" style="text-align: center;">' + if absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) <> ? then 
++               (if absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) <= buf_shiftParam.dev-paid-trans then "0.00" 
++               else fnc-convert-dot-to-colon(absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk),">>>>>>>>>>>9.99",2)) + '</td>' else "" + '</td>' skip 
+             '<TD text_wrap="true" style="width: 350px;">' + string(buf_shiftParam.disc-diffTRK) + '</TD>' skip
+             '</tr>' skip
+             .
+diff --git a/rep/r-shiftClose.p b/rep/r-shiftClose.p
+--- a/rep/r-shiftClose.p
++++ b/rep/r-shiftClose.p
+@@ -411,7 +411,8 @@ for each buf_shiftParam no-lock
+     :        
+     find first buf_goods no-lock where buf_goods.gds-code = buf_shiftParam.gds-code no-error .
+     if not available (buf_goods) then next .
+-    v-error = absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) .
++    v-error = if absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) <= buf_shiftParam.dev-paid-trans then 0 
++              else absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) .
+ /*    if dev-paid-trans >= v-error then v-error = 0 .*/
+     put stream OutStr-html unformatted
+         '<TR>' skip
+diff --git a/str/diffShiftClose.w b/str/diffShiftClose.w
+--- a/str/diffShiftClose.w
++++ b/str/diffShiftClose.w
+@@ -729,7 +729,12 @@ PROCEDURE proc-b-print :
+                 '<td text_wrap="true" num="0.00" val="' + fnc-convert-dot-to-colon(buf_shiftParam.meas-qnty,"->>>>>>>>>>>>>9.99",2) + '" style="text-align: center;">' + if buf_shiftParam.meas-qnty <> ? then fnc-convert-dot-to-colon(buf_shiftParam.meas-qnty,"->>>>>>>>>>>9.99",2) + '</td>' else "" + '</td>' skip 
+                 '<td text_wrap="true" num="0.00" val="' + fnc-convert-dot-to-colon(buf_shiftParam.tech-refuell,"->>>>>>>>>>>>>9.99",2) + '" style="text-align: center;">' + if buf_shiftParam.tech-refuell <> ? then fnc-convert-dot-to-colon(buf_shiftParam.tech-refuell,"->>>>>>>>>>>9.99",2) + '</td>' else "" + '</td>' skip 
+                 '<td text_wrap="true" num="0.00" val="' + fnc-convert-dot-to-colon(buf_shiftParam.diff-cash-trk,"->>>>>>>>>>>>>9.99",2) + '" style="text-align: center;">' + if buf_shiftParam.diff-cash-trk <> ? then fnc-convert-dot-to-colon(buf_shiftParam.diff-cash-trk,"->>>>>>>>>>>9.99",2) + '</td>' else "" + '</td>' skip 
+-                '<td text_wrap="true" num="0.00" val="' + fnc-convert-dot-to-colon(absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk),">>>>>>>>>>>>>9.99",2) + '" style="text-align: center;">' + if absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) <> ? then fnc-convert-dot-to-colon(absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk),">>>>>>>>>>>9.99",2) + '</td>' else "" + '</td>' skip 
++                '<td text_wrap="true" num="0.00" val="' + 
++                  (if absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) <= buf_shiftParam.dev-paid-trans then "0.00" 
++                   else fnc-convert-dot-to-colon(absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk),">>>>>>>>>>>>>9.99",2))
++                   + '" style="text-align: center;">' + if absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) <> ? then 
++                   (if absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk) <= buf_shiftParam.dev-paid-trans then "0.00" 
++                    else fnc-convert-dot-to-colon(absolute(buf_shiftParam.dev-paid-trans - buf_shiftParam.diff-cash-trk),">>>>>>>>>>>9.99",2)) + '</td>' else "" + '</td>' skip 
+                 '<TD text_wrap="true">' + string(buf_shiftParam.disc-diffTRK) + '</TD>' skip
+                 '</tr>' skip
+                 .

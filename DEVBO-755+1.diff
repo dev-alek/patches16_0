@@ -1,0 +1,251 @@
+# HG changeset patch
+# User VSpiridonov
+# Parent  f6f43bf476621436863b1ee0d8d44e2f0988b2d0
+refs #DEVBO-755+1 Доработка ЭФ Окно входа в систему
+
+diff --git a/adm/l-i-async.w b/adm/l-i-async.w
+--- a/adm/l-i-async.w
++++ b/adm/l-i-async.w
+@@ -475,9 +475,9 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  DISPLAY name password password_display
++  DISPLAY name password_display
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE name password password_display b-OK b-quit 
++  ENABLE name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   VIEW FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+diff --git a/adm/l-i-aupg.w b/adm/l-i-aupg.w
+--- a/adm/l-i-aupg.w
++++ b/adm/l-i-aupg.w
+@@ -246,7 +246,7 @@ then do:
+ end.
+ 
+ enable
+-  name password password_display b-ok b-quit
++  name password_display b-ok b-quit
+   with frame {&frame-name} in window {&window-name} .
+ assign
+   session :data-entry-return = yes
+@@ -353,7 +353,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-auto.w b/adm/l-i-auto.w
+--- a/adm/l-i-auto.w
++++ b/adm/l-i-auto.w
+@@ -470,9 +470,9 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  DISPLAY name password password_display
++  DISPLAY name password_display
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE name password password_display b-OK b-quit 
++  ENABLE name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   VIEW FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+diff --git a/adm/l-i-buyr.w b/adm/l-i-buyr.w
+--- a/adm/l-i-buyr.w
++++ b/adm/l-i-buyr.w
+@@ -443,7 +443,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-cash.w b/adm/l-i-cash.w
+--- a/adm/l-i-cash.w
++++ b/adm/l-i-cash.w
+@@ -506,7 +506,7 @@ PROCEDURE enable_UI :
+ ------------------------------------------------------------------------------*/
+   DISPLAY FILL-IN-1 FILL-IN-2
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE b-OK IMAGE-1 b-quit name password password_display FILL-IN-1 FILL-IN-2
++  ENABLE b-OK IMAGE-1 b-quit name password_display FILL-IN-1 FILL-IN-2
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-exp.w b/adm/l-i-exp.w
+--- a/adm/l-i-exp.w
++++ b/adm/l-i-exp.w
+@@ -466,7 +466,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-quit b-OK 
++  ENABLE IMAGE-1 name password_display b-quit b-OK 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-free.w b/adm/l-i-free.w
+--- a/adm/l-i-free.w
++++ b/adm/l-i-free.w
+@@ -425,7 +425,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-hddtest.w b/adm/l-i-hddtest.w
+--- a/adm/l-i-hddtest.w
++++ b/adm/l-i-hddtest.w
+@@ -451,7 +451,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-merc.w b/adm/l-i-merc.w
+--- a/adm/l-i-merc.w
++++ b/adm/l-i-merc.w
+@@ -450,7 +450,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-nws.w b/adm/l-i-nws.w
+--- a/adm/l-i-nws.w
++++ b/adm/l-i-nws.w
+@@ -462,9 +462,9 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  DISPLAY name password password_display 
++  DISPLAY name password_display 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE name password password_display b-OK b-quit 
++  ENABLE name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   VIEW FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+diff --git a/adm/l-i-oxml.w b/adm/l-i-oxml.w
+--- a/adm/l-i-oxml.w
++++ b/adm/l-i-oxml.w
+@@ -475,7 +475,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-pressdb.w b/adm/l-i-pressdb.w
+--- a/adm/l-i-pressdb.w
++++ b/adm/l-i-pressdb.w
+@@ -609,7 +609,7 @@ PROCEDURE enable_UI :
+ ------------------------------------------------------------------------------*/
+   DISPLAY f-db-src radio-mode f-db-rec log-edit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+-  ENABLE b-OK f-db-src radio-mode name password password_display f-db-rec log-edit b-quit 
++  ENABLE b-OK f-db-src radio-mode name password_display f-db-rec log-edit b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-rt.w b/adm/l-i-rt.w
+--- a/adm/l-i-rt.w
++++ b/adm/l-i-rt.w
+@@ -548,7 +548,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-sale.w b/adm/l-i-sale.w
+--- a/adm/l-i-sale.w
++++ b/adm/l-i-sale.w
+@@ -342,7 +342,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-2 name password password_display b-OK b-quit 
++  ENABLE IMAGE-2 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-skt.w b/adm/l-i-skt.w
+--- a/adm/l-i-skt.w
++++ b/adm/l-i-skt.w
+@@ -466,7 +466,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-i-suz.w b/adm/l-i-suz.w
+--- a/adm/l-i-suz.w
++++ b/adm/l-i-suz.w
+@@ -450,7 +450,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-iacbnk.w b/adm/l-iacbnk.w
+--- a/adm/l-iacbnk.w
++++ b/adm/l-iacbnk.w
+@@ -445,7 +445,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-iasale.w b/adm/l-iasale.w
+--- a/adm/l-iasale.w
++++ b/adm/l-iasale.w
+@@ -444,7 +444,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display  b-OK b-quit 
++  ENABLE IMAGE-1 name password_display  b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
+diff --git a/adm/l-igetcd.w b/adm/l-igetcd.w
+--- a/adm/l-igetcd.w
++++ b/adm/l-igetcd.w
+@@ -445,7 +445,7 @@ PROCEDURE enable_UI :
+                These statements here are based on the "Other 
+                Settings" section of the widget Property Sheets.
+ ------------------------------------------------------------------------------*/
+-  ENABLE IMAGE-1 name password password_display b-OK b-quit 
++  ENABLE IMAGE-1 name password_display b-OK b-quit 
+       WITH FRAME FRAME-A IN WINDOW w-login.
+   {&OPEN-BROWSERS-IN-QUERY-FRAME-A}
+   VIEW w-login.
